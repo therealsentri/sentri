@@ -3,8 +3,10 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'core/emergency.dart';
+import 'core/updater.dart';
 import 'core/theme.dart';
 import 'core/widgets/brand.dart'; // SplashView lives here
 import 'core/widgets/flat.dart';
@@ -61,14 +63,49 @@ class _Root extends StatefulWidget {
 class _RootState extends State<_Root> {
   SosPhase _last = SosPhase.idle;
   bool _splash = true;
+  late final AppUpdater _updater;
 
   @override
   void initState() {
     super.initState();
+    _updater = AppUpdater(widget.services.store);
+    unawaited(_checkUpdate());
     widget.services.sos.addListener(_onSos);
     Future<void>.delayed(const Duration(milliseconds: 400), () {
       if (mounted) setState(() => _splash = false);
     });
+  }
+
+  Future<void> _checkUpdate() async {
+    final info = await _updater.check();
+    if (info == null || !mounted) return;
+    final assetId = String(info['id'] ?? '');
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Update available'),
+        content: Text(info['notes'] as String? ?? 'A newer Sentri is ready.'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              unawaited(_updater.skip(assetId));
+            },
+            child: const Text('Later'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              try {
+                await launchUrl(Uri.parse(info['apk'] as String), mode: LaunchMode.externalApplication);
+              } catch (_) {}
+            },
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
