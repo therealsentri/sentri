@@ -39,7 +39,7 @@ class AppUpdater {
         }
       }
       if (asset == null || asset['browser_download_url'] is! String) return null;
-      final id = String(asset['id'] ?? '');
+      final id = (asset['id'] ?? '').toString();
       final previous = await store.read(_assetKey);
       await store.write(_assetKey, id);
       if (previous == null || previous == id || await store.read(_skippedKey) == id) return null;

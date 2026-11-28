@@ -79,7 +79,7 @@ class _RootState extends State<_Root> {
   Future<void> _checkUpdate() async {
     final info = await _updater.check();
     if (info == null || !mounted) return;
-    final assetId = String(info['id'] ?? '');
+    final assetId = (info['id'] ?? '').toString();
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
