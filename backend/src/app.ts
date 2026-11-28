@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { FixedWindowLimiter } from './lib/rate-limit.js';
@@ -174,6 +175,21 @@ export function buildApp(d: AppDeps): FastifyInstance {
     if (d.ringLimiter && !d.ringLimiter.allow(`ring:${uid}`)) return reply.code(429).send({ error: 'rate_limited' });
     const ok = d.ring ? await d.ring(uid) : false;
     return { ok };
+  });
+
+  // Public release APK with CORS, so a developer console can fetch the signed
+  // build directly from the browser when uploading to another store.
+  app.get('/v1/app/apk', async (_req, reply) => {
+    try {
+      const res = await fetch('https://github.com/therealsentri/sentri/releases/latest/download/sentri-latest.apk');
+      if (!res.ok || !res.body) return reply.code(502).send({ error: 'apk_unavailable' });
+      reply.header('access-control-allow-origin', '*');
+      reply.header('content-type', 'application/vnd.android.package-archive');
+      reply.header('content-disposition', 'attachment; filename="sentri-latest.apk"');
+      return reply.send(Readable.fromWeb(res.body as never));
+    } catch {
+      return reply.code(502).send({ error: 'apk_unavailable' });
+    }
   });
 
   app.get('/healthz', async () => ({ ok: true }));
