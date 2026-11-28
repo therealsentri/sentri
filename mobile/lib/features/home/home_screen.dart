@@ -96,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed) {
         _hold.reset();
-        unawaited(widget.sos.trigger('floating'));
+        unawaited(widget.sos.trigger('floating').catchError((e, s) => debugPrint('SOS hold: $e\n$s')));
       }
     });
   /// One blink every two seconds: the controller repeats each cycle, the eyes

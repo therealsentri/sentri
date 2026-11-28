@@ -830,7 +830,9 @@ class MapScreenState extends State<MapScreen> {
       // "94 minutes"). So every mode plans on the real street map. Driving keeps the router's
       // own car minutes; walking and cycling get honest minutes from the path length at a normal
       // Nigerian pace (ambling 1.35 m/s, riding 4.17 m/s), so a 2 km trip never reads as hours.
-      const slug = 'car';
+      // Route on the network for the chosen mode: a walk, a ride and a drive
+      // are different distances, not the same car line with different minutes.
+      final slug = switch (_mode) { 'walking' => 'foot', 'cycling' => 'bike', _ => 'car' };
       const headers = {'User-Agent': 'Sentri/0.1'};
       final query = '${from.longitude},${from.latitude};${dest.longitude},${dest.latitude}?overview=full&geometries=geojson&steps=true';
       Map<String, dynamic>? body;

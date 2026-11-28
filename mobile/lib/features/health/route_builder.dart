@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../core/config.dart';
 import '../../core/i18n/i18n.dart';
+import '../map/map_screen.dart' show sentriBaseLayers;
 import 'exercise_controller.dart';
 
 /// A route the person built for themselves before a walk, run or ride: the points
@@ -28,9 +29,10 @@ class PlannedRoute {
 /// point back, Clear starts over, and "Use this route" carries the plan into the
 /// session, where it is drawn as a dashed line the walked line grows along.
 class RouteBuilderScreen extends StatefulWidget {
-  const RouteBuilderScreen({super.key, required this.i18n, required this.mode, this.start});
+  const RouteBuilderScreen({super.key, required this.i18n, required this.mode, this.start, this.mapType = 'hybrid'});
   final I18n i18n;
   final ExerciseMode mode;
+  final String mapType;
 
   /// Where to open the map: the phone's last known position when there is one.
   final LatLng? start;
@@ -136,7 +138,12 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
     for (var attempt = 1; attempt <= 3 && body == null; attempt++) {
       if (attempt > 1) await Future<void>.delayed(Duration(milliseconds: attempt == 2 ? 900 : 2200));
       try {
-        final res = await http.get(Uri.parse('https://routing.openstreetmap.de/routed-car/route/v1/driving/$query?overview=full&geometries=geojson&steps=false'), headers: _headers).timeout(const Duration(seconds: 20));
+        final slug = switch (widget.mode) {
+          ExerciseMode.walk => 'foot',
+          ExerciseMode.run => 'foot',
+          ExerciseMode.bike => 'bike',
+        };
+        final res = await http.get(Uri.parse('https://routing.openstreetmap.de/routed-$slug/route/v1/driving/$query?overview=full&geometries=geojson&steps=false'), headers: _headers).timeout(const Duration(seconds: 20));
         if (res.statusCode != 200) continue;
         final parsed = jsonDecode(res.body);
         if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty) body = parsed;
@@ -216,7 +223,8 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
               onTap: (_, pt) => _addWay(pt),
             ),
             children: [
-              TileLayer(urlTemplate: AppConfig.tileUrl, userAgentPackageName: 'ng.sentri.sentri'),
+              for (final url in sentriBaseLayers(widget.mapType).urls)
+                TileLayer(urlTemplate: url, userAgentPackageName: 'ng.sentri.sentri'),
               // While the router is thinking (or there are only two points not yet
               // answered), a dashed straight line previews the order of the taps.
               if (_route == null && _way.length >= 2)

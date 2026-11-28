@@ -21,6 +21,7 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
   String? _current;
   String? _error;
   bool _busy = false;
+  final TextEditingController _email = TextEditingController();
   Map<String, dynamic>? _config;
 
   bool get _railReady => _config?[_rail] != false;
@@ -51,6 +52,7 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _email.dispose();
     super.dispose();
   }
 
@@ -65,9 +67,14 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
       setState(() => _error = 'This payment option is not available yet. Try the other one, or email therealsentri@gmail.com.');
       return;
     }
+    final email = _email.text.trim();
+    if (!email.contains('@') || !email.contains('.')) {
+      setState(() => _error = 'Enter your email so the payment receipt reaches you.');
+      return;
+    }
     setState(() { _busy = true; _error = null; });
     try {
-      final url = await widget.api.billingCheckout(_rail, _plan);
+      final url = await widget.api.billingCheckout(_rail, _plan, email: email);
       if (url.isEmpty) throw const FormatException('No checkout URL returned');
       final uri = Uri.parse(url);
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -150,7 +157,7 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
           const SizedBox(height: 8),
           Text('Safety stays free.', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 6),
-          const Text('Premium unlocks travel, gyms near me, heart camera & health suite, exercise & awards, water reminders, find my phone, 1-year history, unlimited contacts, custom alarms and watch features. Your emergency alarm never moves behind a paywall.'),
+          const Text('Travel, gyms, health suite, exercise, water reminders, find my phone, history and more. Your emergency alarm is always free.'),
           if (_current != null && _current != 'free') ...[
             const SizedBox(height: 14),
             Container(
@@ -198,6 +205,13 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
                 subtitle: Text('${p.$3} · ${p.$4}'),
               ),
             ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            decoration: const InputDecoration(labelText: 'Email for your receipt', hintText: 'you@example.com', prefixIcon: Icon(Icons.email_outlined)),
+          ),
           if (_error != null) ...[
             const SizedBox(height: 10),
             Text(_error!, style: TextStyle(color: cs.error)),

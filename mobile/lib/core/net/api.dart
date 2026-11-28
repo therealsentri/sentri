@@ -209,7 +209,7 @@ abstract class SentriApi {
   Future<Map<String, dynamic>> billingStatus() async => {'plan': 'free', 'expiresAt': null};
   /// Which payment rails the server has keys for. No secrets are returned.
   Future<Map<String, dynamic>> billingConfig() async => {'paystack': true, 'creem': true};
-  Future<String> billingCheckout(String rail, String plan) async => throw UnimplementedError();
+  Future<String> billingCheckout(String rail, String plan, {String? email}) async => throw UnimplementedError();
   Future<bool> ringMyPhone() async => false;
 }
 
@@ -736,9 +736,11 @@ class HttpSentriApi implements SentriApi {
   Future<Map<String, dynamic>> billingConfig() async => _json(await _call('GET', '/v1/billing/config', patient: false));
 
   @override
-  Future<String> billingCheckout(String rail, String plan) async {
+  Future<String> billingCheckout(String rail, String plan, {String? email}) async {
     // A tap opens a browser: fail fast rather than spinning while a server wakes.
-    final j = _json(await _call('POST', '/v1/billing/checkout', body: {'rail': rail, 'plan': plan}, patient: false));
+    final j = _json(await _call('POST', '/v1/billing/checkout', body: {
+      'rail': rail, 'plan': plan, 'email': email,
+    }, patient: false));
     return j['url'] as String? ?? '';
   }
 

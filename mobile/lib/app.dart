@@ -66,7 +66,7 @@ class _RootState extends State<_Root> {
   void initState() {
     super.initState();
     widget.services.sos.addListener(_onSos);
-    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+    Future<void>.delayed(const Duration(milliseconds: 400), () {
       if (mounted) setState(() => _splash = false);
     });
   }
@@ -197,30 +197,18 @@ class _TabsState extends State<_Tabs> {
         selected: const [Icons.home, Icons.map, Icons.monitor_heart, Icons.local_police],
         index: _tab,
         onTap: (i) async {
-          // The Health tab carries the whole premium suite: heart camera,
-          // water reminders, exercise, awards, gyms. Safety tabs stay open.
-          if (i == 2 && !PremiumState.freeBuild) {
-            if (_openingUpgrade) return;
-            _openingUpgrade = true;
-            // Never freeze a tab tap on a sleeping server, and never let a
-            // timeout escape an async gesture callback.
-            try {
-              await PremiumState.refresh().timeout(const Duration(seconds: 9));
-            } catch (_) {}
-            if (!context.mounted) {
-              _openingUpgrade = false;
-              return;
-            }
-            try {
-              if (!PremiumState.instance.premium) {
-                await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => UpgradeScreen(api: s.api)));
-                return;
-              }
-            } finally {
-              _openingUpgrade = false;
-            }
-          }
+          // Switch instantly: a gate must never hold the tab hostage on a slow server.
           if (mounted) setState(() => _tab = i);
+          if (i != 2 || PremiumState.freeBuild || _openingUpgrade) return;
+          _openingUpgrade = true;
+          try {
+            await PremiumState.refresh().timeout(const Duration(seconds: 9));
+            if (!context.mounted || PremiumState.instance.premium) return;
+            await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => UpgradeScreen(api: s.api)));
+          } catch (_) {
+          } finally {
+            _openingUpgrade = false;
+          }
         },
       ),
     );

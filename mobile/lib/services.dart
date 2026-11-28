@@ -230,11 +230,11 @@ class AppServices {
       // v50: the always-on Android service re-fires a pending SOS when it starts or
       // its 15-minute keep-alive ticks. That must RESUME the saved alert, not start
       // a second one from a made-up trigger name.
-      if (t.name == 'resume') unawaited(sos.resumePending());
-      else unawaited(sos.trigger(t.name));
+      if (t.name == 'resume') unawaited(sos.resumePending().catchError((e, s) => debugPrint('resume: $e\n$s')));
+      else unawaited(sos.trigger(t.name).catchError((e, s) => debugPrint('trigger ${t.name}: $e\n$s')));
     });
     final pending = await bridge.takePendingTrigger();
-    if (pending != null) unawaited(sos.trigger(pending.name));
+    if (pending != null) unawaited(sos.trigger(pending.name).catchError((e, s) => debugPrint('pending: $e\n$s')));
     // A "check on me" window armed before the app last closed re-arms (or fires if it just ended).
     if (settings.onboarded) unawaited(checkin.resume());
 

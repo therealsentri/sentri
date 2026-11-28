@@ -71,7 +71,7 @@ class FakeApi implements SentriApi {
   @override
   Future<Map<String, dynamic>> billingConfig() async => {'paystack': true, 'creem': true};
   @override
-  Future<String> billingCheckout(String rail, String plan) async => 'https://example.com/pay';
+  Future<String> billingCheckout(String rail, String plan, {String? email}) async => 'https://example.com/pay';
   @override
   Future<bool> ringMyPhone() async => false;
   String locationState = 'active';

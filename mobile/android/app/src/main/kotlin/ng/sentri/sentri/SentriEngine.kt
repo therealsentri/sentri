@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -52,11 +53,19 @@ object SentriEngine {
     /** Hands a trigger to Dart: now if it is running, otherwise when it asks. Works with no activity. */
     fun deliver(context: Context, type: String) {
         main.post {
-            val engine = get(context)
-            val ch = channel
-            if (dartReady && ch != null && engine.dartExecutor.isExecutingDart) {
-                ch.invokeMethod("onTrigger", type)
-            } else {
+            // Anything thrown here runs on the main looper OUTSIDE the caller's
+            // try/catch and would kill the process ("Sentri keeps stopping").
+            // Keep the trigger for the next poll instead of crashing.
+            try {
+                val engine = get(context)
+                val ch = channel
+                if (dartReady && ch != null && engine.dartExecutor.isExecutingDart) {
+                    ch.invokeMethod("onTrigger", type)
+                } else {
+                    pending = type
+                }
+            } catch (t: Throwable) {
+                Log.e("SentriEngine", "delivery failed for $type", t)
                 pending = type
             }
         }

@@ -56,6 +56,28 @@ jobs:
           open(path, 'w').write(s)
           PY
 
+      - name: Install release signing key
+        env:
+          KS_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          echo "$KS_B64" | base64 -d > android/app/upload.p12
+          printf 'storeFile=upload.p12\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KS_PASS" "$KEY_ALIAS" "$KEY_PASS" > android/app/key.properties
+          python3 - <<'PY'
+          p='android/app/build.gradle.kts'
+          s=open(p).read()
+          if 'keystoreProperties' not in s:
+              s = 'import java.util.Properties\nval keystoreProperties = Properties().apply { load(rootProject.file("app/key.properties").inputStream()) }\n' + s
+          if 'signingConfigs {' not in s:
+              s = s.replace('android {', 'android {\n    signingConfigs {\n        create("release") {\n            storeFile = file(keystoreProperties["storeFile"] as String)\n            storeType = "PKCS12"\n            storePassword = keystoreProperties["storePassword"] as String\n            keyAlias = keystoreProperties["keyAlias"] as String\n            keyPassword = keystoreProperties["keyPassword"] as String\n        }\n    }', 1)
+          s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+          s = s.replace('signingConfig signingConfigs.debug', 'signingConfig = signingConfigs.getByName("release")')
+          open(p,'w').write(s)
+          print('release signing configured')
+          PY
+
       - name: Get packages
         run: flutter pub get
 

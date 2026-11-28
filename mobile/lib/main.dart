@@ -13,12 +13,19 @@ import 'services.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   FlutterCryptography.enable();
-  final holder = ValueNotifier<Widget>(const _BootScreen());
-  runApp(ValueListenableBuilder<Widget>(
-    valueListenable: holder,
-    builder: (_, child, __) => child,
-  ));
-  unawaited(_boot(holder));
+  // A trigger can arrive while Dart is busy. An uncaught async error must never
+  // tear down the app mid-alert: log it and keep protection running.
+  FlutterError.onError = (details) => debugPrint('Flutter error: ${details.exceptionAsString()}');
+  runZonedGuarded(() {
+    final holder = ValueNotifier<Widget>(const _BootScreen());
+    runApp(ValueListenableBuilder<Widget>(
+      valueListenable: holder,
+      builder: (_, child, __) => child,
+    ));
+    unawaited(_boot(holder));
+  }, (e, st) {
+    debugPrint('Uncaught error: $e\n$st');
+  });
 }
 
 Future<void> _boot(ValueNotifier<Widget> holder) async {

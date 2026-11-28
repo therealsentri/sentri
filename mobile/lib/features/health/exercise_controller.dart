@@ -341,9 +341,11 @@ class ExerciseController extends ChangeNotifier {
     // size of the circle the readings can wander in while standing still.
     // Movement smaller than that is noise, not walking - it is ignored.
     final noiseM = ((lastAcc ?? _maxAccuracyM) + acc) / 2;
-    // ... and it cannot be faster than the mode allows (plus a few metres of
-    // slack): anything bigger is a GPS jump, thrown away instead of counted.
-    final limitM = _maxSpeed * (dt <= 0 ? 1 : dt) + 15;
+    // Fixes closer than a second apart are the same position re-reported: counting
+    // them inflates distance (13 km in 13 min on a walk). Allow only what this
+    // mode can physically cover in the elapsed time, plus the measured GPS error.
+    if (dt < 1) return;
+    final limitM = _maxSpeed * dt + noiseM;
     if (movedM > limitM) {
       // Do not adopt the jump: keep the old anchor so one bad reading cannot
       // weld itself into the route.
@@ -353,9 +355,10 @@ class ExerciseController extends ChangeNotifier {
     _lastAccepted = here;
     _lastAcceptedAt = f.at;
     _lastAcceptedAcc = acc;
-    if (movedM >= noiseM && movedM >= 0.5) {
+    // Count only movement that is real AND made it onto the drawn route, so the
+    // kilometres always match the line the person sees.
+    if (movedM >= noiseM && movedM >= 0.5 && _appendPoint(here, f.at)) {
       km += movedM / 1000;
-      _appendPoint(here, f.at);
     }
     notifyListeners();
   }
@@ -364,21 +367,21 @@ class ExerciseController extends ChangeNotifier {
   /// either side of the true spot can look like a fast zig-zag across a road;
   /// a short reversal back towards where we just were is dropped, and points
   /// are never added faster than a person can walk.
-  void _appendPoint(LatLng pt, DateTime at) {
+  bool _appendPoint(LatLng pt, DateTime at) {
     final list = [...path];
-    if (list.isNotEmpty && _dist.as(LengthUnit.Meter, list.last, pt) < 10) return;
-    if (_lastPointAt != null && at.difference(_lastPointAt!).inMilliseconds < 2500) return;
+    if (list.isNotEmpty && _dist.as(LengthUnit.Meter, list.last, pt) < 10) return false;
+    if (_lastPointAt != null && at.difference(_lastPointAt!).inMilliseconds < 2500) return false;
     // Reversal / oscillation check: jumping back to a point we passed moments
     // ago is multipath noise, not a change of direction.
     if (list.length >= 2) {
       final back = list[list.length - 2];
-      if (_dist.as(LengthUnit.Meter, back, pt) < 22) return;
+      if (_dist.as(LengthUnit.Meter, back, pt) < 22) return false;
       final prev = list.last;
       final b1 = math.atan2(prev.longitude - back.longitude, prev.latitude - back.latitude);
       final b2 = math.atan2(pt.longitude - prev.longitude, pt.latitude - prev.latitude);
       var turn = (b2 - b1).abs();
       if (turn > math.pi) turn = 2 * math.pi - turn;
-      if (turn > 2.1) return; // sharper than 120 degrees: a GPS bounce
+      if (turn > 2.1) return false; // sharper than 120 degrees: a GPS bounce
     }
     list.add(pt);
     _lastPointAt = at;
@@ -390,9 +393,10 @@ class ExerciseController extends ChangeNotifier {
       }
       if (halved.last != list.last) halved.add(list.last);
       path = halved;
-      return;
+      return true;
     }
     path = list;
+    return true;
   }
 
   /// Ends the session. When [keepRecord] is true and the session counts (a full

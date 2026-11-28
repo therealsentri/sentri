@@ -230,7 +230,12 @@ class SosController extends ChangeNotifier {
 
   Future<void> _trackTick(int epoch, LocationPlan plan) async {
     if (epoch != _epoch || !_tracking) return;
-    final fix = await location.fix(highAccuracy: plan.highAccuracy, timeout: config.fixTimeout);
+    GeoFix? fix;
+    try {
+      fix = await location.fix(highAccuracy: plan.highAccuracy, timeout: config.fixTimeout);
+    } catch (_) {
+      fix = null;
+    }
     if (epoch != _epoch || !_tracking) return;
     if (fix != null) _lastGeo = fix;
 
@@ -378,8 +383,10 @@ class SosController extends ChangeNotifier {
         return PinUiResult.wrong;
       case PinDecision.cancel:
         final startFuture = _startFuture;
-        await _resetToIdle();
+        // Tell the server BEFORE touching local storage: contacts must stop
+        // ringing the moment a cancel/duress PIN is entered.
         unawaited(_syncPin(epoch, startFuture, pin, config.pinRetries));
+        await _resetToIdle();
         return PinUiResult.cancelled;
       case PinDecision.duress:
         _duress = true;

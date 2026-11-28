@@ -236,17 +236,30 @@ export function registerBillingRoutes(app: FastifyInstance, deps: Deps): Fastify
       const expected = createHmac('sha256', secret).update(raw).digest('hex');
       const got = req.headers['creem-signature'] ?? req.headers['x-creem-signature'];
       if (!sigOk(expected, typeof got === 'string' ? got : undefined)) return reply.code(401).send({ error: 'bad_signature' });
-      const ev = (req.body ?? {}) as { eventType?: string; event?: string; data?: { id?: string; product_id?: string; amount?: number; currency?: string; metadata?: { uid?: string } } };
+      // Creem sends {"eventType":"checkout.completed","object":{ order, product, metadata }}.
+      // Older payloads wrapped it in data.object; accept both.
+      type CreemObject = {
+        order?: { id?: string; amount?: number; currency?: string; status?: string };
+        last_transaction?: { amount?: number; currency?: string };
+        product?: string | { id?: string };
+        product_id?: string;
+        metadata?: { uid?: string };
+      };
+      const ev = (req.body ?? {}) as { eventType?: string; event?: string; object?: CreemObject; data?: { object?: CreemObject } };
       const type = ev.eventType ?? ev.event ?? '';
-      if (!/checkout.completed|subscription.active|paid/i.test(type)) return { received: true };
-      const d = ev.data;
-      // Only the $2.99 monthly product can grant Premium here. Ignore any
-      // client-sent plan metadata entirely.
-      if (d?.product_id && d.product_id !== CREEM_PRODUCT_ID) return { received: true };
-      if (d?.amount != null && Number(d.amount) !== 299) return reply.code(400).send({ error: 'amount_mismatch' });
-      if (d?.currency && d.currency !== 'USD') return reply.code(400).send({ error: 'amount_mismatch' });
-      if (!d?.id || !d.metadata?.uid) return { received: true };
-      const ok = await deps.store.activate(d.metadata.uid, 'monthly', PAYSTACK_PLANS.monthly.days, d.id, 299, 'USD');
+      if (!/checkout\.completed|subscription\.(active|paid)/i.test(type)) return { received: true };
+      const d = ev.object ?? ev.data?.object;
+      const order = d?.order;
+      const productId = typeof d?.product === 'string' ? d.product : d?.product?.id ?? d?.product_id;
+      // Only the $2.99 monthly product can grant Premium here.
+      if (productId && productId !== CREEM_PRODUCT_ID) return { received: true };
+      const amount = order?.amount ?? d?.last_transaction?.amount;
+      const currency = order?.currency ?? d?.last_transaction?.currency;
+      if (amount != null && Number(amount) !== 299) return reply.code(400).send({ error: 'amount_mismatch' });
+      if (currency && currency !== 'USD') return reply.code(400).send({ error: 'amount_mismatch' });
+      const reference = order?.id;
+      if (!reference || !d?.metadata?.uid) return { received: true };
+      const ok = await deps.store.activate(d.metadata.uid, 'monthly', PAYSTACK_PLANS.monthly.days, reference, 299, 'USD');
       return { received: true, activated: ok };
     });
   });

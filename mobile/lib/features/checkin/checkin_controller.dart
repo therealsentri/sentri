@@ -77,7 +77,7 @@ class CheckInController extends ChangeNotifier {
 
   void _arm(Duration remaining) {
     _timer?.cancel();
-    _timer = timers.once(remaining, () => unawaited(_fire()));
+    _timer = timers.once(remaining, () => unawaited(_fire().catchError((e, s) => debugPrint('check-in fire: $e\n$s'))));
   }
 
   Future<void> _fire() async {

@@ -202,7 +202,7 @@ class HealthController extends ChangeNotifier with WidgetsBindingObserver {
   /// After the first map source answers, the others get this long to also finish;
   /// everything that arrives inside the grace window is merged into one list, so the
   /// result covers ALL the hospitals/gyms the sources know, not just the fastest one's.
-  static const _mergeGrace = Duration(seconds: 8);
+  static const _mergeGrace = Duration(seconds: 2);
 
   void start() {
     if (_poll != null) return;
@@ -502,27 +502,21 @@ class HealthController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       // A precise fix first; if it is slow or refuses, a fast fix, then the last known
       // spot - a slightly rough area is still far better than nothing to show.
+      // Use the cached fix first so a list appears within a frame, then refine
+      // in the background. A 20 s precise fix before ANY list is what made the
+      // Health tab feel frozen.
       GeoFix? f;
       try {
-        f = await location.preciseFix(timeout: const Duration(seconds: 20));
-      } catch (_) {}
+        f = await location.lastKnown();
+      } catch (_) {
+        f = null;
+      }
+      if (f != null && DateTime.now().difference(f.at) > const Duration(minutes: 15)) f = null;
       if (f == null) {
         try {
-          f = await location.fix(highAccuracy: true, timeout: const Duration(seconds: 10));
+          f = await location.fix(highAccuracy: true, timeout: const Duration(seconds: 6));
         } catch (_) {}
       }
-      if (f == null) {
-        try {
-          f = await location.lastKnown();
-        } catch (_) {
-          f = null;
-        }
-      }
-      // The cached "last known spot" is only useful when it is fresh: after hours it
-      // may describe a different city (an earlier trip), and then the whole nearby
-      // list fills with hospitals from Lagos or Ibadan while the person sits in
-      // Abeokuta. A stale fix is treated the same as no fix at all.
-      if (f != null && DateTime.now().difference(f.at) > const Duration(minutes: 15)) f = null;
       if (f == null) {
         // Honest split: the map service may be fine - the problem is no location yet.
         _setPlaceFlags(gym: gym, loading: false, failed: false, noLocation: true, at: DateTime.now());
@@ -599,7 +593,7 @@ class HealthController extends ChangeNotifier with WidgetsBindingObserver {
 
     Future<void> race(Future<List<NearbyPlace>?> Function() q) async {
       try {
-        final r = await q().timeout(const Duration(seconds: 45));
+        final r = await q().timeout(const Duration(seconds: 10));
         if (r != null && r.isNotEmpty) {
           got.add(r);
           // First answer: give the other sources a short window to also finish,

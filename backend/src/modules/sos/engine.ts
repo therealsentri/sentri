@@ -129,8 +129,20 @@ export class SosEngine {
       pinLockedUntil: 0,
       purgeAfter: now + cfg.retentionMs,
     };
-    const { created, event } = await store.createEventIfNoActive(candidate);
-    if (!created) return view(event); // already running: idempotent
+    let result = await store.createEventIfNoActive(candidate);
+    if (!result.created) {
+      // A live row left behind by a lost job must not silence a real emergency
+      // for days. Past a short grace, force it to expire and start a fresh alert.
+      const age = now - (result.event.startedAt ?? now);
+      const grace = Math.max(cfg.cancelWindowMs * 2, 60_000);
+      if (age > grace && (result.event.state === 'countdown' || result.event.state === 'active')) {
+        await store.transition(result.event.id, [result.event.state], { state: 'expired', endedAt: now });
+        await this.record('system', 'sos.expired', result.event.id);
+        result = await store.createEventIfNoActive(candidate);
+      }
+      if (!result.created) return view(result.event); // genuinely live already: idempotent
+    }
+    const event = result.event;
     await this.record('system', 'sos.start', event.id);
     try {
       await this.d.scheduler.schedule(ACTIVATE_KEY(event.id), cfg.cancelWindowMs, () => this.activate(event.id));
@@ -142,12 +154,15 @@ export class SosEngine {
     // The alert reaches contacts NOW, not after the window. The window is still honoured for
     // what it is good at: a cancel PIN in the first seconds sends every contact's phone a
     // "stand down" notice (same collapse key, so it replaces the alert they just got).
-    try {
-      await this.tick(event.id);
-    } catch (err) {
-      // If the very first round failed, activation still retries when the window ends.
-      this.log.error({ err: err instanceof Error ? err.message : 'unknown' }, 'first alert round failed');
-    }
+    // Start the first fan-out immediately, but never hold the HTTP response for
+    // a slow push endpoint: the phone times out after 8 s. Activation retries
+    // if a contact could not be reached in this bounded first round.
+    await Promise.race([
+      this.tick(event.id).catch((err) => {
+        this.log.error({ err: err instanceof Error ? err.message : 'unknown' }, 'first alert round failed');
+      }),
+      new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+    ]);
     return view(event);
   }
 

@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
 /// How an emergency was triggered. Matches the server's `trigger` values.
-enum TriggerType { floating, volume, shake, power, widget }
+enum TriggerType { floating, volume, shake, power, widget, resume }
 
 class TriggerSettings {
   const TriggerSettings({
