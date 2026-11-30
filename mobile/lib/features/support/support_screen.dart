@@ -114,7 +114,7 @@ class _SupportScreenState extends State<SupportScreen> {
                             interactionOptions: const InteractionOptions(flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag),
                           ),
                           children: [
-                            for (final url in sentriBaseLayers(settings?.mapType ?? 'hybrid').urls)
+                            for (final url in sentriBaseLayers(widget.settings?.mapType ?? 'hybrid').urls)
                               TileLayer(urlTemplate: url, userAgentPackageName: 'ng.sentri.sentri'),
                             MarkerLayer(markers: [
                               Marker(

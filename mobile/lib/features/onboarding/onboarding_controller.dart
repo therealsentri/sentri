@@ -119,6 +119,8 @@ class OnboardingController extends ChangeNotifier {
         devCode = null;
         telegramUrl = null;
         _go(OnboardingStep.phone);
+      case OnboardingStep.contacts:
+        _go(OnboardingStep.phone);
       default:
         break;
     }
@@ -157,19 +159,36 @@ class OnboardingController extends ChangeNotifier {
       // No Telegram, no code: the phone number and this device's own keys create
       // the account and a session in one step.
       final keys = await DeviceKeys.loadOrCreate(keyStore);
-      await api.signUpInstant(
-        phone: p,
-        platform: platform,
-        publicKey: keys.publicKeyB64,
-        boxPublicKey: keys.boxPublicKeyB64,
-        locale: i18n.code,
-      );
-      phone = p;
-      final dc = dialCodeFromE164(p);
-      if (dc != null) countryCode = dc;
-      await settings.update(lastPhone: p);
-      // Straight to the people they trust — the slowest part of sign-up is gone.
-      _go(OnboardingStep.contacts);
+      try {
+        await api.signUpInstant(
+          phone: p,
+          platform: platform,
+          publicKey: keys.publicKeyB64,
+          boxPublicKey: keys.boxPublicKeyB64,
+          locale: i18n.code,
+        );
+        phone = p;
+        final dc = dialCodeFromE164(p);
+        if (dc != null) countryCode = dc;
+        await settings.update(lastPhone: p);
+        // Straight to the people they trust — the slowest part of sign-up is gone.
+        _go(OnboardingStep.contacts);
+        return;
+      } on ApiHttpError catch (e) {
+        // 409: this number already belongs to an account (reinstall or new phone).
+        // Never lock its owner out — hand them the code screen instead.
+        if (e.status != 409) rethrow;
+        phone = p;
+        final r = await api.requestOtp(p);
+        devCode = r.devCode;
+        telegramUrl = r.telegramUrl;
+        final dc = dialCodeFromE164(p);
+        if (dc != null) countryCode = dc;
+        await settings.update(lastPhone: p);
+        resendAt = DateTime.now().add(const Duration(seconds: 30));
+        _go(OnboardingStep.otp);
+        await openTelegram();
+      }
     }, failKey: 'phone.signup_failed');
   }
 
