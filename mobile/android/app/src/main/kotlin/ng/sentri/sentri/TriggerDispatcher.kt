@@ -45,13 +45,11 @@ object TriggerDispatcher {
      * server call, tracking) while the phone is still asleep. Returns false if one just fired.
      */
     fun begin(context: Context, type: String): Boolean {
-        // "resume" is housekeeping (pending-SOS replay), never a user gesture.
-        // It must NOT consume the debounce or a real trigger fired moments later
-        // would be silently dropped.
-        if (type == "resume") {
-            SentriEngine.deliver(context, type)
-            return true
-        }
+        // "resume" used to bypass the debounce entirely. A single stored marker was
+        // replayed on every boot, service restart and 15-minute keep-alive, which
+        // started fresh emergencies with no gesture. Replay is now owned by Dart
+        // on app start / connectivity restore; native never initiates it.
+        if (type == "resume") return false
         if (!claim()) return false
         Log.i("Sentri", "trigger fired: $type")
         SentriEngine.deliver(context, type)

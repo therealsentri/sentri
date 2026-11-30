@@ -138,6 +138,13 @@ class OtpRequest {
 
 abstract class SentriApi {
   Future<OtpRequest> requestOtp(String phone);
+  Future<SignInResult> signUpInstant({
+    required String phone,
+    required String platform,
+    required String publicKey,
+    required String boxPublicKey,
+    required String locale,
+  }) async => throw UnimplementedError();
   Future<SignInResult> verifyOtp({
     required String phone,
     required String code,
@@ -211,6 +218,10 @@ abstract class SentriApi {
   Future<Map<String, dynamic>> billingConfig() async => {'paystack': true, 'creem': true};
   Future<String> billingCheckout(String rail, String plan, {String? email}) async => throw UnimplementedError();
   Future<bool> ringMyPhone() async => false;
+  // Family plan seats.
+  Future<List<Map<String, dynamic>>> familyMembers() async => const [];
+  Future<bool> familyAdd(String phone) async => false;
+  Future<bool> familyRemove(String userId) async => false;
 }
 
 /// Tokens, persisted in secure storage.
@@ -378,9 +389,11 @@ class HttpSentriApi implements SentriApi {
             throw ApiUnreachable(StateError('session ended'));
           }
           throw const _SessionUncertain();
-        } else if (r == _Refreshed.unavailable) {
-          // The session could not be checked: treat as a connection problem for
-          // both ordinary and emergency calls. Never as a logout or a 401.
+        } else if (r == _Refreshed.unavailable && patient) {
+          // Ordinary calls treat an inconclusive session check as a connection problem.
+          // Emergency calls must rely on the server's own answer instead: a refresh
+          // failure after the SOS already reached the server must not make the phone
+          // retry and create duplicate alerts.
           throw ApiUnreachable('could not check the session');
         }
       }
@@ -534,6 +547,29 @@ class HttpSentriApi implements SentriApi {
     if (u == null || u.scheme != 'https' || u.host != 't.me' || u.userInfo.isNotEmpty) return null;
     if (u.hasPort && u.port != 443) return null;
     return u;
+  }
+
+  /// Phone-only sign-up. No Telegram, no code: the server creates the account
+  /// (or accepts the same device on a returning account) and hands back a session.
+  @override
+  Future<SignInResult> signUpInstant({
+    required String phone,
+    required String platform,
+    required String publicKey,
+    required String boxPublicKey,
+    required String locale,
+  }) async {
+    final j = _json(await _call('POST', '/v1/auth/instant', auth: false, body: {
+      'phone': phone, 'platform': platform, 'publicKey': publicKey,
+      'boxPublicKey': boxPublicKey, 'locale': locale,
+    }));
+    session
+      ..accessToken = j['accessToken'] as String
+      ..refreshToken = j['refreshToken'] as String
+      ..deviceId = j['deviceId'] as String
+      ..userId = j['userId'] as String;
+    await session.save();
+    return SignInResult(userId: session.userId!, deviceId: session.deviceId!, isNew: j['isNew'] == true);
   }
 
   @override
@@ -748,6 +784,24 @@ class HttpSentriApi implements SentriApi {
   Future<bool> ringMyPhone() async {
     final j = _json(await _call('POST', '/v1/me/ring', patient: false));
     return j['ok'] is bool ? j['ok'] as bool : false;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> familyMembers() async {
+    final j = _json(await _call('GET', '/v1/billing/family', patient: false));
+    return [for (final m in (j['members'] as List? ?? const [])) if (m is Map<String, dynamic>) m];
+  }
+
+  @override
+  Future<bool> familyAdd(String phone) async {
+    await _call('POST', '/v1/billing/family', body: {'phone': phone}, patient: false);
+    return true;
+  }
+
+  @override
+  Future<bool> familyRemove(String userId) async {
+    await _call('DELETE', '/v1/billing/family/${Uri.encodeComponent(userId)}', patient: false);
+    return true;
   }
 }
 

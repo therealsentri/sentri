@@ -129,19 +129,11 @@ export class SosEngine {
       pinLockedUntil: 0,
       purgeAfter: now + cfg.retentionMs,
     };
-    let result = await store.createEventIfNoActive(candidate);
-    if (!result.created) {
-      // A live row left behind by a lost job must not silence a real emergency
-      // for days. Past a short grace, force it to expire and start a fresh alert.
-      const age = now - (result.event.startedAt ?? now);
-      const grace = Math.max(cfg.cancelWindowMs * 2, 60_000);
-      if (age > grace && (result.event.state === 'countdown' || result.event.state === 'active')) {
-        await store.transition(result.event.id, [result.event.state], { state: 'expired', endedAt: now });
-        await this.record('system', 'sos.expired', result.event.id);
-        result = await store.createEventIfNoActive(candidate);
-      }
-      if (!result.created) return view(result.event); // genuinely live already: idempotent
-    }
+    const result = await store.createEventIfNoActive(candidate);
+    // A live row is always idempotent. Force-expiring it made an offline phone's
+    // replay (boot / connectivity / keep-alive) create a fresh SOS each time,
+    // re-alerting contacts. A genuinely old row is handled by the sweeper.
+    if (!result.created) return view(result.event);
     const event = result.event;
     await this.record('system', 'sos.start', event.id);
     try {
@@ -157,12 +149,12 @@ export class SosEngine {
     // Start the first fan-out immediately, but never hold the HTTP response for
     // a slow push endpoint: the phone times out after 8 s. Activation retries
     // if a contact could not be reached in this bounded first round.
-    await Promise.race([
-      this.tick(event.id).catch((err) => {
-        this.log.error({ err: err instanceof Error ? err.message : 'unknown' }, 'first alert round failed');
-      }),
-      new Promise<void>((resolve) => setTimeout(resolve, 2000)),
-    ]);
+    // Mark the first round started before returning so activate() can never
+    // mistake an in-flight fan-out for "nothing was sent" and send it twice.
+    await store.transition(event.id, ['countdown'], { repeatCount: 1 });
+    void this.tick(event.id).catch((err) => {
+      this.log.error({ err: err instanceof Error ? err.message : 'unknown' }, 'first alert round failed');
+    });
     return view(event);
   }
 

@@ -432,5 +432,15 @@
   "travel.transit_none": "Kò sí ìfihàn ìgbààyé tí ó ṣíṣe fún agbègbè rẹ̀ tìí - àwọn ilé-iṣẹ́ ọkọ̀ níbí kìí ṣe ìtẹ́wọ́gbà ìfihàn ìgbààyé fún ọkọ̀. Tẹ ìtúnṣe láti gbìyànjú lẹ́ẹ̀kan sí i.",
   "travel.none_nearby": "A kò rí ohun tó sunmọ̀ báyìí - orísun data lè dákẹ́ tàbí wà ní iwọ̀. Tẹ Ìtúnṣe kí o gbiyanju lẹ́ẹ̀kansi.",
   "travel.refresh": "Ìtúnṣe",
-  "map.night_note": "Ìfihàn òru: àpòtẹ òru ń tán níbi tí o ti kọjá. Ó ń fihàn ọ̀nà rẹ tí a rí télẹ̀ — kò sí àmì míràn."
+  "map.night_note": "Ìfihàn òru: àpòtẹ òru ń tán níbi tí o ti kọjá. Ó ń fihàn ọ̀nà rẹ tí a rí télẹ̀ — kò sí àmì míràn.",
+  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "intro.skip": "Skip",
+  "intro.next": "Next",
+  "intro.start": "Get started",
+  "intro.1.title": "You are never alone in it",
+  "intro.1.body": "One tap sends a loud alarm to the people you trust.",
+  "intro.2.title": "Your people see where you are",
+  "intro.2.body": "Your live location opens the moment you need help.",
+  "intro.3.title": "Safety stays free",
+  "intro.3.body": "SOS, alarms and hospital lookup never move behind a paywall."
 }

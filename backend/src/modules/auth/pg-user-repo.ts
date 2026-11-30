@@ -39,6 +39,8 @@ export interface ContactSummary {
 
 export interface UserRepo {
   findOrCreateUserByPhone(phone: string, locale: Locale): Promise<{ userId: string; isNew: boolean }>;
+  findUserByPhone?(phone: string): Promise<string | null>;
+  deviceExists?(userId: string, publicKey: Buffer): Promise<boolean>;
   getPhone(userId: string): Promise<string | null>;
   registerDevice(
     userId: string,
@@ -64,6 +66,16 @@ export class PgUserRepo implements UserRepo, OtpStore {
   ) {}
 
   // ---- users / devices ----
+
+  async findUserByPhone(phone: string): Promise<string | null> {
+    const r = await this.pool.query('SELECT id FROM users WHERE phone_hmac = $1 AND deleted_at IS NULL', [this.fc.blindIndex(phone)]);
+    return r.rows[0]?.id ?? null;
+  }
+
+  async deviceExists(userId: string, publicKey: Buffer): Promise<boolean> {
+    const r = await this.pool.query('SELECT 1 FROM devices WHERE user_id=$1 AND public_key=$2', [userId, publicKey]);
+    return (r.rowCount ?? 0) > 0;
+  }
 
   async findOrCreateUserByPhone(phone: string, locale: Locale): Promise<{ userId: string; isNew: boolean }> {
     const idx = this.fc.blindIndex(phone);

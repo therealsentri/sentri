@@ -95,8 +95,13 @@ object SentriEngine {
                             powerPresses = (call.argument<Int>("presses") ?: 4).coerceIn(3, 6),
                         ),
                     )
-                    ProtectionService.start(app)
-                    result.success(null)
+                    try {
+                        ProtectionService.start(app)
+                        result.success(null)
+                    } catch (t: Throwable) {
+                        Log.e("Sentri", "startProtection failed", t)
+                        result.error("start_failed", t.message, null)
+                    }
                 }
                 "stopProtection" -> {
                     Prefs.save(app, Prefs.load(app).copy(enabled = false))

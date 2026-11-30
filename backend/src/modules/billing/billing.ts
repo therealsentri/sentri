@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { FieldCrypto } from '../../lib/field-crypto.js';
+import { normalizePhone } from '../auth/phone.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 
@@ -23,10 +25,36 @@ export interface BillingStore {
   status(uid: string): Promise<BillingStatus>;
   /** Returns false when the reference was already used (idempotent webhook). */
   activate(uid: string, plan: string, days: number, reference: string, amount: number, currency: string): Promise<boolean>;
+  /** Family seats: the people the owner paid for. */
+  familyList(ownerId: string): Promise<{ userId: string; createdAt: string }[]>;
+  familyAdd(ownerId: string, memberId: string): Promise<boolean>;
+  familyRemove(ownerId: string, memberId: string): Promise<boolean>;
+  /** Resolve a phone number to a registered user id, for adding a seat. */
+  findUserIdByPhone(phone: string): Promise<string | null>;
 }
 
 export class PgBillingStore implements BillingStore {
   constructor(private readonly pool: Pool) {}
+  private get crypto() {
+    return new FieldCrypto(process.env.DATA_KEY ?? '', process.env.PHONE_HMAC_KEY ?? '');
+  }
+  async familyList(ownerId: string) {
+    const r = await this.pool.query('SELECT member_id AS "userId", created_at AS "createdAt" FROM family_members WHERE owner_id=$1 ORDER BY created_at', [ownerId]);
+    return r.rows as { userId: string; createdAt: string }[];
+  }
+  async familyAdd(ownerId: string, memberId: string) {
+    const r = await this.pool.query('INSERT INTO family_members(owner_id, member_id) SELECT $1,$2 WHERE (SELECT count(*)::int FROM family_members WHERE owner_id=$1) < 4 ON CONFLICT DO NOTHING', [ownerId, memberId]);
+    return (r.rowCount ?? 0) === 1;
+  }
+  async familyRemove(ownerId: string, memberId: string) {
+    const r = await this.pool.query('DELETE FROM family_members WHERE owner_id=$1 AND member_id=$2', [ownerId, memberId]);
+    return (r.rowCount ?? 0) === 1;
+  }
+  async findUserIdByPhone(phone: string) {
+    const idx = this.crypto.blindIndex(phone);
+    const r = await this.pool.query('SELECT id FROM users WHERE phone_hmac=$1 AND deleted_at IS NULL', [idx]);
+    return r.rows[0]?.id as string | undefined ?? null;
+  }
   async status(uid: string): Promise<BillingStatus> {
     const r = await this.pool.query('SELECT plan, plan_expires_at AS "expiresAt", trial_started_at AS "trialStartedAt" FROM users WHERE id=$1', [uid]);
     const row = r.rows[0] as { plan?: string; expiresAt?: Date | string | null; trialStartedAt?: Date | string | null } | undefined;
@@ -41,7 +69,18 @@ export class PgBillingStore implements BillingStore {
       started = new Date(set.rows[0]?.trialStartedAt ?? Date.now());
     }
     const trialEndsAt = new Date(started.getTime() + TRIAL_DAYS * 86_400_000).toISOString();
-    const s = { plan: row?.plan ?? 'free', expiresAt: row?.expiresAt ? String(row.expiresAt) : null, trialEndsAt };
+    let s = { plan: row?.plan ?? 'free', expiresAt: row?.expiresAt ? String(row.expiresAt) : null, trialEndsAt };
+    if (!isPremium(s)) {
+      // A paid Family member inherits the owner's premium window.
+      const m = await this.pool.query(
+        `UPDATE users SET plan='family', plan_expires_at=o.plan_expires_at
+           FROM family_members f JOIN users o ON o.id=f.owner_id
+          WHERE f.member_id=$1 AND o.plan='family' AND o.plan_expires_at > now()
+          RETURNING plan, plan_expires_at AS "expiresAt"`,
+        [uid],
+      );
+      if (m.rows[0]) s = { plan: 'family', expiresAt: String(m.rows[0].expiresAt), trialEndsAt: s.trialEndsAt };
+    }
     return { ...s, premium: isPremium(s) };
   }
   async activate(uid: string, plan: string, days: number, reference: string, amount: number, currency: string): Promise<boolean> {
@@ -67,6 +106,22 @@ export class MemoryBillingStore implements BillingStore {
   private readonly plans = new Map<string, BillingStatus>();
   private readonly trials = new Map<string, string>();
   private readonly seen = new Set<string>();
+  private readonly family = new Map<string, Set<string>>();
+  async familyList(ownerId: string) {
+    return [...(this.family.get(ownerId) ?? [])].map((userId) => ({ userId, createdAt: new Date().toISOString() }));
+  }
+  async familyAdd(ownerId: string, memberId: string) {
+    const set = this.family.get(ownerId) ?? new Set<string>();
+    if (set.size >= 4 || set.has(memberId)) return false;
+    set.add(memberId);
+    this.family.set(ownerId, set);
+    return true;
+  }
+  async familyRemove(ownerId: string, memberId: string) {
+    const set = this.family.get(ownerId);
+    return set?.delete(memberId) ?? false;
+  }
+  async findUserIdByPhone(_phone: string) { return null; }
   async status(uid: string): Promise<BillingStatus> {
     const saved = this.plans.get(uid);
     if (!this.trials.has(uid)) this.trials.set(uid, new Date().toISOString());
@@ -115,6 +170,37 @@ export function registerBillingRoutes(app: FastifyInstance, deps: Deps): Fastify
 
     // Public readiness probe. No secrets are exposed: the app uses this to say
     // plainly which payment option is available instead of a generic error.
+    // Family seats: only an owner on an unexpired family plan may manage them.
+    const familyOwner = async (req: FastifyRequest) => {
+      const uid = await deps.authenticate(req);
+      if (!uid) return null;
+      const s = await deps.store.status(uid);
+      if (s.plan !== 'family' || !s.premium) return null;
+      return uid;
+    };
+    child.get('/v1/billing/family', async (req, reply) => {
+      const owner = await familyOwner(req);
+      if (!owner) return reply.code(403).send({ error: 'family_required' });
+      return { members: await deps.store.familyList(owner) };
+    });
+    child.post('/v1/billing/family', async (req, reply) => {
+      const owner = await familyOwner(req);
+      if (!owner) return reply.code(403).send({ error: 'family_required' });
+      const b = (req.body ?? {}) as { phone?: string };
+      const phone = typeof b.phone === 'string' ? normalizePhone(b.phone, '234') : null;
+      if (!phone) return reply.code(400).send({ error: 'invalid_phone' });
+      const memberId = await deps.store.findUserIdByPhone(phone);
+      if (!memberId || memberId === owner) return reply.code(404).send({ error: 'user_not_found' });
+      if (!await deps.store.familyAdd(owner, memberId)) return reply.code(409).send({ error: 'family_full' });
+      return { added: true, userId: memberId };
+    });
+    child.delete<{ Params: { memberId: string } }>('/v1/billing/family/:memberId', async (req, reply) => {
+      const owner = await familyOwner(req);
+      if (!owner) return reply.code(403).send({ error: 'family_required' });
+      const ok = await deps.store.familyRemove(owner, req.params.memberId);
+      return ok ? { removed: true } : reply.code(404).send({ error: 'not_found' });
+    });
+
     child.get('/v1/billing/config', async () => ({
       paystack: !!process.env.PAYSTACK_SECRET_KEY,
       creem: !!process.env.CREEM_API_KEY,

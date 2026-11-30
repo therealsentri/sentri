@@ -71,6 +71,7 @@ class _RootState extends State<_Root> {
     _updater = AppUpdater(widget.services.store);
     unawaited(_checkUpdate());
     widget.services.sos.addListener(_onSos);
+    unawaited(PremiumState.refresh()); // heal a stale/empty trial answer on resume
     Future<void>.delayed(const Duration(milliseconds: 400), () {
       if (mounted) setState(() => _splash = false);
     });

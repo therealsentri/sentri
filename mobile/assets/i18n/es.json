@@ -432,5 +432,15 @@
   "travel.transit_none": "Ningún feed abierto cubre tu zona todavía - las agencias de transporte aquí no publican datos de vehículos en directo. Toca Actualizar para reintentar.",
   "travel.none_nearby": "No se encontró nada cerca ahora mismo - la fuente puede estar callada o fuera de alcance. Toca actualizar para reintentar.",
   "travel.refresh": "Actualizar",
-  "map.night_note": "Visión nocturna: el mapa oscuro brilla por donde pasaste. Dibuja solo tus propias rutas registradas — ningún otro dato."
+  "map.night_note": "Visión nocturna: el mapa oscuro brilla por donde pasaste. Dibuja solo tus propias rutas registradas — ningún otro dato.",
+  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "intro.skip": "Skip",
+  "intro.next": "Next",
+  "intro.start": "Get started",
+  "intro.1.title": "You are never alone in it",
+  "intro.1.body": "One tap sends a loud alarm to the people you trust.",
+  "intro.2.title": "Your people see where you are",
+  "intro.2.body": "Your live location opens the moment you need help.",
+  "intro.3.title": "Safety stays free",
+  "intro.3.body": "SOS, alarms and hospital lookup never move behind a paywall."
 }

@@ -96,6 +96,41 @@ export function registerAuthRoutes(app: FastifyInstance, d: AuthRouteDeps): void
     return reply.send({ userId, deviceId, accessToken, refreshToken, expiresIn: ACCESS_TTL_SEC, isNew });
   });
 
+  /**
+   * Instant sign-up: no Telegram, no code. A brand-new phone gets an account and
+   * session immediately. An existing number may only sign in on a device whose
+   * public key is already registered (same phone, lost session); otherwise it is
+   * refused so nobody can claim someone else's alerts by typing their number.
+   */
+  app.post('/v1/auth/instant', async (req, reply) => {
+    if (!d.ipLimiter.allow(`instant:${req.ip}`)) return reply.code(429).send({ error: 'rate_limited' });
+    const b = z
+      .object({
+        phone: z.string().min(6).max(24),
+        platform: z.enum(['android', 'ios', 'web']),
+        publicKey: Key32,
+        boxPublicKey: Key32,
+        locale: LocaleSchema.optional(),
+      })
+      .parse(req.body);
+    const phone = normalizePhone(b.phone, d.defaultCountryCode);
+    if (!phone) return reply.code(400).send({ error: 'invalid_phone' });
+    const existing = d.users.findUserByPhone ? await d.users.findUserByPhone(phone) : null;
+    if (existing) {
+      const known = d.users.deviceExists ? await d.users.deviceExists(existing, b.publicKey) : false;
+      if (!known) return reply.code(409).send({ error: 'phone_registered' });
+    }
+    const { userId, isNew } = await d.users.findOrCreateUserByPhone(phone, b.locale ?? 'en');
+    const refreshToken = newRefreshToken();
+    const deviceId = await d.users.registerDevice(
+      userId,
+      { platform: b.platform, publicKey: b.publicKey, boxPublicKey: b.boxPublicKey },
+      hashToken(refreshToken),
+    );
+    const accessToken = signAccessToken({ sub: userId, did: deviceId }, d.jwtSecret, ACCESS_TTL_SEC, d.clock());
+    return reply.send({ userId, deviceId, accessToken, refreshToken, expiresIn: ACCESS_TTL_SEC, isNew });
+  });
+
   app.post('/v1/auth/refresh', async (req, reply) => {
     if (!d.ipLimiter.allow(`refresh:${req.ip}`)) return reply.code(429).send({ error: 'rate_limited' });
     const b = z.object({ deviceId: z.string().uuid(), refreshToken: z.string().min(20).max(100) }).parse(req.body);

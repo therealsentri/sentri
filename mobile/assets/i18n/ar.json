@@ -432,5 +432,15 @@
   "travel.transit_none": "لا يغطي أي بث مفتوح منطقتك بعد - وكالات النقل هنا لا تنشر بيانات المركبات مباشرة. المس تحديث للمحاولة مرة أخرى.",
   "travel.none_nearby": "لا شيء قريب الآن - قد يكون المصدر صامتاً أو بعيد الوصول. المس تحديث للمحاولة مجدداً.",
   "travel.refresh": "تحديث",
-  "map.night_note": "الرؤية الليلية: تتوهج الخريطة الداكنة حيث مررت. ترسم مساراتك المتتبعة فقط — لا بيانات أخرى."
+  "map.night_note": "الرؤية الليلية: تتوهج الخريطة الداكنة حيث مررت. ترسم مساراتك المتتبعة فقط — لا بيانات أخرى.",
+  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "intro.skip": "Skip",
+  "intro.next": "Next",
+  "intro.start": "Get started",
+  "intro.1.title": "You are never alone in it",
+  "intro.1.body": "One tap sends a loud alarm to the people you trust.",
+  "intro.2.title": "Your people see where you are",
+  "intro.2.body": "Your live location opens the moment you need help.",
+  "intro.3.title": "Safety stays free",
+  "intro.3.body": "SOS, alarms and hospital lookup never move behind a paywall."
 }

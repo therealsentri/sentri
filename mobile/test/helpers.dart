@@ -74,6 +74,12 @@ class FakeApi implements SentriApi {
   Future<String> billingCheckout(String rail, String plan, {String? email}) async => 'https://example.com/pay';
   @override
   Future<bool> ringMyPhone() async => false;
+  @override
+  Future<List<Map<String, dynamic>>> familyMembers() async => const [];
+  @override
+  Future<bool> familyAdd(String phone) async => true;
+  @override
+  Future<bool> familyRemove(String userId) async => true;
   String locationState = 'active';
   int startCalls = 0;
   final List<String> pins = [];

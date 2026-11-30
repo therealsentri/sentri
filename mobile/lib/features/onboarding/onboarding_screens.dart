@@ -6,6 +6,8 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_contacts/flutter_contacts.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/emergency.dart';
 import '../../core/i18n/i18n.dart';
@@ -13,6 +15,7 @@ import '../../core/phone.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/flat.dart';
 import 'floating3d.dart';
+import 'intro_screen.dart';
 import 'onboarding_controller.dart';
 import 'permissions_panel.dart';
 import '../../core/platform/native_bridge.dart';
@@ -39,6 +42,10 @@ class OnboardingFlow extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([c, i18n]),
       builder: (context, _) {
+        // The intro is a one-time, skippable layer over the whole flow.
+        if (!c.settings.introSeen) {
+          return IntroScreen(i18n: i18n, settings: c.settings);
+        }
         final Widget body;
         switch (c.step) {
           case OnboardingStep.language:
@@ -495,6 +502,31 @@ class _ContactsStepState extends State<_ContactsStep> {
     c.addListener(_dedupe);
   }
 
+  /// Pick a real contact from the phone so nobody has to remember a number.
+  Future<void> _pickFromPhone() async {
+    try {
+      final status = await Permission.contacts.request();
+      if (!status.isGranted) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Allow contacts access to pick a person.')));
+        return;
+      }
+      final picked = await FlutterContacts.openExternalPick();
+      final number = picked?.phones.isNotEmpty == true ? picked!.phones.first.number : null;
+      if (number == null || !mounted) return;
+      final idx = _ctls.indexWhere((c) => c.text.trim().isEmpty);
+      if (idx >= 0) {
+        setState(() => _ctls[idx].text = number);
+      } else {
+        setState(() {
+          _addBox();
+          _ctls.last.text = number;
+        });
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not read that contact.')));
+    }
+  }
+
   /// Each box is its own number. Phone autofill can drop one saved number into every phone box, and a number can
   /// never be a contact twice, so a box that is not being typed in and repeats an earlier box is emptied.
   void _dedupe() {
@@ -539,6 +571,11 @@ class _ContactsStepState extends State<_ContactsStep> {
               padding: const EdgeInsets.only(bottom: 10),
               child: PillField(key: ObjectKey(_ctls[i]), controller: _ctls[i], focusNode: _focus[i], noAutofill: true, keyboardType: TextInputType.phone, inputFormatters: _phoneFormatters, hint: widget.i18n.t('contacts.phone_hint')),
             ),
+          OutlinePill(
+            onPressed: _pickFromPhone,
+            label: 'Choose from my contacts',
+          ),
+          const SizedBox(height: 8),
           // Only two numbers are needed at sign-up; the remaining slots (up to ten in
           // total) can stay empty now and be added later in the contacts tab.
           if (_ctls.length < 10)

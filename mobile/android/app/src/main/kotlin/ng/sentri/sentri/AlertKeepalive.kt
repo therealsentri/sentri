@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.util.Log
 
 /**
  * v46: keeps the emergency triggers alive when the app has not been opened for days.
@@ -38,17 +39,17 @@ class AlertKeepalive : BroadcastReceiver() {
             cancel(context)
             return
         }
-        // Restart protection (no-op when it is alive), pre-warm the engine, re-arm the next tick.
-        ProtectionService.start(context)
         try {
+            // Android 12+ forbids starting a foreground service from a receiver in
+            // the background. A failure here used to crash the process and stop the
+            // self-healing chain entirely.
+            ProtectionService.start(context)
             SentriEngine.get(context)
-            // v50: the keep-alive tick is the only code that runs while the phone
-            // has been asleep for days. Re-send any SOS saved while it was offline.
-            TriggerDispatcher.begin(context, "resume")
-        } catch (_: Exception) {
-            // The engine failing to warm must never kill the alarm chain: the next tick tries again.
+        } catch (t: Throwable) {
+            Log.e("Sentri", "keepalive service start failed", t)
+        } finally {
+            arm(context)
         }
-        arm(context)
     }
 
     companion object {

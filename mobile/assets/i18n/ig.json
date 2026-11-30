@@ -432,5 +432,15 @@
   "travel.transit_none": "Ọ dịghị ozi ndụ mepere emepe na-ekpuchi mpaghara gị taa - Ụlọ ọrụ ụgbọ njem ebe a anọchibeghị ikesa ozi ụgbọ ndụ. Pịa meghe ọzọ ka ị nwalee ọzọ.",
   "travel.none_nearby": "Ọ dịghị ihe ahụrụ nso ugbu a - isi mmalite ahụ nwere ike izo ma ọ bụ daa n'ọrụ. Pịa Megharịa ka ị nwalee ọzọ.",
   "travel.refresh": "Megharịa",
-  "map.night_note": "Ọhụ abalị: map gbara ọchịchịrị na-awụnwa okporo ụzọ ị gafere. Ọ na-ese ụzọ gị edebere — ọ dịghị data ọzọ."
+  "map.night_note": "Ọhụ abalị: map gbara ọchịchịrị na-awụnwa okporo ụzọ ị gafere. Ọ na-ese ụzọ gị edebere — ọ dịghị data ọzọ.",
+  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "intro.skip": "Skip",
+  "intro.next": "Next",
+  "intro.start": "Get started",
+  "intro.1.title": "You are never alone in it",
+  "intro.1.body": "One tap sends a loud alarm to the people you trust.",
+  "intro.2.title": "Your people see where you are",
+  "intro.2.body": "Your live location opens the moment you need help.",
+  "intro.3.title": "Safety stays free",
+  "intro.3.body": "SOS, alarms and hospital lookup never move behind a paywall."
 }

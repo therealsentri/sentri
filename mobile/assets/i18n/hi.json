@@ -432,5 +432,15 @@
   "travel.transit_none": "अभी कोई खुला लाइव फ़ीड आपके क्षेत्र को नहीं ढकता - यहाँ के परिवहन विभाग लाइव वाहन डेटा प्रकाशित नहीं करते। फिर से कोशिश के लिए रिफ़्रेश दबाएँ।",
   "travel.none_nearby": "अभी आस-पास कुछ नहीं मिला - स्रोत शांत हो सकता है या पहुँच से बाहर। फिर कोशिश करने के लिए रिफ्रेश दबाएँ।",
   "travel.refresh": "रिफ्रेश",
-  "map.night_note": "रात्रि दृष्टि: गहरा नक्शा वहाँ चमकता है जहाँ से आप गुज़रे। वह सिर्फ़ आपके दर्ज किए रास्ते बनाता है — कोई और डेटा नहीं।"
+  "map.night_note": "रात्रि दृष्टि: गहरा नक्शा वहाँ चमकता है जहाँ से आप गुज़रे। वह सिर्फ़ आपके दर्ज किए रास्ते बनाता है — कोई और डेटा नहीं।",
+  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "intro.skip": "Skip",
+  "intro.next": "Next",
+  "intro.start": "Get started",
+  "intro.1.title": "You are never alone in it",
+  "intro.1.body": "One tap sends a loud alarm to the people you trust.",
+  "intro.2.title": "Your people see where you are",
+  "intro.2.body": "Your live location opens the moment you need help.",
+  "intro.3.title": "Safety stays free",
+  "intro.3.body": "SOS, alarms and hospital lookup never move behind a paywall."
 }

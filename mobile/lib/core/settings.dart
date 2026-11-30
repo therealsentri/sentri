@@ -26,6 +26,8 @@ class AppSettings extends ChangeNotifier {
   String lastPhone = '';
 
   bool onboarded = false;
+  /// The skippable 3D intro only shows once.
+  bool introSeen = false;
   String language = 'en';
 
   /// 'system', 'light' or 'dark'.
@@ -59,6 +61,7 @@ class AppSettings extends ChangeNotifier {
     dataSaver = j['dataSaver'] as bool? ?? false;
     lastPhone = j['lastPhone'] as String? ?? '';
     onboarded = j['onboarded'] as bool? ?? false;
+    introSeen = j['introSeen'] as bool? ?? false;
     language = j['lang'] as String? ?? 'en';
     theme = j['theme'] as String? ?? 'system';
     waterMinutes = j['water'] as int? ?? 0;
@@ -91,6 +94,7 @@ class AppSettings extends ChangeNotifier {
     bool? dataSaver,
     String? lastPhone,
     bool? onboarded,
+    bool? introSeen,
     String? language,
     String? theme,
     int? waterMinutes,
@@ -100,6 +104,7 @@ class AppSettings extends ChangeNotifier {
     this.dataSaver = dataSaver ?? this.dataSaver;
     this.lastPhone = lastPhone ?? this.lastPhone;
     this.onboarded = onboarded ?? this.onboarded;
+    this.introSeen = introSeen ?? this.introSeen;
     this.language = language ?? this.language;
     this.theme = theme ?? this.theme;
     this.waterMinutes = waterMinutes ?? this.waterMinutes;
@@ -116,6 +121,7 @@ class AppSettings extends ChangeNotifier {
         'dataSaver': this.dataSaver,
         'lastPhone': this.lastPhone,
         'onboarded': this.onboarded,
+        'introSeen': this.introSeen,
         'lang': this.language,
         'theme': this.theme,
         'water': this.waterMinutes,

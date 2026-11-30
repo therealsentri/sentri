@@ -432,5 +432,15 @@
   "travel.transit_none": "No open live feed covers your area yet - transport agencies here don't publish live vehicle data. Tap refresh to try again.",
   "travel.none_nearby": "Nothing found nearby right now - the feed may be quiet or out of reach. Tap refresh to try again.",
   "travel.refresh": "Refresh",
-  "map.night_note": "Night vision: the dark map glows where you have moved. It paints your own tracked routes — no other data."
+  "map.night_note": "Night vision: the dark map glows where you have moved. It paints your own tracked routes — no other data.",
+  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "intro.skip": "Skip",
+  "intro.next": "Next",
+  "intro.start": "Get started",
+  "intro.1.title": "You are never alone in it",
+  "intro.1.body": "One tap sends a loud alarm to the people you trust.",
+  "intro.2.title": "Your people see where you are",
+  "intro.2.body": "Your live location opens the moment you need help.",
+  "intro.3.title": "Safety stays free",
+  "intro.3.body": "SOS, alarms and hospital lookup never move behind a paywall."
 }

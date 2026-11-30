@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/net/api.dart';
+import '../../core/settings.dart';
 import '../billing/premium_state.dart';
 import '../billing/upgrade_screen.dart';
 import '../location/location.dart';
+import '../map/map_screen.dart' show sentriBaseLayers;
 
 /// v53: Sentri's own Find my phone. A ring is pushed to the person's own
 /// devices through Sentri, with their last reported place on a map — no Google.
 class SupportScreen extends StatefulWidget {
-  const SupportScreen({super.key, required this.api, required this.location});
+  const SupportScreen({super.key, required this.api, required this.location, this.settings});
   final SentriApi api;
   final LocationSource location;
+  final AppSettings? settings;
 
   @override
   State<SupportScreen> createState() => _SupportScreenState();
@@ -50,12 +55,6 @@ class _SupportScreenState extends State<SupportScreen> {
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the page.')));
     }
-  }
-
-  Future<void> _map() async {
-    final f = _fix;
-    if (f == null) return;
-    await _open(Uri.parse('https://www.openstreetmap.org/?mlat=${f.lat}&mlon=${f.lon}#map=17/${f.lat}/${f.lon}'));
   }
 
   @override
@@ -97,16 +96,38 @@ class _SupportScreenState extends State<SupportScreen> {
                     ),
                   )
                 else ...[
-                  if (_fix != null)
-                    Card(
-                      child: ListTile(
-                        leading: Icon(Icons.map_outlined, color: cs.primary),
-                        title: const Text('Last reported place'),
-                        subtitle: Text('${_fix!.lat.toStringAsFixed(5)}, ${_fix!.lon.toStringAsFixed(5)}'),
-                        trailing: const Icon(Icons.open_in_new),
-                        onTap: _map,
+                  if (_fix != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text('Last reported place · ${_fix!.lat.toStringAsFixed(5)}, ${_fix!.lon.toStringAsFixed(5)}',
+                          style: TextStyle(color: cs.onSurface.withValues(alpha: 0.65), fontSize: 12)),
+                    ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: SizedBox(
+                        height: 220,
+                        child: FlutterMap(
+                          key: ValueKey('${_fix!.lat},${_fix!.lon}'),
+                          options: MapOptions(
+                            initialCenter: LatLng(_fix!.lat, _fix!.lon),
+                            initialZoom: 17,
+                            interactionOptions: const InteractionOptions(flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag),
+                          ),
+                          children: [
+                            for (final url in sentriBaseLayers(settings?.mapType ?? 'hybrid').urls)
+                              TileLayer(urlTemplate: url, userAgentPackageName: 'ng.sentri.sentri'),
+                            MarkerLayer(markers: [
+                              Marker(
+                                point: LatLng(_fix!.lat, _fix!.lon),
+                                width: 36, height: 36,
+                                child: Icon(Icons.location_pin, color: cs.primary, size: 36),
+                              ),
+                            ]),
+                          ],
+                        ),
                       ),
                     ),
+                  ],
                   const SizedBox(height: 10),
                   FilledButton(
                     onPressed: _ringing ? null : _ring,

@@ -213,28 +213,38 @@ class AppServices {
     // OS-level triggers (Android: shake, volume, power, floating button, quick-settings tile;
     // iOS: App Intent / Shortcut) arrive here.
     // An alert that never reached the server (phone restarted, app killed) is sent first of all.
+    // One replay, once, on app start. Native no longer sends "resume" on every
+    // service restart / keep-alive tick, so a stored alert cannot loop.
     if (settings.onboarded) unawaited(sos.resumePending());
-    // The moment a connection returns, a waiting alert goes out instead of waiting for the next retry.
+    bool wasOffline = true;
+    DateTime? _lastConnectivityAction;
     _net = Connectivity().onConnectivityChanged.listen((r) {
-      if (r.any((c) => c != ConnectivityResult.none)) {
-        sos.networkRestored();
-        // A marker saved before the app was killed may still be waiting even when
-        // no alert is currently on screen: send it now instead of losing it.
-        unawaited(sos.resumePending());
-        final a = api;
-        if (a is HttpSentriApi) unawaited(a.prewarm());
-        unawaited(inbox.refresh());
-      }
+      final online = r.any((c) => c != ConnectivityResult.none);
+      final transition = online && wasOffline;
+      wasOffline = !online;
+      if (!online || !transition) return; // ignore WiFi/mobile handoffs
+      final now = DateTime.now();
+      if (_lastConnectivityAction != null && now.difference(_lastConnectivityAction!) < const Duration(seconds: 2)) return;
+      _lastConnectivityAction = now;
+      sos.networkRestored();
+      final a = api;
+      if (a is HttpSentriApi) unawaited(a.prewarm());
+      unawaited(inbox.refresh());
     });
     bridge.onTrigger((t) {
-      // v50: the always-on Android service re-fires a pending SOS when it starts or
-      // its 15-minute keep-alive ticks. That must RESUME the saved alert, not start
-      // a second one from a made-up trigger name.
-      if (t.name == 'resume') unawaited(sos.resumePending().catchError((e, s) => debugPrint('resume: $e\n$s')));
-      else unawaited(sos.trigger(t.name).catchError((e, s) => debugPrint('trigger ${t.name}: $e\n$s')));
+      // "resume" is no longer produced natively; keep the branch harmless.
+      if (t.name == 'resume') return;
+      unawaited(sos.trigger(t.name).catchError((e, s) => debugPrint('trigger ${t.name}: $e\n$s')));
     });
-    final pending = await bridge.takePendingTrigger();
-    if (pending != null) unawaited(sos.trigger(pending.name).catchError((e, s) => debugPrint('pending: $e\n$s')));
+    try {
+      final pending = await bridge.takePendingTrigger();
+      if (pending != null) {
+        if (pending.name == 'resume') unawaited(sos.resumePending());
+        else unawaited(sos.trigger(pending.name).catchError((e, s) => debugPrint('pending: $e\n$s')));
+      }
+    } catch (_) {
+      // MissingPluginException must not abort the rest of startup.
+    }
     // A "check on me" window armed before the app last closed re-arms (or fires if it just ended).
     if (settings.onboarded) unawaited(checkin.resume());
 

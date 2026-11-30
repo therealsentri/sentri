@@ -23,6 +23,14 @@ class PlannedRoute {
   final int mins;
 }
 
+class _RouteOption {
+  const _RouteOption(this.label, this.points, this.km, this.mins);
+  final String label;
+  final List<LatLng> points;
+  final double km;
+  final int mins;
+}
+
 /// The route builder, Strava's "build your own route" - on Sentri's map. Tap the
 /// map once for every place the session should pass through; the route redraws
 /// through all of them, with distance and minutes underneath. Undo takes the last
@@ -47,9 +55,11 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
   int _seq = 0;
   bool _busy = false;
   String? _error;
-  List<LatLng>? _route;
-  double _km = 0;
-  int _mins = 0;
+  final List<_RouteOption> _options = [];
+  int _selected = 0;
+  List<LatLng>? get _route => _options.isEmpty ? null : _options[_selected].points;
+  double get _km => _options.isEmpty ? 0 : _options[_selected].km;
+  int get _mins => _options.isEmpty ? 0 : _options[_selected].mins;
 
   static const _maxWaypoints = 12;
   static const _headers = {'User-Agent': 'Sentri/0.1'};
@@ -91,7 +101,8 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
     if (_way.length >= _maxWaypoints) return;
     setState(() {
       _way.add(pt);
-      _route = null;
+      _options.clear();
+      _selected = 0;
       _error = null;
     });
     unawaited(_plan());
@@ -101,7 +112,8 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
     if (_way.isEmpty) return;
     setState(() {
       _way.removeLast();
-      _route = null;
+      _options.clear();
+      _selected = 0;
       _error = null;
     });
     unawaited(_plan());
@@ -111,10 +123,22 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
     _seq++; // a stale router answer must never land after a clear
     setState(() {
       _way.clear();
-      _route = null;
+      _options.clear();
+      _selected = 0;
       _error = null;
       _busy = false;
     });
+  }
+
+  /// Re-plan from where the person actually is: replace the start point with a
+  /// fresh GPS fix and ask the router again, keeping the destination.
+  Future<void> _reroute() async {
+    try {
+      final pos = await Geolocator.getCurrentPosition(timeLimit: const Duration(seconds: 8));
+      if (!mounted || _way.isEmpty) return;
+      setState(() => _way[0] = LatLng(pos.latitude, pos.longitude));
+      await _plan();
+    } catch (_) {}
   }
 
   Future<void> _useRoute() async {
@@ -143,7 +167,7 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
           ExerciseMode.run => 'foot',
           ExerciseMode.bike => 'bike',
         };
-        final res = await http.get(Uri.parse('https://routing.openstreetmap.de/routed-$slug/route/v1/driving/$query?overview=full&geometries=geojson&steps=false'), headers: _headers).timeout(const Duration(seconds: 20));
+        final res = await http.get(Uri.parse('https://routing.openstreetmap.de/routed-$slug/route/v1/driving/$query?overview=full&geometries=geojson&steps=false&alternatives=3'), headers: _headers).timeout(const Duration(seconds: 20));
         if (res.statusCode != 200) continue;
         final parsed = jsonDecode(res.body);
         if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty) body = parsed;
@@ -152,7 +176,7 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
     if (body == null) {
       // The spare server: same free OSM street network.
       try {
-        final res = await http.get(Uri.parse('https://router.project-osrm.org/route/v1/driving/$query?overview=full&geometries=geojson&steps=false'), headers: _headers).timeout(const Duration(seconds: 20));
+        final res = await http.get(Uri.parse('https://router.project-osrm.org/route/v1/driving/$query?overview=full&geometries=geojson&steps=false&alternatives=3'), headers: _headers).timeout(const Duration(seconds: 20));
         if (res.statusCode == 200) {
           final parsed = jsonDecode(res.body);
           if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty) body = parsed;
@@ -167,19 +191,24 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
       });
       return;
     }
-    final r = body['routes'].first as Map<String, dynamic>;
-    final coords = ((r['geometry'] as Map<String, dynamic>)['coordinates'] ?? const <dynamic>[]) as List<dynamic>;
-    final points = [for (final c in coords) LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())];
-    final km = (r['distance'] as num).toDouble() / 1000.0;
-    final mins = ((km * 1000.0 / _paceMps) / 60.0).ceil().clamp(1, 1440).toInt();
+    final rawRoutes = (body['routes'] as List).whereType<Map<String, dynamic>>().take(3).toList();
+    _options.clear();
+    final labels = ['Easy', 'Medium', 'Hard'];
+    for (var i = 0; i < rawRoutes.length; i++) {
+      final r = rawRoutes[i];
+      final coords = ((r['geometry'] as Map<String, dynamic>)['coordinates'] ?? const <dynamic>[]) as List<dynamic>;
+      final points = [for (final c in coords) LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())];
+      final km = (r['distance'] as num).toDouble() / 1000.0;
+      final mins = ((km * 1000.0 / _paceMps) / 60.0).ceil().clamp(1, 1440).toInt();
+      _options.add(_RouteOption(labels[i], points, km, mins));
+    }
     setState(() {
-      _route = points;
-      _km = km;
-      _mins = mins;
+      _selected = 0;
       _busy = false;
       _error = null;
     });
     // Fit the whole route on screen once, the way directions do.
+    final points = _options.first.points;
     try {
       final latitudes = [for (final p in points) p.latitude];
       final longitudes = [for (final p in points) p.longitude];
@@ -298,6 +327,22 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
                   Expanded(child: _stat(t('exercise.time'), _route == null ? '--' : '~$_mins min')),
                   Expanded(child: _stat(t('route.waypoints'), '${_way.length}/$_maxWaypoints')),
                 ]),
+                if (_options.length > 1) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 38,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _options.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) => ChoiceChip(
+                        label: Text('${_options[i].label} · ${_options[i].km.toStringAsFixed(1)} km'),
+                        selected: _selected == i,
+                        onSelected: (_) => setState(() => _selected = i),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Row(children: [
                   IconButton.outlined(
@@ -310,6 +355,12 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
                     onPressed: _way.isEmpty ? null : _clear,
                     tooltip: t('route.clear'),
                     icon: const Icon(Icons.delete_outline_rounded),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    onPressed: _way.isEmpty || _busy ? null : _reroute,
+                    tooltip: 'Reroute from here',
+                    icon: const Icon(Icons.alt_route_rounded),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

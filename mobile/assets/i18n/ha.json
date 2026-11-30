@@ -432,5 +432,15 @@
   "travel.transit_none": "Babu hanyar bayanai ta kai tsaye da ta rufe yankinka tukuna - hukumomin sufuri a nan ba sa suka buga bayanan motoci kai tsaye. Danna sabunta don sake gwadawa.",
   "travel.none_nearby": "Ba a sami wani abu kusa yanzu - mai bayanan na iya kasancewa a shirye ko a wajen isa. Danna sabuntawa ka gwada sake.",
   "travel.refresh": "Sabunta",
-  "map.night_note": "Ganuwar dare: faifai duhu na haskaka inda ka wuce. Yana zana hanyoyinka da aka bi — babu wata wasu bayanai."
+  "map.night_note": "Ganuwar dare: faifai duhu na haskaka inda ka wuce. Yana zana hanyoyinka da aka bi — babu wata wasu bayanai.",
+  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "intro.skip": "Skip",
+  "intro.next": "Next",
+  "intro.start": "Get started",
+  "intro.1.title": "You are never alone in it",
+  "intro.1.body": "One tap sends a loud alarm to the people you trust.",
+  "intro.2.title": "Your people see where you are",
+  "intro.2.body": "Your live location opens the moment you need help.",
+  "intro.3.title": "Safety stays free",
+  "intro.3.body": "SOS, alarms and hospital lookup never move behind a paywall."
 }

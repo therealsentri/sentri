@@ -154,23 +154,23 @@ class OnboardingController extends ChangeNotifier {
       return;
     }
     await _run(() async {
-      final r = await api.requestOtp(p);
-      devCode = r.devCode;
-      telegramUrl = r.telegramUrl;
+      // No Telegram, no code: the phone number and this device's own keys create
+      // the account and a session in one step.
+      final keys = await DeviceKeys.loadOrCreate(keyStore);
+      await api.signUpInstant(
+        phone: p,
+        platform: platform,
+        publicKey: keys.publicKeyB64,
+        boxPublicKey: keys.boxPublicKeyB64,
+        locale: i18n.code,
+      );
       phone = p;
-      // v40, global: remember the dial code the person's own number starts with
-      // ('+44…' → '44'), so contacts typed later in local format (0803…, 020…)
-      // belong to THEIR country instead of a hardcoded Nigerian one.
       final dc = dialCodeFromE164(p);
       if (dc != null) countryCode = dc;
-      // Remember it: if the server later forgets the session, the phone step starts filled in.
       await settings.update(lastPhone: p);
-      resendAt = DateTime.now().add(const Duration(seconds: 30));
-      _go(OnboardingStep.otp);
-      // Show the code screen first, then hand over to Telegram. If Telegram cannot be opened the person is
-      // still on the code screen, where the "Open Telegram" button tries again.
-      await openTelegram();
-    }, failKey: 'otp.send_failed');
+      // Straight to the people they trust — the slowest part of sign-up is gone.
+      _go(OnboardingStep.contacts);
+    }, failKey: 'phone.signup_failed');
   }
 
   /// Opens the login bot in Telegram. Does nothing outside Telegram mode and never throws.

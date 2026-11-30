@@ -16,7 +16,11 @@ import android.content.Intent
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            if (Prefs.load(context).enabled) ProtectionService.start(context)
+            try {
+                if (Prefs.load(context).enabled) ProtectionService.start(context)
+            } catch (t: Throwable) {
+                android.util.Log.e("Sentri", "boot protection start failed", t)
+            }
             WaterReminderReceiver.rearmIfStale(context)
             // v46: arm the trigger keep-alive on boot too - one more place the standing
             // alarm that keeps the emergency gestures alive renews itself.

@@ -30,9 +30,11 @@ class ProtectionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startAsForeground()
-        applyPrefs()
-        // If the system kills the service, restart it with the last intent.
+        try { startAsForeground() } catch (t: Throwable) { Log.e("Sentri", "foreground failed", t) }
+        // Anything thrown here used to kill the process; START_STICKY then respawned it,
+        // producing the "Sentri keeps stopping" loop. Never let a preference/overlay
+        // failure take the whole app down.
+        try { applyPrefs() } catch (t: Throwable) { Log.e("Sentri", "applyPrefs failed", t) }
         return START_STICKY
     }
 
@@ -73,18 +75,11 @@ class ProtectionService : Service() {
             stopSelf()
             return
         }
-        val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-
-        // Start the Flutter engine now so a gesture on a sleeping phone can start the alert at once.
-        SentriEngine.get(this)
-        // v50: a saved SOS from a previous offline session must go out even if the
-        // app UI was never opened. "resume" is handled by services.dart and is a
-        // no-op when there is nothing queued.
-        try {
-            TriggerDispatcher.begin(this, "resume")
-        } catch (e: Exception) {
-            Log.w("Sentri", "could not resume pending alert: $e")
-        }
+        val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        // The app itself replays a stored alert on start/connectivity. Native must never
+        // fire "resume" on every service restart or keep-alive tick: that made an old
+        // 24-hour marker start a fresh SOS with no gesture from the person.
+        try { SentriEngine.get(this) } catch (t: Throwable) { Log.e("Sentri", "engine init failed", t) }
 
         // v45: the drink-water chain tops itself up here too. ProtectionService starts
         // on boot and whenever protection is toggled, and WaterReminderReceiver.rearmIfStale
@@ -101,8 +96,9 @@ class ProtectionService : Service() {
         if (p.power) holdWake() else releaseWake()
 
         shake?.unregister(sm); shake = null
-        // v55: the shake trigger was declared but never registered on Android.
-        if (p.shake) shake = ShakeDetector(p.shakeSensitivity) { TriggerDispatcher.fire(this, "shake") }.also { it.register(sm) }
+        // Only register when the sensor actually exists. A deliberate SOS shake needs
+        // three hard shakes; accidental knocks must not fire an emergency.
+        if (p.shake && sm != null) shake = ShakeDetector(p.shakeSensitivity) { TriggerDispatcher.fire(this, "shake") }.also { it.register(sm) }
 
         power?.unregister(this); power = null
         // v44: the press count is the person's own choice (3..6), so the alert only goes off on
@@ -110,18 +106,24 @@ class ProtectionService : Service() {
         if (p.power) power = ScreenToggleDetector(onTrigger = { TriggerDispatcher.fire(this, "power") }, presses = p.powerPresses).also { it.register(this) }
 
         if (p.floating) {
-            if (floating == null) floating = FloatingButton(this)
-            floating?.show()
+            try {
+                if (floating == null) floating = FloatingButton(this)
+                floating?.show()
+            } catch (t: Throwable) {
+                Log.e("Sentri", "overlay unavailable", t)
+            }
         } else {
-            floating?.hide()
+            try { floating?.hide() } catch (_: Throwable) {}
         }
     }
 
     private fun holdWake() {
         if (wake?.isHeld == true) return
-        wake = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sentri:protection")
-            .apply { setReferenceCounted(false); acquire() }
+        try {
+            wake = getSystemService(PowerManager::class.java)
+                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sentri:protection")
+                ?.apply { setReferenceCounted(false); acquire() }
+        } catch (t: Throwable) { Log.e("Sentri", "wake lock unavailable", t) }
     }
 
     private fun releaseWake() {

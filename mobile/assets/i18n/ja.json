@@ -432,5 +432,15 @@
   "travel.transit_none": "まだこの地域をカバーする公開ライブデータがありません - ここの交通機関は車両のリアルタイムデータを公開していません。更新をタップして再試行してください。",
   "travel.none_nearby": "近くではまだ見つかりません - 提供元が静かか、届いていない可能性があります。更新をタップして再試行してください。",
   "travel.refresh": "更新",
-  "map.night_note": "夜間視覚:暗い地図があなたの通った場所で光ります。描くのはあなた自身の記録された経路だけ — 他のデータはありません。"
+  "map.night_note": "夜間視覚:暗い地図があなたの通った場所で光ります。描くのはあなた自身の記録された経路だけ — 他のデータはありません。",
+  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "intro.skip": "Skip",
+  "intro.next": "Next",
+  "intro.start": "Get started",
+  "intro.1.title": "You are never alone in it",
+  "intro.1.body": "One tap sends a loud alarm to the people you trust.",
+  "intro.2.title": "Your people see where you are",
+  "intro.2.body": "Your live location opens the moment you need help.",
+  "intro.3.title": "Safety stays free",
+  "intro.3.body": "SOS, alarms and hospital lookup never move behind a paywall."
 }

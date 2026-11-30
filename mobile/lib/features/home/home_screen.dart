@@ -244,7 +244,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       listenable: PremiumState.instance,
                       builder: (context, _) {
                         final p = PremiumState.instance;
-                        if (!p.premium || p.plan != 'free' || p.trialEndsAt == null) return const SizedBox.shrink();
+                        if (!p.premium || p.plan != 'free') return const SizedBox.shrink();
                         final end = DateTime.tryParse(p.trialEndsAt!) ?? DateTime.now().add(const Duration(days: 14));
                         final days = (end.difference(DateTime.now()).inDays + 1).clamp(0, 7);
                         return Padding(
@@ -827,7 +827,7 @@ class _ShortcutsPage extends StatelessWidget {
                       title: const Text('Find my phone & feedback'),
                       subtitle: const Text('Locate a lost phone, or tell us what to improve.'),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _openPremiumScreen(context, w.api, () => SupportScreen(api: w.api, location: w.location)),
+                      onTap: () => _openPremiumScreen(context, w.api, () => SupportScreen(api: w.api, location: w.location, settings: s)),
                     ),
                   ),
                   const SizedBox(height: 16),

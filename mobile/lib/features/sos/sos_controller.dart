@@ -170,8 +170,19 @@ class SosController extends ChangeNotifier {
     }
   }
 
+  Future<void>? _starting;
   Future<void> _tryStart(int epoch) async {
     if (epoch != _epoch || _serverOk) return;
+    // Connectivity storms and the 10 s retry can overlap; only one start request
+    // per alert may be in flight, or contacts get the same emergency many times.
+    final inFlight = _starting;
+    if (inFlight != null) return inFlight;
+    final future = _doTryStart(epoch);
+    _starting = future;
+    try { await future; } finally { _starting = null; }
+  }
+
+  Future<void> _doTryStart(int epoch) async {
     try {
       final r = await api.startSos(trigger: _trigger, geo: _lastGeo);
       _sosIds[epoch] = r.sosId; // recorded even if the user has cancelled meanwhile
@@ -228,8 +239,17 @@ class SosController extends ChangeNotifier {
     _trackTimer = timers.once(plan.interval, () => unawaited(_trackTick(epoch, plan)));
   }
 
+  Future<void>? _ticking;
   Future<void> _trackTick(int epoch, LocationPlan plan) async {
     if (epoch != _epoch || !_tracking) return;
+    final inFlight = _ticking;
+    if (inFlight != null) return inFlight;
+    final future = _doTrackTick(epoch, plan);
+    _ticking = future;
+    try { await future; } finally { _ticking = null; }
+  }
+
+  Future<void> _doTrackTick(int epoch, LocationPlan plan) async {
     GeoFix? fix;
     try {
       fix = await location.fix(highAccuracy: plan.highAccuracy, timeout: config.fixTimeout);
@@ -297,6 +317,7 @@ class SosController extends ChangeNotifier {
   /// Call when the phone gets a connection back. Sends a waiting alert at once instead of at the next retry.
   void networkRestored() {
     if (_s == SosPhase.idle) return;
+    if (_serverOk && !_waiting) return; // nothing to catch up on
     final epoch = _epoch;
     if (!_serverOk) {
       _startRetryTimer?.cancel();
@@ -443,8 +464,18 @@ class SosController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
+    _epoch++; // invalidate every in-flight continuation
     _cancelTimers();
     super.dispose();
   }

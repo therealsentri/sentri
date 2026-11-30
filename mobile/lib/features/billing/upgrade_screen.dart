@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -22,6 +24,8 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
   String? _error;
   bool _busy = false;
   final TextEditingController _email = TextEditingController();
+  final TextEditingController _memberPhone = TextEditingController();
+  List<Map<String, dynamic>> _members = const [];
   Map<String, dynamic>? _config;
 
   bool get _railReady => _config?[_rail] != false;
@@ -35,8 +39,18 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
       if (mounted) setState(() => _config = c);
     }).catchError((_) {});
     widget.api.billingStatus().then((s) {
-      if (mounted) setState(() => _current = s['plan'] as String? ?? 'free');
+      if (!mounted) return;
+      final plan = s['plan'] as String? ?? 'free';
+      setState(() => _current = plan);
+      if (plan == 'family') unawaited(_loadFamily());
     }).catchError((_) {});
+  }
+
+  Future<void> _loadFamily() async {
+    try {
+      final members = await widget.api.familyMembers();
+      if (mounted) setState(() => _members = members);
+    } catch (_) {}
   }
 
   @override
@@ -53,6 +67,7 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _email.dispose();
+    _memberPhone.dispose();
     super.dispose();
   }
 
@@ -205,6 +220,46 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
                 subtitle: Text('${p.$3} · ${p.$4}'),
               ),
             ),
+          if (_current == 'family') ...[
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Your family (4 seats)', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  const Text('Add the people you paid for by their phone number. They get Premium until your plan ends.', style: TextStyle(fontSize: 12.5)),
+                  const SizedBox(height: 10),
+                  ..._members.map((m) => ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.person_outline),
+                        title: Text('Member ${m['userId'].toString().substring(0, 8)}'),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.person_remove_outlined),
+                          onPressed: () async {
+                            await widget.api.familyRemove(m['userId'].toString());
+                            await _loadFamily();
+                          },
+                        ),
+                      )),
+                  TextField(controller: _memberPhone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Member phone number')),
+                  const SizedBox(height: 8),
+                  FilledButton.tonal(
+                    onPressed: () async {
+                      final p = _memberPhone.text.trim();
+                      if (p.isEmpty) return;
+                      try {
+                        await widget.api.familyAdd(p);
+                        _memberPhone.clear();
+                        await _loadFamily();
+                      } catch (_) {}
+                    },
+                    child: const Text('Add member'),
+                  ),
+                ]),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           TextField(
             controller: _email,

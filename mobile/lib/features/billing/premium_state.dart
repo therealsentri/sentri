@@ -108,7 +108,8 @@ class PremiumState extends ChangeNotifier {
         }
         return;
       }
-      final nextTrial = m['trialEndsAt'] as String?;
+      // A missing field must never wipe a known trial and hide the banner.
+      final nextTrial = m['trialEndsAt'] as String? ?? s.trialEndsAt;
       if (premiumValue != s.premium || planValue != s.plan || nextTrial != s.trialEndsAt) {
         s.premium = premiumValue;
         s.plan = planValue;

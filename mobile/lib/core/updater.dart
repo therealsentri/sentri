@@ -10,7 +10,8 @@ import 'storage/key_value_store.dart';
 class AppUpdater {
   AppUpdater(this.store);
   final KeyValueStore store;
-  static const _api = 'https://api.github.com/repos/therealsentri/sentri/releases/latest';
+  // Version metadata lives on Sentri's own website, not GitHub.
+  static const _api = 'https://sentri.com.ng/releases/latest.json';
   static const _assetKey = 'update.assetid.v1';
   static const _lastCheckKey = 'update.lastcheck.v1';
   static const _skippedKey = 'update.skipped.v1';
