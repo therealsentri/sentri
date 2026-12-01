@@ -37,97 +37,76 @@ final _bot = Uri.parse('https://t.me/sentri_login_bot?start=login');
 }
 
 void main() {
-  group('sign-up with the Telegram bot', () {
-    test('goes to the code screen and opens the bot in Telegram', () async {
+  group('instant sign-up: no Telegram, no code', () {
+    test('a new number creates the account and goes straight to the contacts step', () async {
       final r = _rig();
-      r.api.telegramUrl = _bot;
       await r.c.submitPhone('0803 123 4567');
-      expect(r.c.step, OnboardingStep.otp);
+      expect(r.c.step, OnboardingStep.contacts);
       expect(r.c.phone, '+2348031234567');
-      expect(r.c.telegramUrl, _bot);
-      expect(r.opened, [_bot]);
       expect(r.c.errorKey, isNull);
       expect(r.c.busy, isFalse);
       expect(r.api.otpRequests, 1);
+      expect(r.opened, isEmpty);
     });
 
-    test('still reaches the code screen when Telegram cannot be opened', () async {
-      final r = _rig(open: (_) async => throw Exception('no app can open this'));
-      r.api.telegramUrl = _bot;
-      await r.c.submitPhone('08031234567');
-      expect(r.c.step, OnboardingStep.otp);
-      expect(r.c.errorKey, isNull);
-      expect(r.c.telegramUrl, _bot);
-    });
-
-    test('still reaches the code screen when opening the link reports failure', () async {
-      final r = _rig(open: (_) async => false);
-      r.api.telegramUrl = _bot;
-      await r.c.submitPhone('08031234567');
-      expect(r.c.step, OnboardingStep.otp);
-      expect(r.c.errorKey, isNull);
-    });
-
-    test('the Open Telegram button opens the bot again', () async {
+    test('an existing number is never hijacked: it falls back to the code screen', () async {
       final r = _rig();
-      r.api.telegramUrl = _bot;
+      r.api.instantTaken = true;
+      r.api.devCode = '123456';
       await r.c.submitPhone('08031234567');
-      await r.c.openTelegram();
-      expect(r.opened, [_bot, _bot]);
+      expect(r.c.step, OnboardingStep.otp);
+      expect(r.c.errorKey, isNull);
+      expect(r.c.devCode, '123456');
+      expect(r.api.verifyCalls, 0);
     });
 
-    test('opening Telegram does nothing when there is no link', () async {
+    test('going back from contacts returns to the phone step', () async {
+      final r = _rig();
+      await r.c.submitPhone('08031234567');
+      r.c.back();
+      expect(r.c.step, OnboardingStep.phone);
+    });
+
+    test('opening the login link does nothing when there is none', () async {
       final r = _rig();
       await r.c.openTelegram();
       expect(r.opened, isEmpty);
     });
 
-    test('going back forgets the link', () async {
-      final r = _rig();
-      r.api.telegramUrl = _bot;
-      await r.c.submitPhone('08031234567');
-      r.c.back();
-      expect(r.c.step, OnboardingStep.phone);
-      expect(r.c.telegramUrl, isNull);
-    });
-
     test('a session the server no longer knows sends the person back to sign in, with a clear message', () async {
       final r = _rig();
-      r.api.telegramUrl = _bot;
       await r.c.submitPhone('08031234567');
       await r.settings.update(onboarded: true);
       await r.c.sessionExpired();
       expect(r.c.step, OnboardingStep.phone);
       expect(r.c.errorKey, 'auth.session_ended');
-      expect(r.c.telegramUrl, isNull);
       expect(r.settings.onboarded, isFalse);
     });
 
     test('a bad number asks the server for nothing and opens nothing', () async {
       final r = _rig();
-      r.api.telegramUrl = _bot;
       await r.c.submitPhone('abc');
-      expect(r.c.step, isNot(OnboardingStep.otp));
+      expect(r.c.step, isNot(OnboardingStep.contacts));
       expect(r.c.errorKey, 'phone.invalid');
       expect(r.api.otpRequests, 0);
       expect(r.opened, isEmpty);
     });
 
-    test('an unreachable server shows an error and does not open Telegram', () async {
+    test('an unreachable server shows an error and opens nothing', () async {
       final r = _rig();
-      r.api.telegramUrl = _bot;
       r.api.unreachable = true;
       await r.c.submitPhone('08031234567');
-      expect(r.c.step, isNot(OnboardingStep.otp));
+      expect(r.c.step, isNot(OnboardingStep.contacts));
       expect(r.c.errorKey, 'common.error');
       expect(r.c.busy, isFalse);
       expect(r.opened, isEmpty);
     });
   });
 
-  group('sign-up with a text message', () {
-    test('opens no link and keeps the test code when the server echoes it', () async {
+  group('sign-up with a code (existing account)', () {
+    test('keeps the test code when the server echoes it', () async {
       final r = _rig();
+      r.api.instantTaken = true;
       r.api.devCode = '123456';
       await r.c.submitPhone('08031234567');
       expect(r.c.step, OnboardingStep.otp);

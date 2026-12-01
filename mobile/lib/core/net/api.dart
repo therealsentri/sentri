@@ -569,7 +569,7 @@ class HttpSentriApi implements SentriApi {
       ..deviceId = j['deviceId'] as String
       ..userId = j['userId'] as String;
     await session.save();
-    return SignInResult(userId: session.userId!, deviceId: session.deviceId!, isNew: j['isNew'] == true);
+    return SignInResult(userId: session.userId!, isNew: j['isNew'] as bool? ?? false);
   }
 
   @override

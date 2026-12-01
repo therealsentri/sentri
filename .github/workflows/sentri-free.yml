@@ -80,7 +80,7 @@ jobs:
         run: flutter pub get
 
       - name: Unit tests
-        run: flutter test 2>&1 | tee "$GITHUB_WORKSPACE/test.log"
+        run: set -o pipefail; flutter test 2>&1 | tee "$GITHUB_WORKSPACE/test.log"
         continue-on-error: true
 
       - name: Build the FREE APK (all features unlocked for Vic)

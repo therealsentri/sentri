@@ -63,6 +63,8 @@ Future<void> settle() async {
 
 class FakeApi implements SentriApi {
   bool unreachable = false;
+  /// The number already has an account: instant sign-up answers 409.
+  bool instantTaken = false;
   @override
   Future<Map<String, dynamic>> billingStatus() async => {
         'plan': 'free', 'expiresAt': null, 'premium': true,
@@ -139,6 +141,19 @@ class FakeApi implements SentriApi {
   String? devCode;
   Uri? telegramUrl;
   int otpRequests = 0;
+  @override
+  Future<SignInResult> signUpInstant({
+    required String phone,
+    required String platform,
+    required String publicKey,
+    required String boxPublicKey,
+    required String locale,
+  }) async {
+    otpRequests++;
+    _check();
+    if (instantTaken) throw ApiHttpError(409, 'phone_registered');
+    return const SignInResult(userId: 'u', isNew: true);
+  }
   @override
   Future<OtpRequest> requestOtp(String phone) async {
     otpRequests++;
