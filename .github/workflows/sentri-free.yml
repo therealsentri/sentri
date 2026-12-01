@@ -114,6 +114,26 @@ jobs:
             "https://uploads.github.com/repos/therealsentri/sentri/releases/$RID/assets?name=sentri-VIC-FREE.apk" >/dev/null
           echo "Published $APK as sentri-VIC-FREE.apk"
 
+      - name: Refresh website update metadata
+        if: success()
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          RID="$GITHUB_RUN_ID"
+          JSON=$(printf '{"tag_name":"latest","build":"%s","assets":[{"id":"sentri-latest-%s","name":"sentri-latest.apk","browser_download_url":"https://sentri.com.ng/#download"},{"id":"sentri-VIC-FREE-%s","name":"sentri-VIC-FREE.apk","browser_download_url":"https://sentri.com.ng/#download"}]}' "$RID" "$RID" "$RID")
+          B64=$(printf '%s' "$JSON" | base64 -w0)
+          CUR=$(gh api "repos/therealsentri/sentri/contents/releases/latest.json?ref=gh-pages" --jq .sha 2>/dev/null || true)
+          if [ -n "$CUR" ]; then
+            gh api -X PUT "repos/therealsentri/sentri/contents/releases/latest.json" \
+              -f message="update metadata $RID" -f content="$B64" -f branch=gh-pages -f sha="$CUR" --jq .commit.sha
+          else
+            gh api -X PUT "repos/therealsentri/sentri/contents/releases/latest.json" \
+              -f message="update metadata $RID" -f content="$B64" -f branch=gh-pages --jq .commit.sha
+          fi
+          echo "website update metadata refreshed with build $RID"
+
       - name: Show errors
         if: always()
         working-directory: .
