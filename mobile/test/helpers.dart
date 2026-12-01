@@ -138,6 +138,14 @@ class FakeApi implements SentriApi {
     return place;
   }
 
+  /// Set to make route planning answer through the proxy (null = no answer).
+  Map<String, dynamic>? routePlanResult;
+  @override
+  Future<Map<String, dynamic>?> routePlan({required String profile, required List<(double, double)> points, bool steps = false}) async {
+    _check();
+    return routePlanResult;
+  }
+
   /// Set to make instant sign-up answer 429 (rate limited).
   bool rateLimited = false;
   int instantCalls = 0;

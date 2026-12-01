@@ -593,6 +593,7 @@ class _HealthScreenState extends State<HealthScreen> {
                     builder: (_) => RouteBuilderScreen(
                       i18n: widget.i18n,
                       mode: _mode,
+                      api: widget.health.api,
                       mapType: widget.health.settings.mapType,
                       start: fix == null ? null : LatLng(fix.lat, fix.lon),
                     ),

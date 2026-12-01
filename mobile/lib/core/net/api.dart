@@ -166,6 +166,13 @@ abstract class SentriApi {
   /// Street, area, LGA and state for a position, or null when the server cannot say. Never required for an alert.
   Future<Place?> reverseGeocode(double lat, double lon);
 
+  /// The street route through [points] (lat, lon each), planned on the OSM
+  /// walking/cycling network — fetched through OUR server, because some mobile
+  /// carriers cannot reach the public router hosts at all. The answer is the
+  /// router's own JSON (routes[].geometry.coordinates, routes[].distance...);
+  /// null means no usable answer and the caller falls back to another source.
+  Future<Map<String, dynamic>?> routePlan({required String profile, required List<(double, double)> points, bool steps = false});
+
   // ---- in-app inbox (alerts from people who chose you) ----
   Future<InboxList> inbox();
   Future<InboxDetail?> inboxItem(String id);
@@ -510,6 +517,19 @@ class HttpSentriApi implements SentriApi {
       return Place.fromJson(_json(res)['place']);
     } on ApiHttpError {
       return null; // 404 when the server has no geocoder, 429 when asked too often
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> routePlan({required String profile, required List<(double, double)> points, bool steps = false}) async {
+    final q = [for (final p in points) '${p.$2},${p.$1}'].join(';');
+    try {
+      final res = await _call('GET', '/v1/geo/route?profile=${profile == 'bike' ? 'bike' : 'foot'}&steps=$steps&points=$q', patient: false);
+      if (res.statusCode != 200) return null;
+      final parsed = jsonDecode(res.body);
+      return parsed is Map<String, dynamic> ? parsed : null;
+    } catch (_) {
+      return null; // any failure here just means "try the next source"
     }
   }
 

@@ -37,9 +37,14 @@ class _RouteOption {
 /// point back, Clear starts over, and "Use this route" carries the plan into the
 /// session, where it is drawn as a dashed line the walked line grows along.
 class RouteBuilderScreen extends StatefulWidget {
-  const RouteBuilderScreen({super.key, required this.i18n, required this.mode, this.start, this.mapType = 'hybrid'});
+  const RouteBuilderScreen({super.key, required this.i18n, required this.mode, this.api, this.start, this.mapType = 'hybrid'});
   final I18n i18n;
   final ExerciseMode mode;
+
+  /// The app's own API — the middleman that plans a route when the phone's
+  /// carrier cannot reach the public router hosts. Optional so tests can run
+  /// without one.
+  final SentriApi? api;
   final String mapType;
 
   /// Where to open the map: the phone's last known position when there is one.
@@ -157,27 +162,65 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
     final t = widget.i18n.t;
     final seq = ++_seq;
     setState(() => _busy = true);
+
+    // Sanity floor FIRST, because it decides which answers are even usable: the
+    // straight-line total across the person's own taps is the shortest any
+    // honest route can be. A real street route stays near it; a detour several
+    // times longer (a car loop planned on the wrong network) is garbage.
+    var minMeters = 0.0;
+    for (var i = 1; i < _way.length; i++) {
+      minMeters += const Distance()(_way[i - 1], _way[i]);
+    }
+    final limit = minMeters * 2.5 + 2000.0;
+    bool hasSaneRoute(Map<String, dynamic> b) =>
+        (b['routes'] as List).any((r) => ((r['distance'] as num?)?.toDouble() ?? double.infinity) <= limit);
+
+    final slug = switch (widget.mode) {
+      ExerciseMode.walk => 'foot',
+      ExerciseMode.run => 'foot',
+      ExerciseMode.bike => 'bike',
+    };
     final query = _way.map((p) => '${p.longitude},${p.latitude}').join(';');
     Map<String, dynamic>? body;
-    for (var attempt = 1; attempt <= 3 && body == null; attempt++) {
-      if (attempt > 1) await Future<void>.delayed(Duration(milliseconds: attempt == 2 ? 900 : 2200));
+
+    // 1) The mode's OWN network, direct. One quiet retry: the FOSSGIS routers
+    //    occasionally hiccup under load but answer fine a second later.
+    for (var attempt = 1; attempt <= 2 && body == null; attempt++) {
+      if (attempt > 1) await Future<void>.delayed(const Duration(milliseconds: 1200));
       try {
-        final slug = switch (widget.mode) {
-          ExerciseMode.walk => 'foot',
-          ExerciseMode.run => 'foot',
-          ExerciseMode.bike => 'bike',
-        };
         final res = await http.get(Uri.parse('https://routing.openstreetmap.de/routed-$slug/route/v1/driving/$query?overview=full&geometries=geojson&steps=false&alternatives=3'), headers: _headers).timeout(const Duration(seconds: 20));
         if (res.statusCode != 200) continue;
         final parsed = jsonDecode(res.body);
-        if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty) body = parsed;
+        if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty && hasSaneRoute(parsed)) body = parsed;
       } catch (_) {}
     }
-    // No car-router fallback here on purpose: the spare OSRM demo server only
-    // speaks DRIVING, and a car detour labelled as a walk once read "6.5 km,
-    // ~80 min" for a street the person could cross in two minutes. A route
-    // planned on the wrong network is worse than no route - the honest answer
-    // is the dashed preview plus a retry message.
+
+    // 2) OUR OWN SERVER as the middleman. Some mobile carriers cannot reach the
+    //    public router hosts at all — the phone was left with no route and a
+    //    misleading "check your internet" message even on fast data. The phone
+    //    always reaches sentri-api, and the server reaches the router.
+    if (body == null && widget.api != null) {
+      try {
+        final parsed = await widget.api!.routePlan(
+          profile: slug,
+          points: [for (final w in _way) (w.latitude, w.longitude)],
+        );
+        if (parsed != null && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty && hasSaneRoute(parsed)) body = parsed;
+      } catch (_) {}
+    }
+
+    // 3) Last resort only: the public demo server speaks DRIVING, so its route
+    //    is still a car line — the sanity limit above decides whether it is
+    //    close enough to be worth showing. A sane short detour beats nothing.
+    if (body == null) {
+      try {
+        final res = await http.get(Uri.parse('https://router.project-osrm.org/route/v1/driving/$query?overview=full&geometries=geojson&steps=false&alternatives=3'), headers: _headers).timeout(const Duration(seconds: 20));
+        if (res.statusCode == 200) {
+          final parsed = jsonDecode(res.body);
+          if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty && hasSaneRoute(parsed)) body = parsed;
+        }
+      } catch (_) {}
+    }
     if (!mounted || seq != _seq) return;
     if (body == null) {
       setState(() {

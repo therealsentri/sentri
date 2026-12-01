@@ -854,10 +854,24 @@ class MapScreenState extends State<MapScreen> {
           if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty) body = parsed;
         } catch (_) {}
       }
-      if (body == null && slug == 'car') {
-        // The spare server, CAR MODE ONLY: it speaks DRIVING, so a walk or a ride
-        // planned on it is a car detour wearing the wrong label (that is where the
-        // impossible "94 minutes" came from). Walks and rides fail honestly instead.
+      if (body == null && slug != 'car') {
+        // Our own server as the middleman for walks and rides: some mobile
+        // carriers cannot reach the public router hosts at all, and directions
+        // are core. The phone always reaches sentri-api; the server reaches the
+        // router. The sanity check below still guards what gets shown.
+        try {
+          final parsed = await widget.api.routePlan(
+            profile: slug,
+            steps: true,
+            points: [(from.latitude, from.longitude), (dest.latitude, dest.longitude)],
+          );
+          if (parsed != null && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty) body = parsed;
+        } catch (_) {}
+      }
+      if (body == null) {
+        // The spare server speaks DRIVING. For a car trip that is the same
+        // network; for a walk or ride its answer is a car line, and the sanity
+        // check below decides whether it is close enough to show at all.
         try {
           final res = await http.get(Uri.parse('https://router.project-osrm.org/route/v1/driving/$query'), headers: headers).timeout(const Duration(seconds: 20));
           if (res.statusCode == 200) {

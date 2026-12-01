@@ -133,6 +133,40 @@ export function buildApp(d: AppDeps): FastifyInstance {
     return reply.send({ place });
   });
 
+  // Walking/cycling street routes, proxied through this server. Some mobile
+  // carriers simply cannot reach the public OSM router hosts, and a route plan
+  // is core to the app — the phone can always reach us, so we fetch from the
+  // router and pass the answer through untouched. The app sanity-checks it.
+  app.get('/v1/geo/route', async (req, reply) => {
+    const uid = await user(req);
+    if (!uid) return reply.code(401).send({ error: 'unauthorized' });
+    if (d.geoLimiter && !d.geoLimiter.allow(`geo:${uid}`)) return reply.code(429).send({ error: 'rate_limited' });
+    const q = z
+      .object({
+        profile: z.enum(['foot', 'bike']).default('foot'),
+        steps: z.enum(['true', 'false']).default('false'),
+        // lon,lat pairs separated by ';' — exactly the OSRM coordinates format.
+        points: z
+          .string()
+          .regex(/^-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?(;-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?)*$/)
+          .max(2000),
+      })
+      .parse(req.query);
+    const upstream =
+      `https://routing.openstreetmap.de/routed-${q.profile}/route/v1/driving/${q.points}` +
+      `?overview=full&geometries=geojson&steps=${q.steps}&alternatives=3`;
+    try {
+      const res = await fetch(upstream, {
+        headers: { 'User-Agent': 'Sentri/0.1 (sentri-api)' },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) return reply.code(502).send({ error: 'router_upstream' });
+      return reply.header('content-type', 'application/json').send(await res.text());
+    } catch {
+      return reply.code(502).send({ error: 'router_upstream' });
+    }
+  });
+
   app.post('/v1/sos/current/pin', async (req, reply) => {
     const uid = await user(req);
     if (!uid) return reply.code(401).send({ error: 'unauthorized' });
