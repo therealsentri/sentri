@@ -173,16 +173,11 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
         if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty) body = parsed;
       } catch (_) {}
     }
-    if (body == null) {
-      // The spare server: same free OSM street network.
-      try {
-        final res = await http.get(Uri.parse('https://router.project-osrm.org/route/v1/driving/$query?overview=full&geometries=geojson&steps=false&alternatives=3'), headers: _headers).timeout(const Duration(seconds: 20));
-        if (res.statusCode == 200) {
-          final parsed = jsonDecode(res.body);
-          if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty) body = parsed;
-        }
-      } catch (_) {}
-    }
+    // No car-router fallback here on purpose: the spare OSRM demo server only
+    // speaks DRIVING, and a car detour labelled as a walk once read "6.5 km,
+    // ~80 min" for a street the person could cross in two minutes. A route
+    // planned on the wrong network is worse than no route - the honest answer
+    // is the dashed preview plus a retry message.
     if (!mounted || seq != _seq) return;
     if (body == null) {
       setState(() {
@@ -191,7 +186,23 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
       });
       return;
     }
-    final rawRoutes = (body['routes'] as List).whereType<Map<String, dynamic>>().take(3).toList();
+    // Sanity floor: the straight-line total across the person's own taps is the
+    // shortest any honest route can be. A real street route stays near it; a
+    // detour several times longer (the car-loop shape) is garbage and gets
+    // thrown out instead of shown as an "80 minute" walk.
+    var minMeters = 0.0;
+    for (var i = 1; i < _way.length; i++) {
+      minMeters += const Distance()(_way[i - 1], _way[i]);
+    }
+    final limit = minMeters * 2.5 + 2000.0;
+    final sane = (body['routes'] as List)
+        .whereType<Map<String, dynamic>>()
+        .where((r) => ((r['distance'] as num?)?.toDouble() ?? double.infinity) <= limit)
+        .toList();
+    // OSRM returns alternatives roughly fastest-first, but sort anyway so the
+    // labels are honest: Easy is always the quickest, Hard the slowest.
+    sane.sort((a, b) => ((a['duration'] as num?) ?? double.infinity).compareTo((b['duration'] as num?) ?? double.infinity));
+    final rawRoutes = sane.take(3).toList();
     final labels = ['Easy', 'Medium', 'Hard'];
     final built = <_RouteOption>[];
     try {
@@ -336,7 +347,7 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
                   Expanded(child: _stat(t('exercise.time'), _route == null ? '--' : '~$_mins min')),
                   Expanded(child: _stat(t('route.waypoints'), '${_way.length}/$_maxWaypoints')),
                 ]),
-                if (_options.length > 1) ...[
+                if (_options.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   SizedBox(
                     height: 38,
@@ -345,7 +356,7 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
                       itemCount: _options.length,
                       separatorBuilder: (_, __) => const SizedBox(width: 8),
                       itemBuilder: (_, i) => ChoiceChip(
-                        label: Text('${_options[i].label} · ${_options[i].km.toStringAsFixed(1)} km'),
+                        label: Text('${_options[i].label} · ${_options[i].km.toStringAsFixed(1)} km · ${_options[i].mins} min'),
                         selected: _selected == i,
                         onSelected: (_) => setState(() => _selected = i),
                       ),

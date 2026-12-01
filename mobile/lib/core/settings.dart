@@ -116,25 +116,33 @@ class AppSettings extends ChangeNotifier {
     this.theme = theme ?? this.theme;
     this.waterMinutes = waterMinutes ?? this.waterMinutes;
     this.mapType = mapType ?? this.mapType;
-    await _store.write(
-      _k,
-      jsonEncode({
-        'shake': this.triggers.shake,
-        'volume': this.triggers.volume,
-        'power': this.triggers.power,
-        'floating': this.triggers.floating,
-        'sens': this.triggers.shakeSensitivity,
-        'presses': this.triggers.clampedPresses,
-        'dataSaver': this.dataSaver,
-        'lastPhone': this.lastPhone,
-        'onboarded': this.onboarded,
-        'introSeen': this.introSeen,
-        'lang': this.language,
-        'theme': this.theme,
-        'water': this.waterMinutes,
-        'mapType': this.mapType,
-      }),
-    );
+    // A storage hiccup (Keystore trouble on some phones) must not abort the
+    // caller: the intro's Skip/Start button and onboarding's Finish both await
+    // this and would silently stop working. The choice stays live in memory
+    // and the next update retries the write, exactly like addHeartTake below.
+    try {
+      await _store.write(
+        _k,
+        jsonEncode({
+          'shake': this.triggers.shake,
+          'volume': this.triggers.volume,
+          'power': this.triggers.power,
+          'floating': this.triggers.floating,
+          'sens': this.triggers.shakeSensitivity,
+          'presses': this.triggers.clampedPresses,
+          'dataSaver': this.dataSaver,
+          'lastPhone': this.lastPhone,
+          'onboarded': this.onboarded,
+          'introSeen': this.introSeen,
+          'lang': this.language,
+          'theme': this.theme,
+          'water': this.waterMinutes,
+          'mapType': this.mapType,
+        }),
+      );
+    } catch (_) {
+      // The write is best effort; the in-memory value above is already applied.
+    }
     notifyListeners();
   }
 }

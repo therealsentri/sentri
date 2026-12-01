@@ -854,9 +854,10 @@ class MapScreenState extends State<MapScreen> {
           if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty) body = parsed;
         } catch (_) {}
       }
-      if (body == null) {
-        // The spare server: same free OSM street network, car-founded exactly like the main one
-        // here, so the trip time it gives is as honest as the main one.
+      if (body == null && slug == 'car') {
+        // The spare server, CAR MODE ONLY: it speaks DRIVING, so a walk or a ride
+        // planned on it is a car detour wearing the wrong label (that is where the
+        // impossible "94 minutes" came from). Walks and rides fail honestly instead.
         try {
           final res = await http.get(Uri.parse('https://router.project-osrm.org/route/v1/driving/$query'), headers: headers).timeout(const Duration(seconds: 20));
           if (res.statusCode == 200) {
@@ -869,6 +870,18 @@ class MapScreenState extends State<MapScreen> {
         if (!mounted || seq != _routeSeq) return;
         setState(() { _routeBusy = false; _routeError = t('map.route_failed'); _routeRetry = true; });
         return;
+      }
+      // Sanity check for walks and rides: a street route stays near the straight
+      // line. Several times longer means the answer was planned on the wrong
+      // network (a car detour) — show the retry message instead of nonsense.
+      if (slug != 'car') {
+        final straight = const Distance()(from, dest);
+        final dist = (((body['routes'].first as Map<String, dynamic>)['distance'] ?? double.infinity) as num).toDouble();
+        if (dist > straight * 4 + 2000) {
+          if (!mounted || seq != _routeSeq) return;
+          setState(() { _routeBusy = false; _routeError = t('map.route_failed'); _routeRetry = true; });
+          return;
+        }
       }
       final plan = _buildPlan(
         body['routes'].first as Map<String, dynamic>,

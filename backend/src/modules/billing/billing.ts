@@ -142,7 +142,11 @@ export const PAYSTACK_PLANS = {
   yearly: { amount: 1200000, currency: 'NGN', days: 365, label: 'Premium yearly' },
   family: { amount: 2000000, currency: 'NGN', days: 365, label: 'Family yearly' },
 } as const;
-export const CREEM_PRODUCT_ID = 'prod_7adtLy61uwXBpangAlJzsG';
+/** The $2.99 monthly product. LIVE checkouts need the product created in the
+ *  Creem dashboard's LIVE mode — its id differs from the test one, so it comes
+ *  from CREEM_PRODUCT_ID in the environment. The test product stays as the
+ *  fallback so a test-mode key keeps working unchanged. */
+export const CREEM_PRODUCT_ID = process.env.CREEM_PRODUCT_ID ?? 'prod_7adtLy61uwXBpangAlJzsG';
 
 interface Deps {
   store: BillingStore;

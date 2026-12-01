@@ -274,7 +274,15 @@ class OnboardingController extends ChangeNotifier {
 
   Future<void> finish() async {
     await settings.update(onboarded: true);
-    await bridge.startProtection(settings.triggers);
+    // A refused foreground-service start (Android 12+ background restriction, OEM
+    // battery policy, missing plugin) must not strand the person on the last step
+    // with no error and no way forward: startup already treats startProtection as
+    // best effort and retries it on the next app open (see services.dart).
+    try {
+      await bridge.startProtection(settings.triggers);
+    } catch (e) {
+      debugPrint('startProtection: $e');
+    }
     _go(OnboardingStep.done);
   }
 }

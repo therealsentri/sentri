@@ -38,12 +38,20 @@ class WaterReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_ALARM) return
-        val p = prefs(context)
-        val minutes = p.getInt(KEY_MINUTES, 0)
-        if (minutes <= 0) return
-        show(context, p.getString(KEY_TITLE, "") ?: "", p.getString(KEY_BODY, "") ?: "")
-        // Re-arm FIRST-CLASS: the next reminder exists even if nothing else happens.
-        scheduleNext(context)
+        // An exception thrown out of a receiver's onReceive kills the process. This
+        // one fires from the alarm system with the app closed, so it would read as
+        // "Sentri keeps stopping" with no app on screen. Nothing here is worth that:
+        // the chain is re-armed on the next app open or protection start either way.
+        try {
+            val p = prefs(context)
+            val minutes = p.getInt(KEY_MINUTES, 0)
+            if (minutes <= 0) return
+            show(context, p.getString(KEY_TITLE, "") ?: "", p.getString(KEY_BODY, "") ?: "")
+            // Re-arm FIRST-CLASS: the next reminder exists even if nothing else happens.
+            scheduleNext(context)
+        } catch (t: Throwable) {
+            android.util.Log.e("Sentri", "water reminder failed", t)
+        }
     }
 
     companion object {

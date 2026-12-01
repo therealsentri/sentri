@@ -473,8 +473,14 @@ class HttpSentriApi implements SentriApi {
       final res = await _once('POST', '/v1/auth/refresh', {'deviceId': session.deviceId, 'refreshToken': session.refreshToken}, false);
       if (res.statusCode == 200) {
         final j = _json(res);
-        session.accessToken = j['accessToken'] as String;
-        session.refreshToken = j['refreshToken'] as String;
+        // Both tokens must be present before anything is applied: assigning only
+        // one of the pair leaves a mismatched session that refreshes into a
+        // guaranteed 401 (and can quietly sign the person out).
+        final at = j['accessToken'] as String?;
+        final rt = j['refreshToken'] as String?;
+        if (at == null || at.isEmpty || rt == null || rt.isEmpty) return _Refreshed.unavailable;
+        session.accessToken = at;
+        session.refreshToken = rt;
         await session.save();
         _clearSessionStrikes();
         return _Refreshed.ok;
