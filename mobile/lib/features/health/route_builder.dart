@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../core/config.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/net/api.dart';
 import '../map/map_screen.dart' show sentriBaseLayers;
 import 'exercise_controller.dart';
 
@@ -229,15 +230,8 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
       });
       return;
     }
-    // Sanity floor: the straight-line total across the person's own taps is the
-    // shortest any honest route can be. A real street route stays near it; a
-    // detour several times longer (the car-loop shape) is garbage and gets
-    // thrown out instead of shown as an "80 minute" walk.
-    var minMeters = 0.0;
-    for (var i = 1; i < _way.length; i++) {
-      minMeters += const Distance()(_way[i - 1], _way[i]);
-    }
-    final limit = minMeters * 2.5 + 2000.0;
+    // Sanity floor (computed above, before the sources were tried): anything
+    // several times longer than the straight-line total is a car-loop shape.
     final sane = (body['routes'] as List)
         .whereType<Map<String, dynamic>>()
         .where((r) => ((r['distance'] as num?)?.toDouble() ?? double.infinity) <= limit)
