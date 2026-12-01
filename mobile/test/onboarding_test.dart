@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentri/core/i18n/i18n.dart';
+import 'package:sentri/core/net/api.dart';
 import 'package:sentri/core/settings.dart';
 import 'package:sentri/core/storage/key_value_store.dart';
 import 'package:sentri/features/onboarding/onboarding_controller.dart';

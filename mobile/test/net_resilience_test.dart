@@ -17,6 +17,11 @@ class _Server {
 }
 
 const _json = {'content-type': 'application/json'};
+
+/// What /v1/auth/instant answers on success: the tokens, the device id and the
+/// user id in one body (the sleeping-server fakes below hand this back so the
+/// sign-up itself can complete once the server is awake).
+const _instantOk = '{"accessToken":"a","refreshToken":"r","deviceId":"d","userId":"u"}';
 const _late = Duration(milliseconds: 300); // longer than any timeout below, so the request "gets no answer"
 final _fix = GeoFix(lat: 6.5, lon: 3.4, accuracyM: 10, at: DateTime.utc(2026, 10, 20));
 
@@ -48,6 +53,10 @@ void main() {
     test('an ordinary request waits for it to wake, then goes through', () async {
       final srv = _Server((req, n) async {
         if (req.url.path == '/healthz') return http.Response('{"ok":true}', 200);
+        if (req.url.path == '/v1/auth/instant') {
+          if (n == 1) await Future<void>.delayed(_late); // the first try gets no answer in time
+          return http.Response(_instantOk, 202, headers: _json);
+        }
         if (n == 1) await Future<void>.delayed(_late); // the first try gets no answer in time
         return http.Response('{"ok":true}', 202, headers: _json);
       });
@@ -66,6 +75,9 @@ void main() {
     test('the platform\'s "not ready" answer is treated the same way', () async {
       final srv = _Server((req, n) async {
         if (req.url.path == '/healthz') return http.Response('{"ok":true}', 200);
+        if (req.url.path == '/v1/auth/instant') {
+          return n == 1 ? http.Response('starting', 503) : http.Response(_instantOk, 202, headers: _json);
+        }
         return n == 1 ? http.Response('starting', 503) : http.Response('{"ok":true}', 202, headers: _json);
       });
       await _api(srv).signUpInstant(
@@ -81,6 +93,10 @@ void main() {
     test('says it is waking while it waits, and stops saying so afterwards', () async {
       final srv = _Server((req, n) async {
         if (req.url.path == '/healthz') return http.Response('{"ok":true}', 200);
+        if (req.url.path == '/v1/auth/instant') {
+          if (n == 1) await Future<void>.delayed(_late);
+          return http.Response(_instantOk, 202, headers: _json);
+        }
         if (n == 1) await Future<void>.delayed(_late);
         return http.Response('{"ok":true}', 202, headers: _json);
       });
@@ -178,7 +194,10 @@ void main() {
         return http.Response('{"error":"unauthorized"}', 401, headers: _json);
       });
       final api = _api(srv, session: session, onExpired: () => expired++);
-      await expectLater(api.decideInvite('c1', accept: true), throwsA(isA<ApiUnreachable>()));
+      // An invite is a fail-fast call: an inconclusive session check surfaces
+      // the server's own 401 instead of pretending the network is down. Either
+      // way the person must NOT be signed out — only a confirmed loss does that.
+      await expectLater(api.decideInvite('c1', accept: true), throwsA(isA<ApiHttpError>()));
       await Future<void>.delayed(const Duration(milliseconds: 30));
       expect(expired, 0);
       expect(session.signedIn, isTrue);
