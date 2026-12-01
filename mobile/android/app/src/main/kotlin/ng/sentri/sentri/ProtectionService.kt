@@ -95,7 +95,8 @@ class ProtectionService : Service() {
         // Without this, many phones stop delivering motion events once the screen has been off for a while.
         if (p.power) holdWake() else releaseWake()
 
-        shake?.unregister(sm); shake = null
+        if (sm != null) shake?.unregister(sm)
+        shake = null
         // Only register when the sensor actually exists. A deliberate SOS shake needs
         // three hard shakes; accidental knocks must not fire an emergency.
         if (p.shake && sm != null) shake = ShakeDetector(p.shakeSensitivity) { TriggerDispatcher.fire(this, "shake") }.also { it.register(sm) }
