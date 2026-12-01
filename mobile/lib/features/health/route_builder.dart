@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -173,55 +174,13 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
       minMeters += const Distance()(_way[i - 1], _way[i]);
     }
     final limit = minMeters * 2.5 + 2000.0;
-    bool hasSaneRoute(Map<String, dynamic> b) =>
-        (b['routes'] as List).any((r) => ((r['distance'] as num?)?.toDouble() ?? double.infinity) <= limit);
 
     final slug = switch (widget.mode) {
       ExerciseMode.walk => 'foot',
       ExerciseMode.run => 'foot',
       ExerciseMode.bike => 'bike',
     };
-    final query = _way.map((p) => '${p.longitude},${p.latitude}').join(';');
-    Map<String, dynamic>? body;
-
-    // 1) The mode's OWN network, direct. One quiet retry: the FOSSGIS routers
-    //    occasionally hiccup under load but answer fine a second later.
-    for (var attempt = 1; attempt <= 2 && body == null; attempt++) {
-      if (attempt > 1) await Future<void>.delayed(const Duration(milliseconds: 1200));
-      try {
-        final res = await http.get(Uri.parse('https://routing.openstreetmap.de/routed-$slug/route/v1/driving/$query?overview=full&geometries=geojson&steps=false&alternatives=3'), headers: _headers).timeout(const Duration(seconds: 20));
-        if (res.statusCode != 200) continue;
-        final parsed = jsonDecode(res.body);
-        if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty && hasSaneRoute(parsed)) body = parsed;
-      } catch (_) {}
-    }
-
-    // 2) OUR OWN SERVER as the middleman. Some mobile carriers cannot reach the
-    //    public router hosts at all — the phone was left with no route and a
-    //    misleading "check your internet" message even on fast data. The phone
-    //    always reaches sentri-api, and the server reaches the router.
-    if (body == null && widget.api != null) {
-      try {
-        final parsed = await widget.api!.routePlan(
-          profile: slug,
-          points: [for (final w in _way) (w.latitude, w.longitude)],
-        );
-        if (parsed != null && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty && hasSaneRoute(parsed)) body = parsed;
-      } catch (_) {}
-    }
-
-    // 3) Last resort only: the public demo server speaks DRIVING, so its route
-    //    is still a car line — the sanity limit above decides whether it is
-    //    close enough to be worth showing. A sane short detour beats nothing.
-    if (body == null) {
-      try {
-        final res = await http.get(Uri.parse('https://router.project-osrm.org/route/v1/driving/$query?overview=full&geometries=geojson&steps=false&alternatives=3'), headers: _headers).timeout(const Duration(seconds: 20));
-        if (res.statusCode == 200) {
-          final parsed = jsonDecode(res.body);
-          if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty && hasSaneRoute(parsed)) body = parsed;
-        }
-      } catch (_) {}
-    }
+    Map<String, dynamic>? body = await _fetchRoutes(_way, slug, limit);
     if (!mounted || seq != _seq) return;
     if (body == null) {
       setState(() {
@@ -230,32 +189,39 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
       });
       return;
     }
-    // Sanity floor (computed above, before the sources were tried): anything
-    // several times longer than the straight-line total is a car-loop shape.
+    // Anything several times longer than the straight-line total is a car-loop
+    // shape; drop it. OSRM answers roughly fastest-first, but sort anyway so
+    // the labels stay honest: Easy is always the quickest, Hard the slowest.
     final sane = (body['routes'] as List)
         .whereType<Map<String, dynamic>>()
         .where((r) => ((r['distance'] as num?)?.toDouble() ?? double.infinity) <= limit)
         .toList();
-    // OSRM returns alternatives roughly fastest-first, but sort anyway so the
-    // labels are honest: Easy is always the quickest, Hard the slowest.
     sane.sort((a, b) => ((a['duration'] as num?) ?? double.infinity).compareTo((b['duration'] as num?) ?? double.infinity));
-    final rawRoutes = sane.take(3).toList();
     final labels = ['Easy', 'Medium', 'Hard'];
-    final built = <_RouteOption>[];
-    try {
-      for (var i = 0; i < rawRoutes.length; i++) {
-        final r = rawRoutes[i];
-        final coords = ((r['geometry'] as Map<String, dynamic>)['coordinates'] ?? const <dynamic>[]) as List<dynamic>;
-        final points = [for (final c in coords) LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())];
-        final km = (r['distance'] as num).toDouble() / 1000.0;
-        final mins = ((km * 1000.0 / _paceMps) / 60.0).ceil().clamp(1, 1440).toInt();
-        built.add(_RouteOption(labels[i], points, km, mins));
+    var options = _parseRoutes(sane.take(3).toList());
+
+    // Three options are the point of this screen — but OSRM only answers with
+    // alternatives when the street grid offers distinct ones, so most days the
+    // person saw a single "Easy" chip and nowhere to compare. Synthesize the
+    // missing ones the honest way: REAL street routes through a via-point
+    // pushed sideways off the longest leg, so Medium and Hard are genuinely
+    // different paths through the neighbourhood, not the same line relabelled.
+    if (options.length < 3) {
+      final extra = await _diverseOptions(slug, limit);
+      if (!mounted || seq != _seq) return;
+      for (final e in extra) {
+        if (options.length >= 3) break;
+        // A candidate within 2% of one already shown is the same street line.
+        if (options.every((o) => (o.km - e.km).abs() > o.km * 0.02)) options.add(e);
       }
-    } catch (_) {
-      // A garbled router answer (missing geometry, odd types) must never escape: an
-      // exception here left the spinner turning forever with no route to show.
+      options.sort((a, b) => a.mins.compareTo(b.mins));
     }
+
     if (!mounted || seq != _seq) return;
+    final built = <_RouteOption>[
+      for (var i = 0; i < options.length; i++)
+        _RouteOption(labels[i], options[i].points, options[i].km, options[i].mins),
+    ];
     _options.clear();
     _options.addAll(built);
     setState(() {
@@ -275,6 +241,117 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
       final west = longitudes.reduce((a, b) => a < b ? a : b);
       _map.move(LatLng((north + south) / 2, (east + west) / 2), _fitZoom(south, north));
     } catch (_) {}
+  }
+
+  /// The raw router answers for [pts], tried in three places, first sane one
+  /// wins: 1) the mode's own public router direct (one quiet retry — the
+  /// FOSSGIS routers occasionally hiccup under load), 2) OUR OWN SERVER as the
+  /// middleman, because some mobile carriers cannot reach the public router
+  /// hosts at all while the phone always reaches sentri-api, 3) the public demo
+  /// server as a last resort — it speaks DRIVING, so its answers only survive
+  /// when they pass the sanity limit.
+  Future<Map<String, dynamic>?> _fetchRoutes(List<LatLng> pts, String slug, double limit) async {
+    final query = pts.map((p) => '${p.longitude},${p.latitude}').join(';');
+    bool hasSaneRoute(Map<String, dynamic> b) =>
+        (b['routes'] as List).any((r) => ((r['distance'] as num?)?.toDouble() ?? double.infinity) <= limit);
+    Map<String, dynamic>? body;
+    for (var attempt = 1; attempt <= 2 && body == null; attempt++) {
+      if (attempt > 1) await Future<void>.delayed(const Duration(milliseconds: 1200));
+      try {
+        final res = await http.get(Uri.parse('https://routing.openstreetmap.de/routed-$slug/route/v1/driving/$query?overview=full&geometries=geojson&steps=false&alternatives=3'), headers: _headers).timeout(const Duration(seconds: 20));
+        if (res.statusCode != 200) continue;
+        final parsed = jsonDecode(res.body);
+        if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty && hasSaneRoute(parsed)) body = parsed;
+      } catch (_) {}
+    }
+    if (body == null && widget.api != null) {
+      try {
+        final parsed = await widget.api!.routePlan(
+          profile: slug,
+          points: [for (final w in pts) (w.latitude, w.longitude)],
+        );
+        if (parsed != null && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty && hasSaneRoute(parsed)) body = parsed;
+      } catch (_) {}
+    }
+    if (body == null) {
+      try {
+        final res = await http.get(Uri.parse('https://router.project-osrm.org/route/v1/driving/$query?overview=full&geometries=geojson&steps=false&alternatives=3'), headers: _headers).timeout(const Duration(seconds: 20));
+        if (res.statusCode == 200) {
+          final parsed = jsonDecode(res.body);
+          if (parsed is Map<String, dynamic> && parsed['routes'] is List && (parsed['routes'] as List).isNotEmpty && hasSaneRoute(parsed)) body = parsed;
+        }
+      } catch (_) {}
+    }
+    return body;
+  }
+
+  /// Turns raw OSRM route objects into options. Labels are applied by the
+  /// caller after sorting; [garbled] answers (missing geometry, odd types) are
+  /// skipped rather than thrown — an exception here once left the spinner
+  /// turning forever with no route to show.
+  List<_RouteOption> _parseRoutes(List<Map<String, dynamic>> rawRoutes) {
+    final out = <_RouteOption>[];
+    try {
+      for (final r in rawRoutes) {
+        final coords = ((r['geometry'] as Map<String, dynamic>)['coordinates'] ?? const <dynamic>[]) as List<dynamic>;
+        final points = [for (final c in coords) LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())];
+        final km = (r['distance'] as num).toDouble() / 1000.0;
+        final mins = ((km * 1000.0 / _paceMps) / 60.0).ceil().clamp(1, 1440).toInt();
+        out.add(_RouteOption('', points, km, mins));
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  /// Real street routes through a via-point pushed sideways off the LONGEST leg
+  /// of the tapped plan — one each side of the straight line. The router picks
+  /// genuinely different streets to reach the displaced point, which is what
+  /// "Medium" and "Hard" should feel like. Candidates the caller already shows
+  /// (within 2% distance) are dropped there.
+  Future<List<_RouteOption>> _diverseOptions(String slug, double limit) async {
+    if (_way.length < 2) return const [];
+    var leg = 1;
+    var legMeters = 0.0;
+    for (var i = 1; i < _way.length; i++) {
+      final d = const Distance()(_way[i - 1], _way[i]);
+      if (d > legMeters) {
+        legMeters = d;
+        leg = i;
+      }
+    }
+    // Too short to bend into a different street path.
+    if (legMeters < 150) return const [];
+    final a = _way[leg - 1];
+    final b = _way[leg];
+    final mid = LatLng((a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2);
+    final cosLat = cos(mid.latitude * pi / 180);
+    final dLatM = (b.latitude - a.latitude) * 111320.0;
+    final dLonM = (b.longitude - a.longitude) * 111320.0 * cosLat;
+    final len = sqrt(dLatM * dLatM + dLonM * dLonM);
+    if (len == 0) return const [];
+    final off = (len * 0.35).clamp(120.0, 1500.0);
+    final pLatM = -dLonM / len;
+    final pLonM = dLatM / len;
+    final out = <_RouteOption>[];
+    for (final sign in const [1.0, -1.0]) {
+      if (out.length >= 2) break;
+      final via = LatLng(
+        mid.latitude + sign * off * pLatM / 111320.0,
+        mid.longitude + sign * off * pLonM / (111320.0 * cosLat),
+      );
+      final pts = [..._way.sublist(0, leg), via, ..._way.sublist(leg)];
+      // The deliberate bend needs a little more room than the straight plan.
+      final body = await _fetchRoutes(pts, slug, limit + off * 2);
+      if (body == null) continue;
+      final routes = (body['routes'] as List).whereType<Map<String, dynamic>>().toList();
+      routes.sort((x, y) => ((x['duration'] as num?) ?? double.infinity).compareTo((y['duration'] as num?) ?? double.infinity));
+      for (final r in routes) {
+        if (out.length >= 2) break;
+        final parsed = _parseRoutes([r]);
+        if (parsed.isNotEmpty) out.add(parsed.first);
+      }
+    }
+    return out;
   }
 
   double _fitZoom(double south, double north) {
