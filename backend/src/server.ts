@@ -292,6 +292,16 @@ registerAuthRoutes(app, {
   defaultCountryCode: env.DEFAULT_COUNTRY_CODE,
   ipLimiter: new FixedWindowLimiter(20, 3_600_000, clock),
   authenticate: auth,
+  // The >5-contacts premium gate reads the same billing store the status
+  // endpoint uses. On a billing failure we say YES — a billing outage must
+  // never block someone's emergency-contact list.
+  premiumOf: async (uid) => {
+    try {
+      return (await billingStore.status(uid)).premium;
+    } catch {
+      return true;
+    }
+  },
 });
 
 registerInboxRoutes(app, {

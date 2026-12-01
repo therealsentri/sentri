@@ -215,17 +215,18 @@ class AppServices {
     // An alert that never reached the server (phone restarted, app killed) is sent first of all.
     // One replay, once, on app start. Native no longer sends "resume" on every
     // service restart / keep-alive tick, so a stored alert cannot loop.
-    if (settings.onboarded) unawaited(sos.resumePending());
+    if (settings.onboarded) unawaited(sos.resumePending().catchError((e, s) => debugPrint('resume: $e\n$s')));
     bool wasOffline = true;
-    DateTime? _lastConnectivityAction;
+    DateTime? lastConnectivityAction;
     _net = Connectivity().onConnectivityChanged.listen((r) {
       final online = r.any((c) => c != ConnectivityResult.none);
       final transition = online && wasOffline;
       wasOffline = !online;
       if (!online || !transition) return; // ignore WiFi/mobile handoffs
       final now = DateTime.now();
-      if (_lastConnectivityAction != null && now.difference(_lastConnectivityAction!) < const Duration(seconds: 2)) return;
-      _lastConnectivityAction = now;
+      final last = lastConnectivityAction;
+      if (last != null && now.difference(last) < const Duration(seconds: 2)) return;
+      lastConnectivityAction = now;
       sos.networkRestored();
       final a = api;
       if (a is HttpSentriApi) unawaited(a.prewarm());
@@ -239,7 +240,7 @@ class AppServices {
     try {
       final pending = await bridge.takePendingTrigger();
       if (pending != null) {
-        if (pending.name == 'resume') unawaited(sos.resumePending());
+        if (pending.name == 'resume') unawaited(sos.resumePending().catchError((e, s) => debugPrint('resume pending: $e\n$s')));
         else unawaited(sos.trigger(pending.name).catchError((e, s) => debugPrint('pending: $e\n$s')));
       }
     } catch (_) {
@@ -250,7 +251,13 @@ class AppServices {
 
     // Protection is the app's whole purpose: the triggers stay armed even when the session has
     // slipped (for example after the server restarted), so help always works.
-    await bridge.startProtection(settings.triggers);
+    try {
+      await bridge.startProtection(settings.triggers);
+    } catch (e) {
+      // A refused foreground-service start (device policy, OEM restriction) must not
+      // block the whole app from opening: the next app open or settings change retries it.
+      debugPrint('startProtection: $e');
+    }
     if (settings.onboarded) {
       lowBattery.start();
       health.start();

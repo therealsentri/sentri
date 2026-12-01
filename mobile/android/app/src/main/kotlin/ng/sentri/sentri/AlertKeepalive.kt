@@ -34,21 +34,32 @@ class AlertKeepalive : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_TICK) return
-        val p = Prefs.load(context)
-        if (!p.enabled) {
-            cancel(context)
-            return
-        }
+        // An exception thrown anywhere in a receiver's onReceive kills the process.
+        // The keep-alive must survive anything: the next tick retries anyway.
         try {
-            // Android 12+ forbids starting a foreground service from a receiver in
-            // the background. A failure here used to crash the process and stop the
-            // self-healing chain entirely.
-            ProtectionService.start(context)
-            SentriEngine.get(context)
+            val p = Prefs.load(context)
+            if (!p.enabled) {
+                cancel(context)
+                return
+            }
+            try {
+                // Android 12+ forbids starting a foreground service from a receiver in
+                // the background. A failure here used to crash the process and stop the
+                // self-healing chain entirely.
+                ProtectionService.start(context)
+                SentriEngine.get(context)
+            } catch (t: Throwable) {
+                Log.e("Sentri", "keepalive service start failed", t)
+            }
         } catch (t: Throwable) {
-            Log.e("Sentri", "keepalive service start failed", t)
+            Log.e("Sentri", "keepalive tick failed", t)
         } finally {
-            arm(context)
+            // Re-arm even when something above refused: the chain cannot lose a link.
+            try {
+                arm(context)
+            } catch (t: Throwable) {
+                Log.e("Sentri", "keepalive re-arm failed", t)
+            }
         }
     }
 
@@ -77,11 +88,19 @@ class AlertKeepalive : BroadcastReceiver() {
                 // Alarm-clock mode: the entry the system shows the person, which OEM battery
                 // managers do not prune. Exact alarm and window fallbacks below.
                 am.setAlarmClock(AlarmManager.AlarmClockInfo(at, showIntent(ctx)), pi)
-            } catch (_: SecurityException) {
+            } catch (t: Throwable) {
+                Log.w("Sentri", "alarm-clock keep-alive refused, falling back: $t")
                 try {
                     am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + INTERVAL_MS, pi)
-                } catch (_: Exception) {
-                    am.setWindow(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + INTERVAL_MS, 10 * 60_000L, pi)
+                } catch (t2: Throwable) {
+                    Log.w("Sentri", "exact keep-alive refused, falling back: $t2")
+                    try {
+                        am.setWindow(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + INTERVAL_MS, 10 * 60_000L, pi)
+                    } catch (t3: Throwable) {
+                        // Arming is best effort: never throw out of a receiver or a
+                        // service start, or the process dies with the chain un-renewed.
+                        Log.e("Sentri", "keep-alive alarm failed", t3)
+                    }
                 }
             }
         }

@@ -6,7 +6,7 @@ import type { FixedWindowLimiter } from '../../lib/rate-limit.js';
 import { hashToken } from '../../lib/tokens.js';
 import { signAccessToken, verifyAccessToken, type AccessClaims } from './jwt.js';
 import type { OtpService } from './otp.js';
-import { ContactError, LiveSosError, LocaleSchema, normalizePhone, validateContacts } from './phone.js';
+import { ContactError, FREE_MAX_CONTACTS, LiveSosError, LocaleSchema, MAX_CONTACTS, normalizePhone, validateContacts } from './phone.js';
 import type { SavedContact, UserRepo } from './pg-user-repo.js';
 
 export const ACCESS_TTL_SEC = 15 * 60;
@@ -40,6 +40,10 @@ export interface AuthRouteDeps {
   authenticate: ReturnType<typeof makeAuthenticator>;
   /** Called after contacts are saved. Must not throw. */
   onContactsSaved?: (userId: string, saved: SavedContact[]) => Promise<void>;
+  /** Whether this account currently holds premium (trial or paid plan).
+   *  Gates the >5-contacts premium limit. Absent or failing = allowed, so a
+   *  billing outage can never lock a paying user out of their safety list. */
+  premiumOf?: (userId: string) => Promise<boolean>;
 }
 
 const Key32 = z
@@ -97,10 +101,11 @@ export function registerAuthRoutes(app: FastifyInstance, d: AuthRouteDeps): void
   });
 
   /**
-   * Instant sign-up: no Telegram, no code. A brand-new phone gets an account and
-   * session immediately. An existing number may only sign in on a device whose
-   * public key is already registered (same phone, lost session); otherwise it is
-   * refused so nobody can claim someone else's alerts by typing their number.
+   * Instant sign-up: no Telegram, no code. The phone number IS the sign-up — a
+   * brand-new phone gets an account and a session immediately, and a returning
+   * number resumes its own account the same way (no verification code exists
+   * anywhere in the mobile flow any more; the OTP endpoints below remain only
+   * for the website PWA).
    */
   app.post('/v1/auth/instant', async (req, reply) => {
     if (!d.ipLimiter.allow(`instant:${req.ip}`)) return reply.code(429).send({ error: 'rate_limited' });
@@ -115,11 +120,6 @@ export function registerAuthRoutes(app: FastifyInstance, d: AuthRouteDeps): void
       .parse(req.body);
     const phone = normalizePhone(b.phone, d.defaultCountryCode);
     if (!phone) return reply.code(400).send({ error: 'invalid_phone' });
-    const existing = d.users.findUserByPhone ? await d.users.findUserByPhone(phone) : null;
-    if (existing) {
-      const known = d.users.deviceExists ? await d.users.deviceExists(existing, b.publicKey) : false;
-      if (!known) return reply.code(409).send({ error: 'phone_registered' });
-    }
     const { userId, isNew } = await d.users.findOrCreateUserByPhone(phone, b.locale ?? 'en');
     const refreshToken = newRefreshToken();
     const deviceId = await d.users.registerDevice(
@@ -159,7 +159,13 @@ export function registerAuthRoutes(app: FastifyInstance, d: AuthRouteDeps): void
     const own = await d.users.getPhone(me.sub);
     if (!own) return reply.code(401).send(unauthorized);
     try {
-      const clean = validateContacts(b.contacts, own, d.defaultCountryCode);
+      // Premium buys >5 emergency contacts. A locked account may keep and trim
+      // whatever it already has — safety contacts are never taken away — but it
+      // cannot GROW past the free ceiling until premium is active again.
+      const premium = d.premiumOf ? await d.premiumOf(me.sub).catch(() => true) : true;
+      const existing = await d.users.listContacts(me.sub);
+      const cap = Math.max(existing.length, premium ? MAX_CONTACTS : FREE_MAX_CONTACTS);
+      const clean = validateContacts(b.contacts, own, d.defaultCountryCode, cap);
       const saved = await d.users.replaceContacts(me.sub, clean);
       await d.onContactsSaved?.(me.sub, saved);
       return reply.send({ count: clean.length });

@@ -13,6 +13,7 @@ import '../../core/config.dart';
 import '../../core/settings.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/net/api.dart';
+import '../billing/premium_state.dart';
 import '../location/location.dart';
 import '../location/place_lookup.dart';
 import '../police/nearest_police.dart';
@@ -264,6 +265,9 @@ class MapScreenState extends State<MapScreen> {
   bool _nearBusy = false;
   LatLng? _nearFetchedAt;
 
+  /// Gyms are premium; everything else nearby (hospitals, police, fuel) is free.
+  bool get _gymsAllowed => PremiumState.freeBuild || PremiumState.instance.premium;
+
   @override
   void initState() {
     super.initState();
@@ -419,11 +423,16 @@ class MapScreenState extends State<MapScreen> {
     if (_nearBusy) return;
     _nearBusy = true;
     try {
-      final list = await NearbyPlaces.fetch(here);
-      list.sort((a, b) {
+      final fetched = await NearbyPlaces.fetch(here);
+      fetched.sort((a, b) {
         final d = const Distance();
         return d(here, LatLng(a.lat, a.lon)).compareTo(d(here, LatLng(b.lat, b.lon)));
       });
+      // Gyms are a premium surface (the Health tab gates them too) — the map's
+      // nearby sheet and markers must not leak them to locked users. Hospitals
+      // and every other emergency-relevant place stay free.
+      final locked = !PremiumState.freeBuild && !PremiumState.instance.premium;
+      final list = locked ? fetched.where((p) => p.kind != 'gym').toList() : fetched;
       if (!mounted) return;
       setState(() => _near = list.take(25).toList());
     } catch (_) {
@@ -1286,7 +1295,9 @@ class MapScreenState extends State<MapScreen> {
                 if (_near.isNotEmpty)
                   MarkerLayer(
                     markers: [
-                      for (final n in _near.take(18))
+                      // Same premium rule as the fetch: a gym captured before a
+                      // lock must not survive a rebuild as a map marker.
+                      for (final n in _near.where((p) => _gymsAllowed || p.kind != 'gym').take(18))
                         Marker(
                           point: LatLng(n.lat, n.lon),
                           width: 140,

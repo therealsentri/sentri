@@ -47,25 +47,32 @@ class AppSettings extends ChangeNotifier {
   List<HeartTake> heartTakes = const [];
 
   Future<void> load() async {
-    final raw = await _store.read(_k);
-    if (raw == null) return;
-    final j = jsonDecode(raw) as Map<String, dynamic>;
-    triggers = TriggerSettings(
-      shake: j['shake'] as bool? ?? true,
-      volume: j['volume'] as bool? ?? true,
-      power: j['power'] as bool? ?? false,
-      floating: j['floating'] as bool? ?? true,
-      shakeSensitivity: (j['sens'] as num?)?.toDouble() ?? 1.0,
-      presses: j['presses'] as int? ?? 4,
-    );
-    dataSaver = j['dataSaver'] as bool? ?? false;
-    lastPhone = j['lastPhone'] as String? ?? '';
-    onboarded = j['onboarded'] as bool? ?? false;
-    introSeen = j['introSeen'] as bool? ?? false;
-    language = j['lang'] as String? ?? 'en';
-    theme = j['theme'] as String? ?? 'system';
-    waterMinutes = j['water'] as int? ?? 0;
-    mapType = j['mapType'] as String? ?? 'hybrid';
+    // A half-written or garbled settings blob must never stop the app from starting
+    // (that would leave the person on the boot error screen forever): fall back to
+    // the defaults, exactly as if nothing had been saved yet.
+    try {
+      final raw = await _store.read(_k);
+      if (raw == null) return;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      triggers = TriggerSettings(
+        shake: j['shake'] as bool? ?? true,
+        volume: j['volume'] as bool? ?? true,
+        power: j['power'] as bool? ?? false,
+        floating: j['floating'] as bool? ?? true,
+        shakeSensitivity: (j['sens'] as num?)?.toDouble() ?? 1.0,
+        presses: j['presses'] as int? ?? 4,
+      );
+      dataSaver = j['dataSaver'] as bool? ?? false;
+      lastPhone = j['lastPhone'] as String? ?? '';
+      onboarded = j['onboarded'] as bool? ?? false;
+      introSeen = j['introSeen'] as bool? ?? false;
+      language = j['lang'] as String? ?? 'en';
+      theme = j['theme'] as String? ?? 'system';
+      waterMinutes = j['water'] as int? ?? 0;
+      mapType = j['mapType'] as String? ?? 'hybrid';
+    } catch (_) {
+      // Keep whatever defaults were applied; the app opens as if freshly installed.
+    }
     try {
       final takes = jsonDecode((await _store.read('heart.v1')) ?? '[]') as List<dynamic>;
       heartTakes = [

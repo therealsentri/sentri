@@ -245,8 +245,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       builder: (context, _) {
                         final p = PremiumState.instance;
                         if (!p.premium || p.plan != 'free') return const SizedBox.shrink();
-                        final end = DateTime.tryParse(p.trialEndsAt!) ?? DateTime.now().add(const Duration(days: 14));
-                        final days = (end.difference(DateTime.now()).inDays + 1).clamp(0, 7);
+                        // trialEndsAt can be null before the first server check —
+                        // parsing it with `!` used to crash the home screen. No date
+                        // or a date already past means no visible trial: no banner.
+                        final end = DateTime.tryParse(p.trialEndsAt ?? '');
+                        if (end == null || !end.isAfter(DateTime.now())) return const SizedBox.shrink();
+                        final days = (end.difference(DateTime.now()).inDays + 1).clamp(1, 7);
                         return Padding(
                           padding: const EdgeInsets.fromLTRB(22, 4, 22, 0),
                           child: Material(

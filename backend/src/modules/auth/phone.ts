@@ -23,6 +23,8 @@ export const LocaleSchema = z.enum(['en', 'ha', 'yo', 'ig', 'pcm', 'fr', 'es']);
 
 export const MIN_CONTACTS = 2;
 export const MAX_CONTACTS = 10;
+/** How many emergency contacts a locked (non-premium) account may hold. */
+export const FREE_MAX_CONTACTS = 5;
 
 export class ContactError extends Error {}
 
@@ -77,14 +79,17 @@ export class LiveSosError extends Error {
 }
 
 /** Validates the contact list: 2-10 distinct, valid numbers, none of them the user's own.
- *  Two are enough at sign-up; the user can add the rest from the app later. */
+ *  Two are enough at sign-up; the user can add the rest from the app later.
+ *  [max] lets the route enforce the premium limit (5 while locked, 10 while
+ *  premium) — the default stays the absolute ceiling. */
 export function validateContacts(
   input: { phone: string; locale?: Locale }[],
   ownPhone: string,
   defaultCountryCode = '234',
+  max = MAX_CONTACTS,
 ): { phone: string; locale: Locale }[] {
-  if (input.length < MIN_CONTACTS || input.length > MAX_CONTACTS) {
-    throw new ContactError(`Add ${MIN_CONTACTS} to ${MAX_CONTACTS} emergency contacts`);
+  if (input.length < MIN_CONTACTS || input.length > max) {
+    throw new ContactError(`Add ${MIN_CONTACTS} to ${max} emergency contacts`);
   }
   // Global app: contacts typed in local format (0803...) almost always belong to the
   // OWNER's own country, so the owner's own dial prefix is a better default than any

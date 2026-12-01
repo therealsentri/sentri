@@ -14,6 +14,7 @@ import '../../core/i18n/i18n.dart';
 import '../../core/net/api.dart';
 import '../../core/settings.dart';
 import '../location/location.dart';
+import '../billing/premium_state.dart';
 import '../push/push_service.dart';
 import 'heart_camera.dart';
 
@@ -210,6 +211,9 @@ class HealthController extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(_init());
     _poll = Timer.periodic(_pollEvery, (_) => unawaited(_pollOnce()));
     settings.addListener(_onSettings);
+    // The drink-water alarm is a premium extra: when the trial ends or a plan
+    // lapses, the alarm chain must go down with it, wherever that is noticed.
+    PremiumState.instance.addListener(_onPremium);
     _onSettings();
   }
 
@@ -231,11 +235,25 @@ class HealthController extends ChangeNotifier with WidgetsBindingObserver {
   /// what keeps the chain stocked - a healthy chain is left strictly alone, a purged
   /// one is refilled.
   void ensureWaterReminder() {
+    // Locked (no premium, not Vic's free build): tear the alarm chain down and
+    // keep it down — this also stops the re-arm on every Health-tab open from
+    // resurrecting a reminder a lock should have cancelled.
+    if (!PremiumState.freeBuild && !PremiumState.instance.premium) {
+      unawaited(scheduleWaterReminder(0, '', ''));
+      return;
+    }
     unawaited(scheduleWaterReminder(
       settings.waterMinutes,
       i18n.t('health.water_title'),
       i18n.t('health.water_body'),
     ));
+  }
+
+  /// Premium just turned off (or back on): match the alarm chain to it. Re-arming
+  /// on a re-subscription happens through the next Health-tab open.
+  void _onPremium() {
+    if (PremiumState.freeBuild) return;
+    if (!PremiumState.instance.premium) unawaited(scheduleWaterReminder(0, '', ''));
   }
 
   /// Reads back what actually happened to the reminder on this phone: is it really
@@ -945,6 +963,7 @@ class HealthController extends ChangeNotifier with WidgetsBindingObserver {
     _placeRetryTimer?.cancel();
     _placeRetryTimer = null;
     settings.removeListener(_onSettings);
+    PremiumState.instance.removeListener(_onPremium);
     try {
       WidgetsBinding.instance.removeObserver(this);
     } catch (_) {}

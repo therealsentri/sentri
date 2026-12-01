@@ -22,14 +22,20 @@ class SentriTileService : TileService() {
     override fun onClick() {
         if (!TriggerDispatcher.begin(this, "widget")) return
         val intent = TriggerDispatcher.intentFor(this, "widget")
-        if (Build.VERSION.SDK_INT >= 34) {
-            // Android 14 replaced the Intent overload with a PendingIntent one.
-            startActivityAndCollapse(
-                PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
+        // Best effort: a refused background activity start (or a dead tile session)
+        // must never take the whole app down - the alert itself has already fired.
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                // Android 14 replaced the Intent overload with a PendingIntent one.
+                startActivityAndCollapse(
+                    PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                startActivityAndCollapse(intent)
+            }
+        } catch (t: Throwable) {
+            android.util.Log.e("Sentri", "tile could not open the alert screen", t)
         }
     }
 }

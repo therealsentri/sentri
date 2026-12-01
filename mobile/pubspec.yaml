@@ -39,6 +39,9 @@ dependencies:
   # (dev.fluttercommunity.plus.sensors - collides with sensors_plus, manifest
   # merge fails). 1.1.9+2 is the same code with namespace co.quis.flutter_contacts.
   flutter_contacts: 1.1.9+2
+  # v72: the skippable intro plays the real screen recording inside the phone
+  # mockup (looped, muted) instead of the emoji stand-in.
+  video_player: ^2.9.2
 
 dev_dependencies:
   flutter_test:
@@ -50,3 +53,4 @@ flutter:
   assets:
     - assets/i18n/
     - assets/directory/
+    - assets/video/

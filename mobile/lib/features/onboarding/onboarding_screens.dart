@@ -52,8 +52,6 @@ class OnboardingFlow extends StatelessWidget {
             body = _PhoneStep(c: c, i18n: i18n); // language is chosen from the top-right button
           case OnboardingStep.phone:
             body = _PhoneStep(c: c, i18n: i18n);
-          case OnboardingStep.otp:
-            body = _OtpStep(c: c, i18n: i18n);
           case OnboardingStep.contacts:
             body = _ContactsStep(c: c, i18n: i18n);
           case OnboardingStep.pins:
@@ -64,7 +62,7 @@ class OnboardingFlow extends StatelessWidget {
             body = const SizedBox.shrink();
         }
         final dot = switch (c.step) {
-          OnboardingStep.language || OnboardingStep.phone || OnboardingStep.otp => 0,
+          OnboardingStep.language || OnboardingStep.phone => 0,
           OnboardingStep.contacts => 1,
           _ => 2,
         };
@@ -312,7 +310,7 @@ class _PhoneStepState extends State<_PhoneStep> {
               const SizedBox(height: 14),
               PillButton(
                 onPressed: widget.c.busy ? null : () => unawaited(widget.c.submitPhone(_ctl.text)),
-                label: widget.i18n.t('phone.send_code'),
+                label: widget.i18n.t('common.continue'),
               ),
             ]),
           ),
@@ -380,97 +378,6 @@ class _FloatingFieldState extends State<_FloatingField> with SingleTickerProvide
 }
 
 /// Three-item bands for the sign-up steps, mirroring the welcome field's cast.
-
-class _OtpStep extends StatefulWidget {
-  const _OtpStep({required this.c, required this.i18n});
-  final OnboardingController c;
-  final I18n i18n;
-  @override
-  State<_OtpStep> createState() => _OtpStepState();
-}
-
-class _OtpStepState extends State<_OtpStep> {
-  final _ctl = TextEditingController();
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) => mounted ? setState(() {}) : null);
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    _ctl.dispose();
-    super.dispose();
-  }
-
-  int get _wait {
-    final s = widget.c.resendAt.difference(DateTime.now()).inSeconds + 1;
-    return s > 0 ? s : 0;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Telegram mode: the code comes from the login bot, so there is no text message and no resend timer.
-    final telegram = widget.c.telegramUrl != null;
-    return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FloatBand([
-            (bytes: f3dbellBytes, size: 50, left: 26, top: 10, phase: 0.00),
-            (bytes: f3dstarBytes, size: 44, left: 150, top: 34, phase: 0.40),
-            (bytes: f3dshieldBytes, size: 48, left: 258, top: 6, phase: 0.72),
-          ]),
-          _title(context, widget.i18n.t('otp.title')),
-          Text(widget.i18n.t(telegram ? 'otp.telegram_sent' : 'otp.sent_to', {'phone': widget.c.phone})),
-          if (telegram) ...[
-            const SizedBox(height: 6),
-            Text(widget.i18n.t('otp.telegram_hint'), style: const TextStyle(fontSize: 13)),
-          ],
-          const SizedBox(height: 16),
-          PillField(
-            controller: _ctl,
-            label: widget.i18n.t('otp.title'),
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            obscure: true,
-            inputFormatters: _digitFormatters,
-            autofillHints: const [AutofillHints.oneTimeCode],
-          ),
-          if (widget.c.devCode != null) ...[
-            const SizedBox(height: 10),
-            // Test mode only: the server sent no real text and handed the code back.
-            GestureDetector(
-              onTap: () => _ctl.text = widget.c.devCode!,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(color: Brand.mint.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-                child: Text(widget.i18n.t('otp.test_code', {'code': widget.c.devCode!}), style: const TextStyle(fontSize: 13)),
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          PillButton(
-            onPressed: widget.c.busy ? null : () => unawaited(widget.c.submitCode(_ctl.text)),
-            label: widget.i18n.t('otp.verify'),
-          ),
-          const SizedBox(height: 6),
-          if (telegram)
-            TextButton(
-              onPressed: widget.c.busy ? null : () => unawaited(widget.c.openTelegram()),
-              child: Text(widget.i18n.t('otp.open_telegram')),
-            )
-          else
-            TextButton(
-              onPressed: widget.c.busy || _wait > 0 ? null : () => unawaited(widget.c.resendCode()),
-              child: Text(_wait > 0 ? widget.i18n.t('otp.resend_in', {'s': '$_wait'}) : widget.i18n.t('otp.resend')),
-            ),
-        ],
-      );
-  }
-}
 
 class _ContactsStep extends StatefulWidget {
   const _ContactsStep({required this.c, required this.i18n});

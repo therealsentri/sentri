@@ -19,9 +19,10 @@ class PremiumState extends ChangeNotifier {
   /// True once the entitlement is known (from the phone's cache or the server).
   /// Until then the UI says "Checking access…", never "Free".
   bool ready = freeBuild;
-  bool premium = freeBuild;
+  bool _premium = freeBuild;
   String plan = 'free';
   String? trialEndsAt;
+  String? expiresAt;
   DateTime _checkedAt = DateTime.fromMillisecondsSinceEpoch(0);
   Future<void>? _inFlight;
 
@@ -35,6 +36,27 @@ class PremiumState extends ChangeNotifier {
 
   /// A paid user must never appear to lose access just because one status call
   /// failed while the app was starting. The last confirmed answer lives on the phone.
+  /// The phone mirrors the server's own rule (billing.ts isPremium): a paid
+  /// window or the trial must still be open ON THIS CLOCK. This is what makes
+  /// the 7-day lock airtight — a trial that ended while the phone was offline
+  /// flips to locked here, instead of waiting for a server refresh that may
+  /// never come. Dates we don't have are trusted to the server's word.
+  static const _paidPlans = {'monthly', 'yearly', 'family'};
+  bool get premium {
+    if (freeBuild) return true;
+    if (!_premium) return false;
+    // Same order as the server: a paid window wins, then the trial, then we
+    // have nothing to judge and trust the server's word.
+    final now = DateTime.now();
+    if (_paidPlans.contains(plan)) {
+      final exp = DateTime.tryParse(expiresAt ?? '');
+      if (exp != null && exp.isAfter(now)) return true;
+    }
+    final trial = DateTime.tryParse(trialEndsAt ?? '');
+    if (trial != null) return trial.isAfter(now);
+    return true;
+  }
+
   static Future<void> _load() async {
     try {
       final raw = await _store?.read(_cacheKey);
@@ -52,9 +74,17 @@ class PremiumState extends ChangeNotifier {
         }
         return;
       }
-      s.premium = m['premium'] == true || freeBuild;
+      // Cache TTL: past 30 days an answer is too old to GRANT premium (clock
+      // changes, very long absences). The dates are still restored so the
+      // expiry evaluation above can judge the window itself; a paying user
+      // whose plan is still open keeps access, everyone else waits for the
+      // refresh that always follows at startup.
+      const ttl = 30 * 24 * 60 * 60 * 1000;
+      final stale = DateTime.now().millisecondsSinceEpoch - at > ttl;
+      s._premium = !stale && (m['premium'] == true || freeBuild);
       s.plan = m['plan'] as String? ?? 'free';
       s.trialEndsAt = m['trialEndsAt'] as String?;
+      s.expiresAt = m['expiresAt'] as String?;
       s._checkedAt = DateTime.fromMillisecondsSinceEpoch(at);
       s.ready = true;
       s.notifyListeners();
@@ -70,7 +100,8 @@ class PremiumState extends ChangeNotifier {
   static Future<void> _persist(PremiumState s) async {
     try {
       await _store?.write(_cacheKey, jsonEncode({
-        'premium': s.premium, 'plan': s.plan, 'trialEndsAt': s.trialEndsAt,
+        'premium': s._premium, 'plan': s.plan, 'trialEndsAt': s.trialEndsAt,
+        'expiresAt': s.expiresAt,
         'checkedAt': s._checkedAt.millisecondsSinceEpoch,
       }));
     } catch (_) {}
@@ -110,10 +141,15 @@ class PremiumState extends ChangeNotifier {
       }
       // A missing field must never wipe a known trial and hide the banner.
       final nextTrial = m['trialEndsAt'] as String? ?? s.trialEndsAt;
-      if (premiumValue != s.premium || planValue != s.plan || nextTrial != s.trialEndsAt) {
-        s.premium = premiumValue;
+      final nextExp = m['expiresAt'] as String? ?? s.expiresAt;
+      // A live server answer is authoritative (the server compares with its own
+      // clock, so a skewed phone clock never locks a paying user early). The
+      // [premium] getter then keeps guarding the window between refreshes.
+      if (premiumValue != s._premium || planValue != s.plan || nextTrial != s.trialEndsAt || nextExp != s.expiresAt) {
+        s._premium = premiumValue;
         s.plan = planValue;
         s.trialEndsAt = nextTrial;
+        s.expiresAt = nextExp;
         s.notifyListeners();
       }
       s._checkedAt = DateTime.now();

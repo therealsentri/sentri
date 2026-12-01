@@ -125,19 +125,7 @@ class ContactStatus {
       };
 }
 
-/// The server's answer to "send me a sign-up code".
-class OtpRequest {
-  const OtpRequest({this.devCode, this.telegramUrl});
-
-  /// Only when the server runs in dev echo mode (mock SMS): the code itself, so sign-up can be tried without a text.
-  final String? devCode;
-
-  /// Telegram mode: the link that opens the login bot. The code then comes from the bot, not from a text message.
-  final Uri? telegramUrl;
-}
-
 abstract class SentriApi {
-  Future<OtpRequest> requestOtp(String phone);
   Future<SignInResult> signUpInstant({
     required String phone,
     required String platform,
@@ -145,14 +133,6 @@ abstract class SentriApi {
     required String boxPublicKey,
     required String locale,
   }) async => throw UnimplementedError();
-  Future<SignInResult> verifyOtp({
-    required String phone,
-    required String code,
-    required String platform,
-    required String publicKey,
-    required String boxPublicKey,
-    required String locale,
-  });
   Future<void> saveContacts(List<({String phone, String locale})> contacts);
   Future<void> savePins({required String cancelPin, required String duressPin});
   Future<void> saveProfile({String? locale, bool? dataSaver, String? name});
@@ -527,30 +507,8 @@ class HttpSentriApi implements SentriApi {
     }
   }
 
-  @override
-  Future<OtpRequest> requestOtp(String phone) async {
-    final r = await _call('POST', '/v1/auth/otp/request', body: {'phone': phone}, auth: false);
-    try {
-      final j = jsonDecode(r.body);
-      if (j is! Map) return const OtpRequest();
-      return OtpRequest(devCode: j['devCode'] as String?, telegramUrl: _telegramLink(j['telegramUrl']));
-    } catch (_) {
-      return const OtpRequest();
-    }
-  }
-
-  /// Accepts only a plain https link to t.me. Anything else the server sends is ignored, so a wrong or tampered
-  /// answer can never make the app open some other address.
-  static Uri? _telegramLink(Object? v) {
-    if (v is! String) return null;
-    final u = Uri.tryParse(v);
-    if (u == null || u.scheme != 'https' || u.host != 't.me' || u.userInfo.isNotEmpty) return null;
-    if (u.hasPort && u.port != 443) return null;
-    return u;
-  }
-
   /// Phone-only sign-up. No Telegram, no code: the server creates the account
-  /// (or accepts the same device on a returning account) and hands back a session.
+  /// (or resumes the account behind a returning number) and hands back a session.
   @override
   Future<SignInResult> signUpInstant({
     required String phone,
@@ -562,32 +520,6 @@ class HttpSentriApi implements SentriApi {
     final j = _json(await _call('POST', '/v1/auth/instant', auth: false, body: {
       'phone': phone, 'platform': platform, 'publicKey': publicKey,
       'boxPublicKey': boxPublicKey, 'locale': locale,
-    }));
-    session
-      ..accessToken = j['accessToken'] as String
-      ..refreshToken = j['refreshToken'] as String
-      ..deviceId = j['deviceId'] as String
-      ..userId = j['userId'] as String;
-    await session.save();
-    return SignInResult(userId: session.userId!, isNew: j['isNew'] as bool? ?? false);
-  }
-
-  @override
-  Future<SignInResult> verifyOtp({
-    required String phone,
-    required String code,
-    required String platform,
-    required String publicKey,
-    required String boxPublicKey,
-    required String locale,
-  }) async {
-    final j = _json(await _call('POST', '/v1/auth/otp/verify', auth: false, body: {
-      'phone': phone,
-      'code': code,
-      'platform': platform,
-      'publicKey': publicKey,
-      'boxPublicKey': boxPublicKey,
-      'locale': locale,
     }));
     session
       ..accessToken = j['accessToken'] as String

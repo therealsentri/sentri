@@ -235,9 +235,14 @@ class WaterBootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        val p = WaterReminderReceiver.prefs(context)
-        if (p.getInt("minutes", 0) > 0) {
-            WaterReminderReceiver.scheduleNext(context)
+        // Re-seeding is best effort: a throw here would crash the phone on every boot.
+        try {
+            val p = WaterReminderReceiver.prefs(context)
+            if (p.getInt("minutes", 0) > 0) {
+                WaterReminderReceiver.scheduleNext(context)
+            }
+        } catch (t: Throwable) {
+            android.util.Log.e("Sentri", "water chain re-seed failed", t)
         }
     }
 }

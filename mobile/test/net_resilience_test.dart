@@ -51,10 +51,16 @@ void main() {
         if (n == 1) await Future<void>.delayed(_late); // the first try gets no answer in time
         return http.Response('{"ok":true}', 202, headers: _json);
       });
-      final r = await _api(srv).requestOtp('+2348031234567');
-      expect(r.telegramUrl, isNull);
+      final r = await _api(srv).signUpInstant(
+        phone: '+2348031234567',
+        platform: 'android',
+        publicKey: 'a' * 44,
+        boxPublicKey: 'b' * 44,
+        locale: 'en',
+      );
+      expect(r.userId, isNotEmpty);
       expect(srv.calls['/healthz'], 1);
-      expect(srv.calls['/v1/auth/otp/request'], 2);
+      expect(srv.calls['/v1/auth/instant'], 2);
     });
 
     test('the platform\'s "not ready" answer is treated the same way', () async {
@@ -62,8 +68,14 @@ void main() {
         if (req.url.path == '/healthz') return http.Response('{"ok":true}', 200);
         return n == 1 ? http.Response('starting', 503) : http.Response('{"ok":true}', 202, headers: _json);
       });
-      await _api(srv).requestOtp('+2348031234567');
-      expect(srv.calls['/v1/auth/otp/request'], 2);
+      await _api(srv).signUpInstant(
+        phone: '+2348031234567',
+        platform: 'android',
+        publicKey: 'a' * 44,
+        boxPublicKey: 'b' * 44,
+        locale: 'en',
+      );
+      expect(srv.calls['/v1/auth/instant'], 2);
     });
 
     test('says it is waking while it waits, and stops saying so afterwards', () async {
@@ -75,7 +87,13 @@ void main() {
       final api = _api(srv);
       final seen = <bool>[];
       api.waking.addListener(() => seen.add(api.waking.value));
-      await api.requestOtp('+2348031234567');
+      await api.signUpInstant(
+        phone: '+2348031234567',
+        platform: 'android',
+        publicKey: 'a' * 44,
+        boxPublicKey: 'b' * 44,
+        locale: 'en',
+      );
       expect(seen, [true, false]);
       expect(api.waking.value, isFalse);
     });
@@ -86,15 +104,33 @@ void main() {
         return http.Response('{}', 200);
       });
       final api = _api(srv, wakeBudget: const Duration(milliseconds: 300));
-      await expectLater(api.requestOtp('+2348031234567'), throwsA(isA<ApiUnreachable>()));
+      await expectLater(
+        api.signUpInstant(
+          phone: '+2348031234567',
+          platform: 'android',
+          publicKey: 'a' * 44,
+          boxPublicKey: 'b' * 44,
+          locale: 'en',
+        ),
+        throwsA(isA<ApiUnreachable>()),
+      );
       expect(api.waking.value, isFalse);
     });
 
     test('no connection at all is reported at once, without waiting', () async {
       final srv = _Server((req, n) async => throw http.ClientException('offline'));
-      await expectLater(_api(srv).requestOtp('+2348031234567'), throwsA(isA<ApiUnreachable>()));
+      await expectLater(
+        _api(srv).signUpInstant(
+          phone: '+2348031234567',
+          platform: 'android',
+          publicKey: 'a' * 44,
+          boxPublicKey: 'b' * 44,
+          locale: 'en',
+        ),
+        throwsA(isA<ApiUnreachable>()),
+      );
       expect(srv.calls['/healthz'], isNull);
-      expect(srv.calls['/v1/auth/otp/request'], 1);
+      expect(srv.calls['/v1/auth/instant'], 1);
     });
 
     test('an alert or a location update never waits: it fails fast so the phone can keep it and retry', () async {

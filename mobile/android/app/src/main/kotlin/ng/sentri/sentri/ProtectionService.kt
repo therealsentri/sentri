@@ -30,7 +30,10 @@ class ProtectionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        try { startAsForeground() } catch (t: Throwable) { Log.e("Sentri", "foreground failed", t) }
+        // If startAsForeground could not reach startForeground() the system kills the
+        // process a few seconds later with RemoteServiceException. Stop at once instead:
+        // stopping before the deadline cancels it.
+        try { startAsForeground() } catch (t: Throwable) { Log.e("Sentri", "foreground failed", t); stopSelf() }
         // Anything thrown here used to kill the process; START_STICKY then respawned it,
         // producing the "Sentri keeps stopping" loop. Never let a preference/overlay
         // failure take the whole app down.
@@ -39,22 +42,13 @@ class ProtectionService : Service() {
     }
 
     private fun startAsForeground() {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.protection_channel), NotificationManager.IMPORTANCE_LOW).apply {
-                lockscreenVisibility = Notification.VISIBILITY_SECRET
-                setShowBadge(false)
-            },
-        )
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-        )
-        val n = Notification.Builder(this, CHANNEL)
+        // startForegroundService() is already in flight: whatever happens while the
+        // notification is being built, startForeground() MUST be reached within the
+        // system's few-second deadline or the whole app crashes
+        // ("Context.startForegroundService() did not then call Service.startForeground()").
+        val n = buildNotification() ?: Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_sentri)
             .setContentTitle(getString(R.string.protection_on))
-            .setOngoing(true)
-            .setVisibility(Notification.VISIBILITY_SECRET)
-            .setContentIntent(open)
             .build()
         try {
             if (Build.VERSION.SDK_INT >= 34) {
@@ -66,6 +60,30 @@ class ProtectionService : Service() {
             Log.e("Sentri", "could not start foreground", e)
             stopSelf()
         }
+    }
+
+    /** The normal status notification, or null if any step refused - never throws. */
+    private fun buildNotification(): Notification? = try {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.protection_channel), NotificationManager.IMPORTANCE_LOW).apply {
+                lockscreenVisibility = Notification.VISIBILITY_SECRET
+                setShowBadge(false)
+            },
+        )
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
+        Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_sentri)
+            .setContentTitle(getString(R.string.protection_on))
+            .setOngoing(true)
+            .setVisibility(Notification.VISIBILITY_SECRET)
+            .setContentIntent(open)
+            .build()
+    } catch (t: Throwable) {
+        Log.e("Sentri", "notification build failed", t)
+        null
     }
 
     private fun applyPrefs() {
@@ -133,11 +151,17 @@ class ProtectionService : Service() {
     }
 
     override fun onDestroy() {
-        releaseWake()
-        val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        shake?.unregister(sm)
-        power?.unregister(this)
-        floating?.hide()
+        // An exception thrown while tearing the service down propagates out of the
+        // service lifecycle and kills the process; nothing here is worth that.
+        try {
+            releaseWake()
+            val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            if (sm != null) shake?.unregister(sm)
+            power?.unregister(this)
+            floating?.hide()
+        } catch (t: Throwable) {
+            Log.e("Sentri", "service teardown failed", t)
+        }
         super.onDestroy()
     }
 

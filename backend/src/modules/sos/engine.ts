@@ -146,15 +146,14 @@ export class SosEngine {
     // The alert reaches contacts NOW, not after the window. The window is still honoured for
     // what it is good at: a cancel PIN in the first seconds sends every contact's phone a
     // "stand down" notice (same collapse key, so it replaces the alert they just got).
-    // Start the first fan-out immediately, but never hold the HTTP response for
-    // a slow push endpoint: the phone times out after 8 s. Activation retries
-    // if a contact could not be reached in this bounded first round.
-    // Mark the first round started before returning so activate() can never
-    // mistake an in-flight fan-out for "nothing was sent" and send it twice.
-    await store.transition(event.id, ['countdown'], { repeatCount: 1 });
-    void this.tick(event.id).catch((err) => {
+    // The round is awaited so a 201 here means the contacts were actually alerted; it is
+    // bounded (push sends abort after 5 s, contacts fan out in parallel). Activation still
+    // retries when the window ends if this very first round failed.
+    try {
+      await this.tick(event.id);
+    } catch (err) {
       this.log.error({ err: err instanceof Error ? err.message : 'unknown' }, 'first alert round failed');
-    });
+    }
     return view(event);
   }
 

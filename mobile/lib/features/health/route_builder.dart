@@ -192,23 +192,32 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
       return;
     }
     final rawRoutes = (body['routes'] as List).whereType<Map<String, dynamic>>().take(3).toList();
-    _options.clear();
     final labels = ['Easy', 'Medium', 'Hard'];
-    for (var i = 0; i < rawRoutes.length; i++) {
-      final r = rawRoutes[i];
-      final coords = ((r['geometry'] as Map<String, dynamic>)['coordinates'] ?? const <dynamic>[]) as List<dynamic>;
-      final points = [for (final c in coords) LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())];
-      final km = (r['distance'] as num).toDouble() / 1000.0;
-      final mins = ((km * 1000.0 / _paceMps) / 60.0).ceil().clamp(1, 1440).toInt();
-      _options.add(_RouteOption(labels[i], points, km, mins));
+    final built = <_RouteOption>[];
+    try {
+      for (var i = 0; i < rawRoutes.length; i++) {
+        final r = rawRoutes[i];
+        final coords = ((r['geometry'] as Map<String, dynamic>)['coordinates'] ?? const <dynamic>[]) as List<dynamic>;
+        final points = [for (final c in coords) LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())];
+        final km = (r['distance'] as num).toDouble() / 1000.0;
+        final mins = ((km * 1000.0 / _paceMps) / 60.0).ceil().clamp(1, 1440).toInt();
+        built.add(_RouteOption(labels[i], points, km, mins));
+      }
+    } catch (_) {
+      // A garbled router answer (missing geometry, odd types) must never escape: an
+      // exception here left the spinner turning forever with no route to show.
     }
+    if (!mounted || seq != _seq) return;
+    _options.clear();
+    _options.addAll(built);
     setState(() {
       _selected = 0;
       _busy = false;
-      _error = null;
+      _error = built.isEmpty ? t('route.failed') : null;
     });
+    if (built.isEmpty) return;
     // Fit the whole route on screen once, the way directions do.
-    final points = _options.first.points;
+    final points = built.first.points;
     try {
       final latitudes = [for (final p in points) p.latitude];
       final longitudes = [for (final p in points) p.longitude];

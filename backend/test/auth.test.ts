@@ -314,4 +314,31 @@ describe('auth + onboarding routes', () => {
     expect(b.userId).toBe(a.userId);
     expect(b.deviceId).not.toBe(a.deviceId);
   });
+
+  it('instant sign-up: the phone number alone creates or resumes an account, no code involved', async () => {
+    const { app } = await setup();
+    const post = (phone: string, publicKey: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/auth/instant',
+        payload: { phone, platform: 'android', publicKey, boxPublicKey: publicKey },
+      });
+    const first = await post('08039998888', Buffer.alloc(32, 1).toString('base64'));
+    expect(first.statusCode).toBe(200);
+    expect(first.json().isNew).toBe(true);
+    // The same number on a DIFFERENT device (different public key) resumes the
+    // account straight away — there is no verification code in the app any more.
+    const again = await post('08039998888', Buffer.alloc(32, 2).toString('base64'));
+    expect(again.statusCode).toBe(200);
+    expect(again.json().isNew).toBe(false);
+    expect(again.json().userId).toBe(first.json().userId);
+    expect(again.json().deviceId).not.toBe(first.json().deviceId);
+    // Malformed input is still refused.
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/instant',
+      payload: { phone: '12', platform: 'android', publicKey: 'x', boxPublicKey: 'x' },
+    });
+    expect(bad.statusCode).toBeGreaterThanOrEqual(400);
+  });
 });

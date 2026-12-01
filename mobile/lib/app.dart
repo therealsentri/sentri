@@ -60,7 +60,7 @@ class _Root extends StatefulWidget {
   State<_Root> createState() => _RootState();
 }
 
-class _RootState extends State<_Root> {
+class _RootState extends State<_Root> with WidgetsBindingObserver {
   SosPhase _last = SosPhase.idle;
   bool _splash = true;
   late final AppUpdater _updater;
@@ -68,13 +68,22 @@ class _RootState extends State<_Root> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _updater = AppUpdater(widget.services.store);
     unawaited(_checkUpdate());
     widget.services.sos.addListener(_onSos);
-    unawaited(PremiumState.refresh()); // heal a stale/empty trial answer on resume
+    unawaited(PremiumState.refresh()); // heal a stale/empty trial answer at startup
     Future<void>.delayed(const Duration(milliseconds: 400), () {
       if (mounted) setState(() => _splash = false);
     });
+  }
+
+  /// Coming back from the background is when a trial can have quietly ended:
+  /// re-check now (the 60 s throttle keeps this from hammering the server) and
+  /// let the local expiry evaluation lock the gates the instant it passed.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(PremiumState.refresh());
   }
 
   Future<void> _checkUpdate() async {
@@ -112,6 +121,9 @@ class _RootState extends State<_Root> {
   @override
   void dispose() {
     widget.services.sos.removeListener(_onSos);
+    try {
+      WidgetsBinding.instance.removeObserver(this);
+    } catch (_) {}
     super.dispose();
   }
 
@@ -178,7 +190,7 @@ class _Tabs extends StatefulWidget {
 
 class _TabsState extends State<_Tabs> {
   int _tab = 0;
-  bool _openingUpgrade = false;
+
   PoliceDirectory? _directory;
   Future<PoliceDirectory>? _directoryFuture;
   String? _state;
@@ -234,19 +246,16 @@ class _TabsState extends State<_Tabs> {
         icons: const [Icons.home_outlined, Icons.map_outlined, Icons.monitor_heart_outlined, Icons.local_police_outlined],
         selected: const [Icons.home, Icons.map, Icons.monitor_heart, Icons.local_police],
         index: _tab,
-        onTap: (i) async {
+        onTap: (i) {
           // Switch instantly: a gate must never hold the tab hostage on a slow server.
           if (mounted) setState(() => _tab = i);
-          if (i != 2 || PremiumState.freeBuild || _openingUpgrade) return;
-          _openingUpgrade = true;
-          try {
-            await PremiumState.refresh().timeout(const Duration(seconds: 9));
-            if (!context.mounted || PremiumState.instance.premium) return;
-            await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => UpgradeScreen(api: s.api)));
-          } catch (_) {
-          } finally {
-            _openingUpgrade = false;
-          }
+          if (i != 2 || PremiumState.freeBuild) return;
+          // The body ALREADY shows the upgrade screen while locked and flips to
+          // Health the moment premium turns true (the ListenableBuilder above).
+          // Pushing a second UpgradeScreen on top used to stack two identical
+          // screens — one tap opened it twice. Just re-check the entitlement so
+          // a purchase finished elsewhere still unlocks the tab without a push.
+          unawaited(PremiumState.refresh());
         },
       ),
     );

@@ -1,8 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:sentri/core/i18n/i18n.dart';
-import 'package:sentri/core/net/api.dart';
 import 'package:sentri/core/settings.dart';
 import 'package:sentri/core/storage/key_value_store.dart';
 import 'package:sentri/features/onboarding/onboarding_controller.dart';
@@ -11,12 +8,9 @@ import 'package:sentri/features/sos/sos_controller.dart';
 
 import 'helpers.dart';
 
-final _bot = Uri.parse('https://t.me/sentri_login_bot?start=login');
-
-({OnboardingController c, FakeApi api, List<Uri> opened, AppSettings settings}) _rig({Future<bool> Function(Uri url)? open}) {
+({OnboardingController c, FakeApi api, AppSettings settings}) _rig() {
   final store = MemoryKeyValueStore();
   final api = FakeApi();
-  final opened = <Uri>[];
   final settings = AppSettings(store);
   final c = OnboardingController(
     api: api,
@@ -27,17 +21,12 @@ final _bot = Uri.parse('https://t.me/sentri_login_bot?start=login');
     contacts: ContactStore(store),
     settings: settings,
     bridge: FakeBridge(),
-    openLink: open ??
-        (url) async {
-          opened.add(url);
-          return true;
-        },
   );
-  return (c: c, api: api, opened: opened, settings: settings);
+  return (c: c, api: api, settings: settings);
 }
 
 void main() {
-  group('instant sign-up: no Telegram, no code', () {
+  group('instant sign-up: the phone number IS the sign-up, no code ever', () {
     test('a new number creates the account and goes straight to the contacts step', () async {
       final r = _rig();
       await r.c.submitPhone('0803 123 4567');
@@ -45,19 +34,17 @@ void main() {
       expect(r.c.phone, '+2348031234567');
       expect(r.c.errorKey, isNull);
       expect(r.c.busy, isFalse);
-      expect(r.api.otpRequests, 1);
-      expect(r.opened, isEmpty);
+      expect(r.api.instantCalls, 1);
     });
 
-    test('an existing number is never hijacked: it falls back to the code screen', () async {
+    test('an EXISTING number also signs straight in — no code screen exists any more', () async {
       final r = _rig();
       r.api.instantTaken = true;
-      r.api.devCode = '123456';
       await r.c.submitPhone('08031234567');
-      expect(r.c.step, OnboardingStep.otp);
+      expect(r.c.step, OnboardingStep.contacts);
       expect(r.c.errorKey, isNull);
-      expect(r.c.devCode, '123456');
       expect(r.api.verifyCalls, 0);
+      expect(r.api.otpRequests, 0);
     });
 
     test('going back from contacts returns to the phone step', () async {
@@ -65,12 +52,6 @@ void main() {
       await r.c.submitPhone('08031234567');
       r.c.back();
       expect(r.c.step, OnboardingStep.phone);
-    });
-
-    test('opening the login link does nothing when there is none', () async {
-      final r = _rig();
-      await r.c.openTelegram();
-      expect(r.opened, isEmpty);
     });
 
     test('a session the server no longer knows sends the person back to sign in, with a clear message', () async {
@@ -83,73 +64,35 @@ void main() {
       expect(r.settings.onboarded, isFalse);
     });
 
-    test('a bad number asks the server for nothing and opens nothing', () async {
+    test('a bad number asks the server for nothing', () async {
       final r = _rig();
       await r.c.submitPhone('abc');
       expect(r.c.step, isNot(OnboardingStep.contacts));
       expect(r.c.errorKey, 'phone.invalid');
-      expect(r.api.otpRequests, 0);
-      expect(r.opened, isEmpty);
+      expect(r.api.instantCalls, 0);
     });
 
-    test('an unreachable server shows an error and opens nothing', () async {
+    test('an unreachable server shows an error and does not move on', () async {
       final r = _rig();
       r.api.unreachable = true;
       await r.c.submitPhone('08031234567');
       expect(r.c.step, isNot(OnboardingStep.contacts));
       expect(r.c.errorKey, 'common.error');
       expect(r.c.busy, isFalse);
-      expect(r.opened, isEmpty);
     });
-  });
 
-  group('sign-up with a code (existing account)', () {
-    test('keeps the test code when the server echoes it', () async {
+    test('too many attempts from one place maps to a clear message', () async {
       final r = _rig();
-      r.api.instantTaken = true;
-      r.api.devCode = '123456';
+      r.api.rateLimited = true;
       await r.c.submitPhone('08031234567');
-      expect(r.c.step, OnboardingStep.otp);
-      expect(r.c.telegramUrl, isNull);
-      expect(r.c.devCode, '123456');
-      expect(r.opened, isEmpty);
+      expect(r.c.errorKey, 'common.too_many');
+      expect(r.c.step, isNot(OnboardingStep.contacts));
     });
   });
 
   // The server checks every one of these again. Stopping an obvious mistake on the phone saves a round trip and
   // tells the person what is wrong in their own language.
   group('obvious mistakes are stopped before anything is sent', () {
-    test('a code shorter than six digits never reaches the server', () async {
-      final r = _rig();
-      await r.c.submitCode('12345');
-      expect(r.c.errorKey, 'otp.format');
-      expect(r.api.verifyCalls, 0);
-      expect(r.c.busy, isFalse);
-    });
-
-    test('a code with letters never reaches the server', () async {
-      final r = _rig();
-      await r.c.submitCode('12ab56');
-      expect(r.c.errorKey, 'otp.format');
-      expect(r.api.verifyCalls, 0);
-    });
-
-    test('an empty code is refused', () async {
-      final r = _rig();
-      await r.c.submitCode('   ');
-      expect(r.c.errorKey, 'otp.format');
-      expect(r.api.verifyCalls, 0);
-    });
-
-    test('a good code, typed with spaces round it, is sent as six digits', () async {
-      final r = _rig();
-      await r.c.submitCode(' 123456 ');
-      expect(r.c.errorKey, isNull);
-      expect(r.api.verifyCalls, 1);
-      expect(r.api.verifyRequests.single.code, '123456');
-      expect(r.c.step, OnboardingStep.contacts);
-    });
-
     test('a PIN of three digits is refused and nothing is saved', () async {
       final r = _rig();
       await r.c.submitPins('123', '123');
@@ -243,82 +186,6 @@ void main() {
       await r.c.submitContacts(['08031111111', '08032222222']);
       expect(r.c.contactsPendingServer, isFalse);
       expect(r.c.step, OnboardingStep.pins);
-    });
-  });
-
-  group('requestOtp over HTTP', () {
-    Future<OtpRequest> ask(String body, {int status = 202, List<http.Request>? seen}) {
-      final api = HttpSentriApi(
-        baseUrl: 'https://api.example.com',
-        session: Session(MemoryKeyValueStore()),
-        client: MockClient((req) async {
-          seen?.add(req);
-          return http.Response(body, status, headers: {'content-type': 'application/json'});
-        }),
-      );
-      return api.requestOtp('+2348031234567');
-    }
-
-    test('sends the number to the right place and accepts a t.me link', () async {
-      final seen = <http.Request>[];
-      final r = await ask('{"ok":true,"telegramUrl":"https://t.me/sentri_login_bot?start=login"}', seen: seen);
-      expect(r.telegramUrl, _bot);
-      expect(r.devCode, isNull);
-      expect(seen.single.method, 'POST');
-      expect(seen.single.url.toString(), 'https://api.example.com/v1/auth/otp/request');
-      expect(seen.single.body, contains('+2348031234567'));
-    });
-
-    for (final bad in [
-      'http://t.me/sentri_login_bot',
-      'https://evil.example/sentri_login_bot',
-      'https://t.me.evil.example/x',
-      'https://evil.example/t.me',
-      'https://user@t.me/x',
-      'https://t.me:8443/x',
-      'tg://resolve?domain=sentri_login_bot',
-      'javascript:alert(1)',
-      '',
-    ]) {
-      test('ignores the link "$bad"', () async {
-        final r = await ask('{"ok":true,"telegramUrl":"$bad"}');
-        expect(r.telegramUrl, isNull);
-      });
-    }
-
-    test('ignores a link that is not text', () async {
-      final r = await ask('{"ok":true,"telegramUrl":123}');
-      expect(r.telegramUrl, isNull);
-    });
-
-    test('returns the test code in dev echo mode', () async {
-      final r = await ask('{"ok":true,"devCode":"123456"}');
-      expect(r.devCode, '123456');
-      expect(r.telegramUrl, isNull);
-    });
-
-    test('copes with an answer that is not an object', () async {
-      for (final body in ['oops', '[]', '']) {
-        final r = await ask(body);
-        expect(r.devCode, isNull);
-        expect(r.telegramUrl, isNull);
-      }
-    });
-
-    test('reports a server error as an error', () async {
-      await expectLater(
-        ask('{"error":"try_later"}', status: 500),
-        throwsA(isA<ApiHttpError>().having((e) => e.status, 'status', 500)),
-      );
-    });
-
-    test('reports no connection as unreachable', () async {
-      final api = HttpSentriApi(
-        baseUrl: 'https://api.example.com',
-        session: Session(MemoryKeyValueStore()),
-        client: MockClient((_) async => throw http.ClientException('offline')),
-      );
-      await expectLater(api.requestOtp('+2348031234567'), throwsA(isA<ApiUnreachable>()));
     });
   });
 }

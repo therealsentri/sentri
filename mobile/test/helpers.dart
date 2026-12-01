@@ -138,9 +138,11 @@ class FakeApi implements SentriApi {
     return place;
   }
 
-  String? devCode;
-  Uri? telegramUrl;
-  int otpRequests = 0;
+  /// Set to make instant sign-up answer 429 (rate limited).
+  bool rateLimited = false;
+  int instantCalls = 0;
+  int otpRequests = 0; // always 0: no code path exists any more
+  int verifyCalls = 0; // always 0: no code path exists any more
   @override
   Future<SignInResult> signUpInstant({
     required String phone,
@@ -149,34 +151,13 @@ class FakeApi implements SentriApi {
     required String boxPublicKey,
     required String locale,
   }) async {
-    otpRequests++;
+    instantCalls++;
     _check();
-    if (instantTaken) throw ApiHttpError(409, 'phone_registered');
+    if (rateLimited) throw ApiHttpError(429, 'rate_limited');
+    // An existing number simply resumes its account — never a code screen.
+    if (instantTaken) return const SignInResult(userId: 'u', isNew: false);
     return const SignInResult(userId: 'u', isNew: true);
   }
-  @override
-  Future<OtpRequest> requestOtp(String phone) async {
-    otpRequests++;
-    _check();
-    return OtpRequest(devCode: devCode, telegramUrl: telegramUrl);
-  }
-  @override
-  Future<SignInResult> verifyOtp({
-    required String phone,
-    required String code,
-    required String platform,
-    required String publicKey,
-    required String boxPublicKey,
-    required String locale,
-  }) async {
-    verifyCalls++;
-    verifyRequests.add((phone: phone, code: code));
-    return const SignInResult(userId: 'u', isNew: true);
-  }
-
-  /// How often the app asked the server to check a sign-up code, and with what.
-  int verifyCalls = 0;
-  final List<({String phone, String code})> verifyRequests = [];
 
   @override
   Future<void> saveContacts(List<({String phone, String locale})> contacts) async {
