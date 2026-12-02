@@ -207,12 +207,15 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
     // pushed sideways off the longest leg, so Medium and Hard are genuinely
     // different paths through the neighbourhood, not the same line relabelled.
     if (options.length < 3) {
-      final extra = await _diverseOptions(slug, limit);
+      // Dedupe as candidates arrive: anything within 2% of what is already on
+      // the chips is the same street line wearing another label, so it must not
+      // eat one of the three slots.
+      bool isNew(_RouteOption e) => options.every((o) => (o.km - e.km).abs() > o.km * 0.02);
+      final extra = await _diverseOptions(slug, limit, 3 - options.length);
       if (!mounted || seq != _seq) return;
       for (final e in extra) {
         if (options.length >= 3) break;
-        // A candidate within 2% of one already shown is the same street line.
-        if (options.every((o) => (o.km - e.km).abs() > o.km * 0.02)) options.add(e);
+        if (isNew(e)) options.add(e);
       }
       options.sort((a, b) => a.mins.compareTo(b.mins));
     }
@@ -303,52 +306,59 @@ class _RouteBuilderState extends State<RouteBuilderScreen> {
     return out;
   }
 
-  /// Real street routes through a via-point pushed sideways off the LONGEST leg
-  /// of the tapped plan — one each side of the straight line. The router picks
-  /// genuinely different streets to reach the displaced point, which is what
-  /// "Medium" and "Hard" should feel like. Candidates the caller already shows
-  /// (within 2% distance) are dropped there.
-  Future<List<_RouteOption>> _diverseOptions(String slug, double limit) async {
-    if (_way.length < 2) return const [];
-    var leg = 1;
-    var legMeters = 0.0;
-    for (var i = 1; i < _way.length; i++) {
-      final d = const Distance()(_way[i - 1], _way[i]);
-      if (d > legMeters) {
-        legMeters = d;
-        leg = i;
-      }
-    }
-    // Too short to bend into a different street path.
-    if (legMeters < 150) return const [];
-    final a = _way[leg - 1];
-    final b = _way[leg];
-    final mid = LatLng((a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2);
-    final cosLat = cos(mid.latitude * pi / 180);
-    final dLatM = (b.latitude - a.latitude) * 111320.0;
-    final dLonM = (b.longitude - a.longitude) * 111320.0 * cosLat;
-    final len = sqrt(dLatM * dLatM + dLonM * dLonM);
-    if (len == 0) return const [];
-    final off = (len * 0.35).clamp(120.0, 1500.0);
-    final pLatM = -dLonM / len;
-    final pLonM = dLatM / len;
+  /// Raw candidates for the missing chips: routes through via-points pushed
+  /// sideways off the longest legs of the tapped plan, alternating sides and
+  /// bend sizes. Each detour query also returns its own alternatives, so every
+  /// answer is harvested for up to TWO lines — one of them is usually the
+  /// street line the caller already shows (dropped there by distance), the
+  /// other is the genuinely different path "Medium" and "Hard" should be.
+  Future<List<_RouteOption>> _diverseOptions(String slug, double limit, int want) async {
+    if (_way.length < 2 || want <= 0) return const [];
+
+    // Legs sorted longest-first: the longest leg has the most room to bend into
+    // a different neighbourhood street.
+    final legs = [for (var i = 1; i < _way.length; i++) i];
+    double legMetersOf(int i) => const Distance()(_way[i - 1], _way[i]);
+    legs.sort((x, y) => legMetersOf(y).compareTo(legMetersOf(x)));
+    if (legMetersOf(legs.first) < 150) return const []; // too short to bend
+
     final out = <_RouteOption>[];
-    for (final sign in const [1.0, -1.0]) {
-      if (out.length >= 2) break;
-      final via = LatLng(
-        mid.latitude + sign * off * pLatM / 111320.0,
-        mid.longitude + sign * off * pLonM / (111320.0 * cosLat),
-      );
-      final pts = [..._way.sublist(0, leg), via, ..._way.sublist(leg)];
-      // The deliberate bend needs a little more room than the straight plan.
-      final body = await _fetchRoutes(pts, slug, limit + off * 2);
-      if (body == null) continue;
-      final routes = (body['routes'] as List).whereType<Map<String, dynamic>>().toList();
-      routes.sort((x, y) => ((x['duration'] as num?) ?? double.infinity).compareTo((y['duration'] as num?) ?? double.infinity));
-      for (final r in routes) {
-        if (out.length >= 2) break;
-        final parsed = _parseRoutes([r]);
-        if (parsed.isNotEmpty) out.add(parsed.first);
+    var attempts = 0;
+    outer:
+    for (final leg in legs.take(2)) {
+      final a = _way[leg - 1];
+      final b = _way[leg];
+      final mid = LatLng((a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2);
+      final cosLat = cos(mid.latitude * pi / 180);
+      final dLatM = (b.latitude - a.latitude) * 111320.0;
+      final dLonM = (b.longitude - a.longitude) * 111320.0 * cosLat;
+      final len = sqrt(dLatM * dLatM + dLonM * dLonM);
+      if (len == 0) continue;
+      final pLatM = -dLonM / len;
+      final pLonM = dLatM / len;
+      // A gentle bend first, then a wider one: different displacement sizes
+      // push the router onto different street hierarchies.
+      for (final scale in const [0.35, 0.55]) {
+        for (final sign in const [1.0, -1.0]) {
+          final off = (len * scale).clamp(120.0, 1500.0);
+          final via = LatLng(
+            mid.latitude + sign * off * pLatM / 111320.0,
+            mid.longitude + sign * off * pLonM / (111320.0 * cosLat),
+          );
+          final pts = [..._way.sublist(0, leg), via, ..._way.sublist(leg)];
+          attempts++;
+          // The deliberate bend needs a little more room than the straight plan.
+          final body = await _fetchRoutes(pts, slug, limit + off * 2);
+          if (body == null) continue;
+          final routes = (body['routes'] as List).whereType<Map<String, dynamic>>().toList();
+          routes.sort((x, y) => ((x['duration'] as num?) ?? double.infinity).compareTo((y['duration'] as num?) ?? double.infinity));
+          for (final r in routes.take(2)) {
+            final parsed = _parseRoutes([r]);
+            if (parsed.isNotEmpty) out.add(parsed.first);
+          }
+          // Enough raw material; the caller decides what is actually distinct.
+          if (out.length >= want * 2 || attempts >= 5) break outer;
+        }
       }
     }
     return out;

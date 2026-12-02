@@ -4,6 +4,7 @@ import 'package:cryptography_flutter/cryptography_flutter.dart';
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'core/crash_log.dart';
 import 'core/poppins.dart';
 import 'features/billing/premium_state.dart';
 import 'services.dart';
@@ -13,9 +14,11 @@ import 'services.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   FlutterCryptography.enable();
-  // A trigger can arrive while Dart is busy. An uncaught async error must never
-  // tear down the app mid-alert: log it and keep protection running.
-  FlutterError.onError = (details) => debugPrint('Flutter error: ${details.exceptionAsString()}');
+  // The crash notebook goes in FIRST: from here on, every uncaught Flutter or
+  // Dart error is written to the phone with a timestamp and stack head, so a
+  // crash that "just happens" can be named and fixed even with no cable. The
+  // real secure store replaces the in-memory one as soon as _boot has it.
+  CrashLog.install(MemoryKeyValueStore());
   runZonedGuarded(() {
     final holder = ValueNotifier<Widget>(const _BootScreen());
     runApp(ValueListenableBuilder<Widget>(
@@ -32,6 +35,8 @@ Future<void> _boot(ValueNotifier<Widget> holder) async {
   try {
     await BrandPoppins.ensure().catchError((_) {});
     final services = await AppServices.create();
+    // Now the real store exists: crashes from here on are recorded properly.
+    CrashLog.install(services.store);
     // Restore the cached entitlement first, then check the server in the
     // background. Awaiting the cache prevents it overwriting a fresh answer.
     await PremiumState.bind(services.api, store: services.store);
