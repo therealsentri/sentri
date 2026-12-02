@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-import '../storage/key_value_store.dart';
+import 'storage/key_value_store.dart';
 
 /// The crash notebook. Every uncaught Flutter or Dart error is written here
 /// with a timestamp and the error's own words, newest first, kept on the
