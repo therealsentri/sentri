@@ -103,7 +103,6 @@ class MainActivity : FlutterFragmentActivity() {
                     mapOf(
                         "timestamp" to r.timestamp,
                         "reason" to r.reason,
-                        "subreason" to (r.subReason ?: -1),
                         "description" to (r.description ?: ""),
                     ),
                 )
