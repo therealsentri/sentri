@@ -73,7 +73,12 @@ class FloatingButton(private val ctx: Context) {
                         handler.removeCallbacks(fire)
                         lp.x = origX + dx.toInt()
                         lp.y = origY + dy.toInt()
-                        wm.updateViewLayout(v, lp)
+                        // A view the system detached (token expired after a long
+                        // sleep) used to crash here. A failed drag is nothing.
+                        try {
+                            wm.updateViewLayout(v, lp)
+                        } catch (_: Throwable) {
+                        }
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {

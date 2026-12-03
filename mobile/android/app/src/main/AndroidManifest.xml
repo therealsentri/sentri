@@ -40,7 +40,7 @@
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
     <application
-        android:name="${applicationName}"
+        android:name=".CrashGuardApp"
         android:label="Sentri"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"

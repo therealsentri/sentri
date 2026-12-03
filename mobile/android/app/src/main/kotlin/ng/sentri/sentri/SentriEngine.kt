@@ -45,7 +45,17 @@ object SentriEngine {
         val engine = FlutterEngine(app) // also registers the Flutter plugins
         dartReady = false
         install(app, engine)
-        engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
+        try {
+            engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
+        } catch (t: Throwable) {
+            // A Dart startup that cannot run must not kill the process it started
+            // from (a receiver or the service): drop the broken engine so the next
+            // app open builds a fresh one, and report the state through the channel.
+            Log.e("SentriEngine", "dart entrypoint failed", t)
+            FlutterEngineCache.getInstance().remove(CACHE_KEY)
+            engine.destroy()
+            throw t
+        }
         FlutterEngineCache.getInstance().put(CACHE_KEY, engine)
         return engine
     }

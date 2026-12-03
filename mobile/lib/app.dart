@@ -3,8 +3,10 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'core/crash_log.dart';
 import 'core/emergency.dart';
 import 'core/updater.dart';
 import 'core/theme.dart';
@@ -71,6 +73,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _updater = AppUpdater(widget.services.store);
     unawaited(_checkUpdate());
+    unawaited(_offerCrashReport());
     widget.services.sos.addListener(_onSos);
     unawaited(PremiumState.refresh()); // heal a stale/empty trial answer at startup
     Future<void>.delayed(const Duration(milliseconds: 400), () {
@@ -112,6 +115,46 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
               } catch (_) {}
             },
             child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// If the previous run ended in a crash — Dart or native — offer to share the
+  /// report. One honest report beats a hundred guesses: the stack names the
+  /// exact line, and the fix follows from it.
+  Future<void> _offerCrashReport() async {
+    final parts = <String>[];
+    final dart = await CrashLog.takeLastCrash();
+    if (dart != null) parts.add(dart);
+    try {
+      final native = await widget.services.bridge.lastNativeCrash();
+      if (native != null) parts.add(native);
+    } catch (_) {}
+    if (parts.isEmpty || !mounted) return;
+    if (widget.services.sos.phase != SosPhase.idle) return; // never over an alert
+    final report = parts.join('
+
+');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sentri had a problem last time'),
+        content: const Text(
+          'Share the technical report and the fix goes straight to the team. Nothing personal is included.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Ignore'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              unawaited(Share.share('Sentri crash report:\n\n$report'));
+            },
+            child: const Text('Share report'),
           ),
         ],
       ),

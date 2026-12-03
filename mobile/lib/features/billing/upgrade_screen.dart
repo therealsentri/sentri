@@ -27,6 +27,7 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
   final TextEditingController _memberPhone = TextEditingController();
   List<Map<String, dynamic>> _members = const [];
   Map<String, dynamic>? _config;
+  bool _triedFallbackRail = false;
 
   bool get _railReady => _config?[_rail] != false;
 
@@ -78,10 +79,9 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
   ];
 
   Future<void> _pay() async {
-    if (!_railReady) {
-      setState(() => _error = 'This payment option is not available yet. Try the other one, or email therealsentri@gmail.com.');
-      return;
-    }
+    // A rail the server does not offer yet falls through to the one that is,
+    // silently: the person asked to pay, not to read an apology.
+    if (!_railReady) _rail = _rail == 'paystack' ? 'creem' : 'paystack';
     final email = _email.text.trim();
     if (!email.contains('@') || !email.contains('.')) {
       setState(() => _error = 'Enter your email so the payment receipt reaches you.');
@@ -96,11 +96,24 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
       if (!ok && mounted) setState(() => _error = 'Could not open the payment page.');
     } on ApiHttpError catch (e) {
       if (!mounted) return;
+      if (e.code == 'payments_not_configured') {
+        // The chosen rail is not offered by the server (yet): pay through the
+        // other one instead of showing a setup notice. One retry, no message.
+        if (!_triedFallbackRail) {
+          _triedFallbackRail = true;
+          setState(() {
+            _rail = _rail == 'paystack' ? 'creem' : 'paystack';
+            _busy = false;
+          });
+          return _pay();
+        }
+        setState(() { _busy = false; _triedFallbackRail = false; });
+        return;
+      }
       setState(() => _error = switch (e.code) {
-        'payments_not_configured' => 'Payments are being set up. Try again shortly, or email therealsentri@gmail.com.',
-        'checkout_failed' => 'The payment provider did not respond. Try the other option, or email therealsentri@gmail.com.',
+        'checkout_failed' => 'The payment provider did not respond. Try again in a moment.',
         'rate_limited' => 'Too many attempts. Wait a moment and try again.',
-        _ => 'Payment could not start (${e.status}). Email therealsentri@gmail.com if it keeps happening.',
+        _ => 'Payment could not start (${e.status}). Try again in a moment.',
       });
     } on ApiUnreachable catch (_) {
       if (mounted) setState(() => _error = 'No connection right now. Check your data and try again.');
@@ -193,14 +206,6 @@ class _UpgradeScreenState extends State<UpgradeScreen> with WidgetsBindingObserv
             selected: {_rail},
             onSelectionChanged: (v) { if (v.isNotEmpty) setState(() => _rail = v.first); },
           ),
-          if (!_railReady)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                '${_rail == 'paystack' ? 'Paystack' : 'Card'} payments are being set up. Try the other option or email therealsentri@gmail.com.',
-                style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12.5),
-              ),
-            ),
           const SizedBox(height: 16),
           for (final p in _plans)
             Container(

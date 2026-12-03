@@ -86,6 +86,10 @@ abstract class NativeBridge {
 
   /// 'overlay' | 'accessibility' | 'battery' | 'app'
   Future<void> openSettings(String which);
+
+  /// The newest uncaught Java/Kotlin stack, read-and-clear, or null. The same
+  /// notebook the Dart [CrashLog] keeps, for the crashes Dart can never see.
+  Future<String?> lastNativeCrash();
 }
 
 class MethodChannelBridge implements NativeBridge {
@@ -134,4 +138,7 @@ class MethodChannelBridge implements NativeBridge {
 
   @override
   Future<void> openSettings(String which) => _ch.invokeMethod<void>('openSettings', which);
+
+  @override
+  Future<String?> lastNativeCrash() async => _ch.invokeMethod<String>('lastNativeCrash');
 }

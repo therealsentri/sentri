@@ -39,7 +39,15 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    override fun provideFlutterEngine(context: android.content.Context): FlutterEngine = SentriEngine.get(context)
+    // The shared engine is normally the one the always-on service pre-warmed. If
+    // building it fails (a broken engine, an OOM moment), a fresh one is better
+    // than a dead screen: let Flutter create its own.
+    override fun provideFlutterEngine(context: android.content.Context): FlutterEngine? = try {
+        SentriEngine.get(context)
+    } catch (t: Throwable) {
+        android.util.Log.e("Sentri", "shared engine failed, falling back", t)
+        null
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -65,6 +73,10 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(null)
                     }
                     "status" -> result.success(WaterReminderReceiver.status(applicationContext))
+                    // The native crash notebook: the newest uncaught Java/Kotlin stack,
+                    // handed to Dart so the app can offer to share it. Read-and-clear,
+                    // like the Dart-side crash log.
+                    "lastNativeCrash" -> result.success(CrashGuardApp.read(applicationContext, clear = true))
                     else -> result.notImplemented()
                 }
             }
