@@ -331,4 +331,6 @@ class FakeBridge implements NativeBridge {
   Future<NativePermissions> permissions() async => const NativePermissions();
   @override
   Future<void> openSettings(String which) async {}
+  @override
+  Future<String?> lastNativeCrash() async => null;
 }
