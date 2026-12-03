@@ -77,6 +77,14 @@ class MainActivity : FlutterFragmentActivity() {
                     // handed to Dart so the app can offer to share it. Read-and-clear,
                     // like the Dart-side crash log.
                     "lastNativeCrash" -> result.success(CrashGuardApp.read(applicationContext, clear = call.argument<Boolean>("clear") == true))
+                    // The offline SOS rail: text the emergency contacts through
+                    // the mobile network itself, no internet involved. Returns
+                    // how many numbers the SMS actually left this phone.
+                    "sendSms" -> {
+                        val numbers = (call.argument<List<String>>("numbers") ?: emptyList()).filter { it.isNotBlank() }.distinct()
+                        val body = call.argument<String>("body") ?: ""
+                        result.success(if (numbers.isEmpty() || body.isEmpty()) 0 else runCatching { sendSmsAll(numbers, body) }.getOrDefault(0))
+                    }
                     // Why the process died last time — this is the one record that
                     // survives even a SIGNAL crash (SIGSEGV/SIGABRT in native code),
                     // which no uncaught-exception handler can ever see.
@@ -91,6 +99,26 @@ class MainActivity : FlutterFragmentActivity() {
 
     /** The engine outlives the screen: it keeps the alert and the location share running. */
     override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    /** Sends [body] to every number, splitting long texts as the network prefers. */
+    private fun sendSmsAll(numbers: List<String>, body: String): Int {
+        val sm = if (Build.VERSION.SDK_INT >= 31) {
+            applicationContext.getSystemService(android.telephony.SmsManager::class.java)
+        } else {
+            @Suppress("DEPRECATION") android.telephony.SmsManager.getDefault()
+        } ?: return 0
+        val parts = sm.divideMessage(body)
+        var sent = 0
+        for (n in numbers) {
+            try {
+                sm.sendMultipartTextMessage(n, null, parts, null, null)
+                sent++
+            } catch (t: Throwable) {
+                android.util.Log.e("Sentri", "sms to $n failed", t)
+            }
+        }
+        return sent
+    }
 
     /** The last few process exits, newest first, as readable maps for Dart. */
     private fun exitInfoReport(ctx: android.content.Context): List<Map<String, Any>> {

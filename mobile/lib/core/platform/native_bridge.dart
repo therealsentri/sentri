@@ -94,6 +94,10 @@ abstract class NativeBridge {
   /// Why the process died last time (Android 11+ ApplicationExitInfo) — the
   /// only record that survives a SIGNAL crash in native code.
   Future<List<Map<String, dynamic>>> exitInfo();
+
+  /// Texts every number through the mobile network (no internet). Returns how
+  /// many messages actually left the phone — 0 when SEND_SMS was refused.
+  Future<int> sendSms(List<String> numbers, String body);
 }
 
 class MethodChannelBridge implements NativeBridge {
@@ -146,6 +150,10 @@ class MethodChannelBridge implements NativeBridge {
   @override
   Future<String?> lastNativeCrash({bool clear = true}) async =>
       _ch.invokeMethod<String>('lastNativeCrash', {'clear': clear});
+
+  @override
+  Future<int> sendSms(List<String> numbers, String body) async =>
+      await _ch.invokeMethod<int>('sendSms', {'numbers': numbers, 'body': body}) ?? 0;
 
   @override
   Future<List<Map<String, dynamic>>> exitInfo() async {

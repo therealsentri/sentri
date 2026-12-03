@@ -296,7 +296,12 @@ class Rig {
   final FakeLocation location;
   final FakeBattery battery;
 
-  static Future<Rig> create({bool dataSaver = false, MemoryKeyValueStore? pending}) async {
+  static Future<Rig> create({
+    bool dataSaver = false,
+    MemoryKeyValueStore? pending,
+    ContactStore? contacts,
+    Future<int> Function(List<String>, String)? sendSms,
+  }) async {
     final api = FakeApi();
     pending ??= MemoryKeyValueStore();
     final timers = FakeTimers();
@@ -313,6 +318,8 @@ class Rig {
       timers: timers,
       pending: pending,
       dataSaver: () => dataSaver,
+      contacts: contacts,
+      sendSms: sendSms,
     );
     return Rig._(api, timers, sos, vault, location, battery, pending);
   }
@@ -335,4 +342,13 @@ class FakeBridge implements NativeBridge {
   Future<String?> lastNativeCrash({bool clear = true}) async => null;
   @override
   Future<List<Map<String, dynamic>>> exitInfo() async => const [];
+
+  final List<(String, String)> sentSms = [];
+  @override
+  Future<int> sendSms(List<String> numbers, String body) async {
+    for (final n in numbers) {
+      sentSms.add((n, body));
+    }
+    return numbers.length;
+  }
 }

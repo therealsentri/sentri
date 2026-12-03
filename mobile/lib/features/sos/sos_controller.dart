@@ -71,8 +71,10 @@ bool _no() => false;
 ///
 /// The alert is started on the server immediately (the server runs the same 5 s window), so if the
 /// phone is taken or dies a moment later, the alert still goes out. If the server can't be reached,
-/// the alert is kept on the phone and retried every few seconds (and at once when a connection
-/// returns) until the server has it. Nothing is ever sent by SMS: contacts are alerted inside the app.
+/// the alert does NOT wait for a connection: it goes to the emergency contacts by SMS through the
+/// mobile network itself — one text with the person's last location — and keeps flowing the updated
+/// position by SMS while the outage lasts (movement over 500 m). When the data network returns,
+/// the same alert also reaches everyone through the app as usual.
 ///
 /// Every async continuation checks `epoch`, so a late response from an earlier alert can never
 /// touch a newer one.
@@ -84,9 +86,18 @@ class SosController extends ChangeNotifier {
     required this.battery,
     required this.timers,
     this.pending,
+    this.sendSms,
+    this.contacts,
     this.dataSaver = _no,
     this.config = const SosConfig(),
   });
+
+  /// The offline rail: texts the emergency contacts when the data network is down.
+  /// Injected, so tests can watch it instead of a real radio.
+  final Future<int> Function(List<String> numbers, String body)? sendSms;
+
+  /// The contacts as they were saved on this phone — available with no data.
+  final ContactStore? contacts;
 
   final SentriApi api;
   final LocalPinVault vault;
@@ -143,6 +154,8 @@ class SosController extends ChangeNotifier {
     _lastGeo = null;
     _windowEndsAt = timers.now().add(config.cancelWindow);
     _windowTimer = timers.once(config.cancelWindow, () => _onWindowEnd(epoch));
+    _smsSent = false;
+    _smsGeo = null;
     unawaited(_savePending());
     notifyListeners();
     _startFuture = _startServer(epoch);
@@ -195,6 +208,48 @@ class SosController extends ChangeNotifier {
     } catch (_) {
       // Unreachable, 429, 5xx, auth trouble, even a garbled reply: keep trying, and keep the alert on the phone meanwhile.
       _retryStartLater(epoch);
+      // The SMS rail fires when the cancel window is over (the alert is real
+      // from here), so a cancelled countdown never texts anyone.
+    }
+  }
+
+  // ---- the offline rail: SMS ----
+
+  bool _smsSent = false;
+  GeoFix? _smsGeo;
+
+  /// Texts every emergency contact once per outage with the last known
+  /// location, and again when the person moves 500 m or more while still
+  /// offline. A duress alert never sends SMS: the fake "cancel" PIN means the
+  /// person may be watched, and a help-me text could escalate their danger.
+  Future<void> _alertBySms(int epoch) async {
+    if (epoch != _epoch || _duress || _s == SosPhase.idle) return;
+    if (sendSms == null || contacts == null) return;
+    final geo = _lastGeo;
+    if (_smsSent) {
+      // Already out; only a real movement earns a fresh text.
+      if (geo == null || _smsGeo == null) return;
+      if (metresBetween(geo.lat, geo.lon, _smsGeo!.lat, _smsGeo!.lon) < 500) return;
+    }
+    final list = await contacts!.load();
+    final numbers = {for (final c in list) c.phone}.where((p) => p.length >= 7).toList();
+    if (numbers.isEmpty) return;
+    final where = geo == null
+        ? ''
+        : ' Last location: https://maps.google.com/?q=${geo.lat.toStringAsFixed(5)},${geo.lon.toStringAsFixed(5)}'
+            '${geo.accuracyM != null ? ' (±${geo.accuracyM!.round()} m)' : ''}';
+    // The text leaves the person's own SIM, so the contact sees the number it
+    // comes from; the body only has to carry the emergency and the place.
+    final body = 'SOS via Sentri — I need help now.$where';
+    try {
+      final sent = await sendSms!(numbers, body);
+      if (epoch != _epoch) return;
+      if (sent > 0) {
+        _smsSent = true;
+        _smsGeo = geo;
+      }
+    } catch (_) {
+      // No permission or no SIM: the online retry loop remains the safety net.
     }
   }
 
@@ -214,6 +269,9 @@ class SosController extends ChangeNotifier {
     if (!_serverOk) {
       _waiting = true;
       notifyListeners();
+      // The data network may be down for minutes or hours. The emergency does
+      // not wait for it: the contacts hear about it by SMS right now.
+      unawaited(_alertBySms(epoch));
     }
   }
 
@@ -280,6 +338,9 @@ class SosController extends ChangeNotifier {
         if (epoch != _epoch) return;
         _locFailures++;
         _noteFailure();
+        // The data network dropped mid-alert: the SMS rail keeps the contacts
+        // posted, one text per 500 m of movement until the network is back.
+        unawaited(_alertBySms(epoch));
       } on ApiHttpError catch (e) {
         if (epoch != _epoch) return;
         if (e.status == 404) {

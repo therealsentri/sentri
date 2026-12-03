@@ -130,6 +130,10 @@ class AppServices {
       timers: timers,
       pending: store,
       dataSaver: () => settings.dataSaver,
+      contacts: contacts,
+      // The offline rail: when the data network is down, the emergency goes to
+      // the contacts by SMS straight through the mobile network.
+      sendSms: (numbers, body) => bridge.sendSms(numbers, body),
     );
 
     final inbox = InboxController(

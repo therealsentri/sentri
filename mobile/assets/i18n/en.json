@@ -53,7 +53,7 @@
   "sos.countdown": "Contacts alerted. To cancel: {seconds} left.",
   "sos.enter_pin": "Enter your PIN to cancel",
   "sos.active": "Alert is active. Your location is being shared.",
-  "sos.offline": "No connection. Your alert is saved and goes out the moment you're online.",
+  "sos.offline": "No internet. Sentri texted your contacts by SMS with your location — they'll also get the app alert the moment you're back online.",
   "sos.responding": "A contact is responding. Stay safe.",
   "sos.cancelled": "Alert cancelled.",
   "sos.wrong_pin": "Wrong PIN.",
@@ -428,5 +428,6 @@
   "intro.2.title": "Your people see where you are",
   "intro.2.body": "Your live location opens the moment you need help.",
   "intro.3.title": "Safety stays free",
-  "intro.3.body": "SOS, alarms and hospital lookup never move behind a paywall."
+  "intro.3.body": "SOS, alarms and hospital lookup never move behind a paywall.",
+  "perm.sms": "SMS (offline alerts)"
 }

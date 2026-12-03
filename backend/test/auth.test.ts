@@ -333,6 +333,13 @@ describe('auth + onboarding routes', () => {
     expect(again.json().isNew).toBe(false);
     expect(again.json().userId).toBe(first.json().userId);
     expect(again.json().deviceId).not.toBe(first.json().deviceId);
+    // The same number typed in international form is still ONE account - the
+    // number is normalised to one format, and the phone has a UNIQUE index in
+    // the database, so no second account can ever exist for it.
+    const intl = await post('+2348039998888', Buffer.alloc(32, 3).toString('base64'));
+    expect(intl.statusCode).toBe(200);
+    expect(intl.json().isNew).toBe(false);
+    expect(intl.json().userId).toBe(first.json().userId);
     // Malformed input is still refused.
     const bad = await app.inject({
       method: 'POST',
