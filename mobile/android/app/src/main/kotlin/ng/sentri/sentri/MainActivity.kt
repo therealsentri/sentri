@@ -80,7 +80,10 @@ class MainActivity : FlutterFragmentActivity() {
                     // Why the process died last time — this is the one record that
                     // survives even a SIGNAL crash (SIGSEGV/SIGABRT in native code),
                     // which no uncaught-exception handler can ever see.
-                    "exitInfo" -> result.success(runCatching { exitInfoReport(applicationContext) }.getOrNull() ?: emptyList())
+                    "exitInfo" -> {
+                        val info: List<Map<String, Any>> = try { exitInfoReport(applicationContext) } catch (_: Throwable) { emptyList() }
+                        result.success(info)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -100,7 +103,7 @@ class MainActivity : FlutterFragmentActivity() {
                     mapOf(
                         "timestamp" to r.timestamp,
                         "reason" to r.reason,
-                        "subreason" to (r.subreason ?: -1),
+                        "subreason" to (r.subReason ?: -1),
                         "description" to (r.description ?: ""),
                     ),
                 )
