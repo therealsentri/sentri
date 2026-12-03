@@ -77,6 +77,10 @@ class MainActivity : FlutterFragmentActivity() {
                     // handed to Dart so the app can offer to share it. Read-and-clear,
                     // like the Dart-side crash log.
                     "lastNativeCrash" -> result.success(CrashGuardApp.read(applicationContext, clear = true))
+                    // Why the process died last time — this is the one record that
+                    // survives even a SIGNAL crash (SIGSEGV/SIGABRT in native code),
+                    // which no uncaught-exception handler can ever see.
+                    "exitInfo" -> result.success(runCatching { exitInfoReport(applicationContext) }.getOrNull() ?: emptyList())
                     else -> result.notImplemented()
                 }
             }
@@ -84,4 +88,25 @@ class MainActivity : FlutterFragmentActivity() {
 
     /** The engine outlives the screen: it keeps the alert and the location share running. */
     override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    /** The last few process exits, newest first, as readable maps for Dart. */
+    private fun exitInfoReport(ctx: android.content.Context): List<Map<String, Any>> {
+        if (Build.VERSION.SDK_INT < 31) return emptyList()
+        val am = ctx.getSystemService(android.app.ActivityManager::class.java) ?: return emptyList()
+        val out = mutableListOf<Map<String, Any>>()
+        try {
+            for (r in am.getHistoricalProcessExitReasons(ctx.packageName, 0, 8)) {
+                out.add(
+                    mapOf(
+                        "timestamp" to r.timestamp,
+                        "reason" to r.reason,
+                        "subreason" to (r.subreason ?: -1),
+                        "description" to (r.description ?: ""),
+                    ),
+                )
+            }
+        } catch (_: Throwable) {
+        }
+        return out
+    }
 }

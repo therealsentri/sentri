@@ -90,6 +90,10 @@ abstract class NativeBridge {
   /// The newest uncaught Java/Kotlin stack, read-and-clear, or null. The same
   /// notebook the Dart [CrashLog] keeps, for the crashes Dart can never see.
   Future<String?> lastNativeCrash();
+
+  /// Why the process died last time (Android 11+ ApplicationExitInfo) — the
+  /// only record that survives a SIGNAL crash in native code.
+  Future<List<Map<String, dynamic>>> exitInfo();
 }
 
 class MethodChannelBridge implements NativeBridge {
@@ -141,4 +145,15 @@ class MethodChannelBridge implements NativeBridge {
 
   @override
   Future<String?> lastNativeCrash() async => _ch.invokeMethod<String>('lastNativeCrash');
+
+  @override
+  Future<List<Map<String, dynamic>>> exitInfo() async {
+    final list = await _ch.invokeListMethod<Map<dynamic, dynamic>>('exitInfo');
+    return [for (final e in list ?? const []) {
+      'timestamp': (e['timestamp'] as num?)?.toInt() ?? 0,
+      'reason': (e['reason'] as num?)?.toInt() ?? 0,
+      'subreason': (e['subreason'] as num?)?.toInt() ?? -1,
+      'description': e['description'] as String? ?? '',
+    }];
+  }
 }

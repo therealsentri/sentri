@@ -132,6 +132,27 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
       final native = await widget.services.bridge.lastNativeCrash();
       if (native != null) parts.add(native);
     } catch (_) {}
+    // ApplicationExitInfo: the one record that survives a SIGNAL crash in
+    // native code (SIGSEGV/SIGABRT), which no exception handler ever sees.
+    try {
+      final exits = await widget.services.bridge.exitInfo();
+      final interesting = exits.where((e) => const {3, 4, 5, 6, 7, 8}.contains(e['reason'])).toList();
+      final lastShown = int.tryParse(await widget.services.store.read('crash.exitinfo.lastts') ?? '') ?? 0;
+      final fresh = interesting.where((e) => ((e['timestamp'] as int) / 1000) > lastShown).toList();
+      if (fresh.isNotEmpty) {
+        const names = {3: 'LOW_MEMORY', 4: 'CRASH', 5: 'CRASH_NATIVE', 6: 'ANR', 7: 'INIT_FAILURE', 8: 'SIGNALED'};
+        final buffer = StringBuffer();
+        for (final e in fresh) {
+          final when = DateTime.fromMillisecondsSinceEpoch(e['timestamp'] as int).toIso8601String();
+          buffer.write('$when [${names[e['reason']] ?? 'EXIT-${e['reason']}'}] ${e['description']}\n');
+        }
+        parts.add(buffer.toString().trim());
+        final newest = fresh.map((e) => e['timestamp'] as int).reduce((a, b) => a > b ? a : b);
+        // Timestamps come in milliseconds; dedupe on whole seconds so the same
+        // event is offered exactly once.
+        await widget.services.store.write('crash.exitinfo.lastts', '${(newest / 1000).floor()}');
+      }
+    } catch (_) {}
     if (parts.isEmpty || !mounted) return;
     if (widget.services.sos.phase != SosPhase.idle) return; // never over an alert
     final report = parts.join('\n\n');
