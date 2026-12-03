@@ -144,6 +144,20 @@ object SentriEngine {
     }
 
     private fun openSettings(ctx: Context, which: String) {
+        // A missing settings screen on some OEM builds must not crash the app
+        // through the channel: fall through to the always-present app details.
+        try {
+            ctx.startActivity(intentFor(which, ctx))
+        } catch (t: Throwable) {
+            try {
+                ctx.startActivity(intentFor("app", ctx))
+            } catch (t2: Throwable) {
+                Log.e("Sentri", "openSettings failed", t2)
+            }
+        }
+    }
+
+    private fun intentFor(which: String, ctx: Context) = run {
         val i = when (which) {
             "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
             "accessibility" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
@@ -151,6 +165,6 @@ object SentriEngine {
             else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
         }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ctx.startActivity(i)
+        i
     }
 }

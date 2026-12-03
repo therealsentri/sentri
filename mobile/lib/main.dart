@@ -28,14 +28,22 @@ void main() {
     ));
     unawaited(_boot(holder));
   }, (e, st) {
-    debugPrint('Uncaught error: $e\n$st');
+    // Recorded in the notebook (the platform dispatcher never sees zone errors),
+    // and the app keeps running: an uncaught async error must not tear down a
+    // protection app mid-alert.
+    CrashLog.record(e.toString(), st);
   });
 }
+
+AppServices? _services;
+bool _bootRetried = false;
 
 Future<void> _boot(ValueNotifier<Widget> holder) async {
   try {
     await BrandPoppins.ensure().catchError((_) {});
-    final services = await AppServices.create();
+    // Created exactly once per process: a retry after a partial failure must
+    // never build a SECOND set of controllers (double timers, double alerts).
+    final services = _services ??= await AppServices.create();
     // Now the real store exists: crashes from here on are recorded properly.
     CrashLog.install(services.store);
     // Restore the cached entitlement first, then check the server in the
@@ -45,6 +53,17 @@ Future<void> _boot(ValueNotifier<Widget> holder) async {
     holder.value = SentriApp(services: services);
   } catch (e, st) {
     debugPrint('startup failed: $e\n$st');
+    // A transient failure (storage just waking, a plugin racing first boot) must
+    // not land the person on an error screen: record it and try once more
+    // quietly. Only a second failure becomes the visible Try-again screen.
+    try {
+      CrashLog.record('startup failed: $e', st);
+    } catch (_) {}
+    if (!_bootRetried) {
+      _bootRetried = true;
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      return _boot(holder);
+    }
     holder.value = _BootError(onRetry: () => unawaited(_boot(holder)));
   }
 }

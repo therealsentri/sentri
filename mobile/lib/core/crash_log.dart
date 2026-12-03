@@ -36,6 +36,14 @@ class CrashLog {
     };
   }
 
+  /// Records any uncaught error from the main zone. The startup zone handler
+  /// calls this: without it, an uncaught async error (the classic crash that
+  /// kills the app moments after open) left NO trace in the notebook, because
+  /// zone errors never reach PlatformDispatcher.onError.
+  static void record(String message, StackTrace? st) {
+    _record('Uncaught', message, st);
+  }
+
   /// The most recent crash, if the previous run ended in one. Reading clears
   /// it: the note is for the report the person sends, not a permanent log.
   static Future<String?> takeLastCrash() async {
@@ -53,6 +61,7 @@ class CrashLog {
   }
 
   static Future<void> _record(String kind, String message, StackTrace? st) async {
+    // Never throw from the notebook, even when asked during the crash itself.
     try {
       debugPrint('$kind error: $message');
       final store = _store;
