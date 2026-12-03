@@ -87,7 +87,7 @@ jobs:
         run: |
           set +e
           DEFINE="--dart-define=API_BASE_URL=https://sentri-api.onrender.com --dart-define=SENTRI_FREE_BUILD=true"
-          flutter build apk --release --obfuscate --split-debug-info=build/symbols $DEFINE 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          flutter build apk --release --obfuscate --split-debug-info=build/symbols --target-platform android-arm,android-arm64 $DEFINE 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           exit "${PIPESTATUS[0]}"
 
       - name: Upload FREE APK

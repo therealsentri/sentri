@@ -332,7 +332,7 @@ class FakeBridge implements NativeBridge {
   @override
   Future<void> openSettings(String which) async {}
   @override
-  Future<String?> lastNativeCrash() async => null;
+  Future<String?> lastNativeCrash({bool clear = true}) async => null;
   @override
   Future<List<Map<String, dynamic>>> exitInfo() async => const [];
 }

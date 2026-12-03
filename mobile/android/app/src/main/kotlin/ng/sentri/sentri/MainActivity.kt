@@ -76,7 +76,7 @@ class MainActivity : FlutterFragmentActivity() {
                     // The native crash notebook: the newest uncaught Java/Kotlin stack,
                     // handed to Dart so the app can offer to share it. Read-and-clear,
                     // like the Dart-side crash log.
-                    "lastNativeCrash" -> result.success(CrashGuardApp.read(applicationContext, clear = true))
+                    "lastNativeCrash" -> result.success(CrashGuardApp.read(applicationContext, clear = call.argument<Boolean>("clear") == true))
                     // Why the process died last time — this is the one record that
                     // survives even a SIGNAL crash (SIGSEGV/SIGABRT in native code),
                     // which no uncaught-exception handler can ever see.

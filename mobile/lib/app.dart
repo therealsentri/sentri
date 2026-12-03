@@ -126,10 +126,12 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
   /// exact line, and the fix follows from it.
   Future<void> _offerCrashReport() async {
     final parts = <String>[];
-    final dart = await CrashLog.takeLastCrash();
+    // Read WITHOUT clearing first: if an alert is on screen (where the dialog
+    // must not appear), the reports stay put for the next open.
+    final dart = await CrashLog.takeLastCrash(clear: false);
     if (dart != null) parts.add(dart);
     try {
-      final native = await widget.services.bridge.lastNativeCrash();
+      final native = await widget.services.bridge.lastNativeCrash(clear: false);
       if (native != null) parts.add(native);
     } catch (_) {}
     // ApplicationExitInfo: the one record that survives a SIGNAL crash in
@@ -155,6 +157,11 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     } catch (_) {}
     if (parts.isEmpty || !mounted) return;
     if (widget.services.sos.phase != SosPhase.idle) return; // never over an alert
+    // The report is being shown now: consume both notebooks.
+    try {
+      await CrashLog.takeLastCrash();
+      await widget.services.bridge.lastNativeCrash(clear: true);
+    } catch (_) {}
     final report = parts.join('\n\n');
     await showDialog<void>(
       context: context,

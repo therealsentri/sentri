@@ -87,9 +87,9 @@ abstract class NativeBridge {
   /// 'overlay' | 'accessibility' | 'battery' | 'app'
   Future<void> openSettings(String which);
 
-  /// The newest uncaught Java/Kotlin stack, read-and-clear, or null. The same
-  /// notebook the Dart [CrashLog] keeps, for the crashes Dart can never see.
-  Future<String?> lastNativeCrash();
+  /// The newest uncaught Java/Kotlin stack, or null. Clear it only when the
+  /// report is actually being shown, so nothing is read and lost.
+  Future<String?> lastNativeCrash({bool clear = true});
 
   /// Why the process died last time (Android 11+ ApplicationExitInfo) — the
   /// only record that survives a SIGNAL crash in native code.
@@ -144,7 +144,8 @@ class MethodChannelBridge implements NativeBridge {
   Future<void> openSettings(String which) => _ch.invokeMethod<void>('openSettings', which);
 
   @override
-  Future<String?> lastNativeCrash() async => _ch.invokeMethod<String>('lastNativeCrash');
+  Future<String?> lastNativeCrash({bool clear = true}) async =>
+      _ch.invokeMethod<String>('lastNativeCrash', {'clear': clear});
 
   @override
   Future<List<Map<String, dynamic>>> exitInfo() async {

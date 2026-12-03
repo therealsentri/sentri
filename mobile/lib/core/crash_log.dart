@@ -44,16 +44,17 @@ class CrashLog {
     _record('Uncaught', message, st);
   }
 
-  /// The most recent crash, if the previous run ended in one. Reading clears
-  /// it: the note is for the report the person sends, not a permanent log.
-  static Future<String?> takeLastCrash() async {
+  /// The most recent crash, if the previous run ended in one. Clears the entry
+  /// only when asked: a report read while an alert is on screen (where the
+  /// dialog must not appear) must still be there for the next open.
+  static Future<String?> takeLastCrash({bool clear = true}) async {
     try {
       final store = _store;
       if (store == null) return null;
       final raw = await store.read(_key);
       if (raw == null || raw.isEmpty) return null;
       final list = (jsonDecode(raw) as List).cast<String>();
-      await store.write(_key, jsonEncode(<String>[]));
+      if (clear) await store.write(_key, jsonEncode(<String>[]));
       return list.isEmpty ? null : list.first;
     } catch (_) {
       return null;
