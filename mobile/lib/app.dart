@@ -134,9 +134,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     } catch (_) {}
     if (parts.isEmpty || !mounted) return;
     if (widget.services.sos.phase != SosPhase.idle) return; // never over an alert
-    final report = parts.join('
-
-');
+    final report = parts.join('\n\n');
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
