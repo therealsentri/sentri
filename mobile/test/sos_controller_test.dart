@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentri/core/net/api.dart';
+import 'package:sentri/core/storage/key_value_store.dart';
 import 'package:sentri/features/sos/sos_controller.dart';
 
 import 'helpers.dart';
