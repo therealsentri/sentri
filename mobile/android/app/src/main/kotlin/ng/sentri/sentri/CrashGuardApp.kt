@@ -58,7 +58,7 @@ class CrashGuardApp : Application() {
                 if (!f.exists()) return null
                 val text = f.readText().trim()
                 if (clear) f.delete()
-                if (text.isEmpty) null else text
+                if (text.isEmpty()) null else text
             } catch (_: Throwable) {
                 null
             }
