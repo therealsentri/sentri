@@ -24,6 +24,8 @@ import 'features/inbox/inbox_controller.dart';
 import 'features/location/location.dart';
 import 'features/offline/nearby_transport.dart';
 import 'features/offline/offline_mesh.dart';
+import 'features/offline/offline_message.dart';
+import 'features/offline/offline_transport.dart';
 import 'features/police/police_directory.dart';
 import 'features/share/share_controller.dart';
 import 'features/onboarding/onboarding_controller.dart';
@@ -133,7 +135,7 @@ class AppServices {
     // v81: the offline mesh is built before SOS so an emergency can be handed
     // to nearby phones as well as to the contacts by SMS.
     final offline = OfflineMesh(
-      store: store,
+      store: OfflineMessageStore(store),
       deviceName: 'Sentri ${session.userId == null ? 'phone' : session.userId!.substring(0, 4)}',
       transports: <OfflineTransport>[NearbyTransport()],
     );
