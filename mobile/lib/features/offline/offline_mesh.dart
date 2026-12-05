@@ -129,6 +129,9 @@ class OfflineMesh extends ChangeNotifier {
   void _update(OfflineMessage old, OfflineMessage next) {
     final i = messages.indexWhere((m) => m.id == old.id);
     if (i < 0) return;
+    // A nearby device can acknowledge before the send call returns. Do not let
+    // that late "sent" confirmation overwrite a real "delivered" receipt.
+    if (next.status == OfflineDelivery.sent && messages[i].status != OfflineDelivery.queued) return;
     messages[i] = next;
     notifyListeners();
     unawaited(_persist());
