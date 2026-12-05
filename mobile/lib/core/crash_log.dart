@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -26,12 +27,18 @@ class CrashLog {
     if (_installed) return;
     _installed = true;
     FlutterError.onError = (details) {
-      _record('Flutter', details.exceptionAsString(), details.stack);
-      // Keep the previous behaviour too: log it for the debugger.
+      // A TLS handshake that was cut, a socket that timed out or a map tile that
+      // could not be fetched is a NETWORK CONDITION, not a crash. Recording it
+      // as one produced the "Sentri crash report: Handshake Exception / Connection
+      // terminated during handshake" message that looked like the app had died.
+      // It is still logged for the debugger; it just never reaches the notebook.
+      if (!_networkNoise(details.exceptionAsString())) {
+        _record('Flutter', details.exceptionAsString(), details.stack);
+      }
       FlutterError.presentError(details);
     };
     PlatformDispatcher.instance.onError = (e, st) {
-      _record('Uncaught', e.toString(), st);
+      if (!_networkNoise(e.toString())) _record('Uncaught', e.toString(), st);
       return true; // handled: keep the app alive
     };
   }
@@ -41,7 +48,26 @@ class CrashLog {
   /// kills the app moments after open) left NO trace in the notebook, because
   /// zone errors never reach PlatformDispatcher.onError.
   static void record(String message, StackTrace? st) {
+    if (_networkNoise(message)) return;
     _record('Uncaught', message, st);
+  }
+
+  /// True for transient connection problems that must never be reported as a
+  /// crash. Checked by wording as well as type: Flutter wraps socket errors in
+  /// framework exceptions whose runtime type is not the original exception.
+  static bool _networkNoise(String s) {
+    final l = s.toLowerCase();
+    return l.contains('handshakeexception') ||
+        l.contains('handshake exception') ||
+        l.contains('connection terminated during handshake') ||
+        l.contains('socketexception') ||
+        l.contains('clientexception') ||
+        l.contains('timeoutexception') ||
+        l.contains('failed host lookup') ||
+        l.contains('network is unreachable') ||
+        l.contains('connection reset') ||
+        l.contains('connection refused') ||
+        l.contains('tls') && l.contains('error');
   }
 
   /// The most recent crash, if the previous run ended in one. Clears the entry

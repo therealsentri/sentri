@@ -42,6 +42,8 @@ dependencies:
   # v72: the skippable intro plays the real screen recording inside the phone
   # mockup (looped, muted) instead of the emoji stand-in.
   video_player: ^2.9.2
+  # v81: real offline device-to-device messaging (Bluetooth / Wi-Fi Direct).
+  nearby_connections: ^4.3.0
 
 dev_dependencies:
   flutter_test:

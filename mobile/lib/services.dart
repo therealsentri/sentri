@@ -22,6 +22,8 @@ import 'features/health/awards.dart';
 import 'features/health/exercise_controller.dart';
 import 'features/inbox/inbox_controller.dart';
 import 'features/location/location.dart';
+import 'features/offline/nearby_transport.dart';
+import 'features/offline/offline_mesh.dart';
 import 'features/police/police_directory.dart';
 import 'features/share/share_controller.dart';
 import 'features/onboarding/onboarding_controller.dart';
@@ -54,6 +56,7 @@ class AppServices {
     required this.checkin,
     required this.profile,
     required this.waking,
+    required this.offline,
   });
 
   final KeyValueStore store;
@@ -93,6 +96,11 @@ class AppServices {
   /// True while the app waits for a sleeping server to wake up.
   final ValueListenable<bool> waking;
 
+  /// v81: real device-to-device messaging with no internet (Bluetooth /
+  /// Wi-Fi Direct). Emergency alerts, queued messages and acknowledgements
+  /// all flow through here when the data network is down.
+  final OfflineMesh offline;
+
   /// The police directory, loaded once; the SOS screen and alert screens use it to show who to call.
   final Future<PoliceDirectory> police = rootBundle.loadString('assets/directory/police_directory.json').then(PoliceDirectory.parse).catchError((_) => PoliceDirectory(const []));
   StreamSubscription<List<ConnectivityResult>>? _net;
@@ -122,6 +130,14 @@ class AppServices {
     final location = GeolocatorSource();
     final battery = BatteryPlusSource();
 
+    // v81: the offline mesh is built before SOS so an emergency can be handed
+    // to nearby phones as well as to the contacts by SMS.
+    final offline = OfflineMesh(
+      store: store,
+      deviceName: 'Sentri ${session.userId == null ? 'phone' : session.userId!.substring(0, 4)}',
+      transports: <OfflineTransport>[NearbyTransport()],
+    );
+
     final sos = SosController(
       api: api,
       vault: vault,
@@ -134,6 +150,11 @@ class AppServices {
       // The offline rail: when the data network is down, the emergency goes to
       // the contacts by SMS straight through the mobile network.
       sendSms: (numbers, body) => bridge.sendSms(numbers, body),
+      // v81: the same alert is also offered to nearby phones over Bluetooth /
+      // Wi-Fi Direct. Nothing is claimed unless a device actually accepts it.
+      onOfflineAlert: (body) async {
+        await offline.send(body, kind: 'sos');
+      },
     );
 
     final inbox = InboxController(
@@ -206,6 +227,7 @@ class AppServices {
       checkin: checkin,
       profile: profile,
       waking: httpApi.waking,
+      offline: offline,
     );
     // Start waking a sleeping server now, so it is ready by the time the person taps anything.
     unawaited(httpApi.prewarm());
@@ -232,6 +254,9 @@ class AppServices {
       if (last != null && now.difference(last) < const Duration(seconds: 2)) return;
       lastConnectivityAction = now;
       sos.networkRestored();
+      // v81: a returning connection is a chance to deliver anything that was
+      // waiting on the offline mesh.
+      unawaited(offline.retryPending());
       final a = api;
       if (a is HttpSentriApi) unawaited(a.prewarm());
       unawaited(inbox.refresh());
@@ -265,6 +290,7 @@ class AppServices {
     if (settings.onboarded) {
       lowBattery.start();
       health.start();
+      unawaited(offline.start());
       unawaited(exercise.load());
       unawaited(awards.load());
       unawaited(_push.start());
@@ -278,6 +304,7 @@ class AppServices {
       if (settings.onboarded && !_wasOnboarded) {
         lowBattery.start();
         health.start();
+        unawaited(offline.start());
         unawaited(_push.start());
       }
       _wasOnboarded = settings.onboarded;
@@ -289,6 +316,7 @@ class AppServices {
     await _net?.cancel();
     if (_settingsListener != null) settings.removeListener(_settingsListener!);
     lowBattery.stop();
+    unawaited(offline.stop());
     health.dispose();
     exercise.dispose();
     awards.dispose();

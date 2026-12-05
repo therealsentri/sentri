@@ -1,0 +1,124 @@
+import 'dart:convert';
+
+import '../../core/storage/key_value_store.dart';
+
+/// How far an offline message has got. Only the phone knows these states — no
+/// server is involved in a message that never had a data connection.
+enum OfflineDelivery { queued, sent, delivered, relayed, failed }
+
+/// A message that travels from phone to phone with no internet: over Nearby
+/// (Bluetooth / Wi-Fi Direct) by default, and by SMS for an emergency alert.
+///
+/// The wire form is plain JSON so a test can stand in for a second device, and
+/// so an older app simply ignores a message it does not understand.
+class OfflineMessage {
+  const OfflineMessage({
+    required this.id,
+    required this.body,
+    required this.createdAt,
+    this.kind = 'text',
+    this.sender = '',
+    this.recipient = '',
+    this.status = OfflineDelivery.queued,
+    this.hops = 0,
+    this.ackAt,
+  });
+
+  final String id;
+  final String body;
+  final DateTime createdAt;
+
+  /// 'text' | 'sos' | 'ack'. An ack names the message it confirms in [recipient].
+  final String kind;
+  final String sender;
+  final String recipient;
+  final OfflineDelivery status;
+  final int hops;
+  final DateTime? ackAt;
+
+  bool get isAck => kind == 'ack';
+  bool get isEmergency => kind == 'sos';
+  bool get settled => status == OfflineDelivery.delivered || status == OfflineDelivery.relayed;
+
+  OfflineMessage copyWith({
+    OfflineDelivery? status,
+    int? hops,
+    DateTime? ackAt,
+  }) =>
+      OfflineMessage(
+        id: id,
+        body: body,
+        createdAt: createdAt,
+        kind: kind,
+        sender: sender,
+        recipient: recipient,
+        status: status ?? this.status,
+        hops: hops ?? this.hops,
+        ackAt: ackAt ?? this.ackAt,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'body': body,
+        'createdAt': createdAt.toIso8601String(),
+        'kind': kind,
+        'sender': sender,
+        'recipient': recipient,
+        'status': status.name,
+        'hops': hops,
+        if (ackAt != null) 'ackAt': ackAt!.toIso8601String(),
+      };
+
+  factory OfflineMessage.fromJson(Map<String, dynamic> j) => OfflineMessage(
+        id: j['id'] as String,
+        body: j['body'] as String? ?? '',
+        createdAt: DateTime.tryParse(j['createdAt'] as String? ?? '') ?? DateTime.now(),
+        kind: j['kind'] as String? ?? 'text',
+        sender: j['sender'] as String? ?? '',
+        recipient: j['recipient'] as String? ?? '',
+        status: OfflineDelivery.values.firstWhere(
+          (s) => s.name == j['status'],
+          orElse: () => OfflineDelivery.queued,
+        ),
+        hops: (j['hops'] as num?)?.toInt() ?? 0,
+        ackAt: j['ackAt'] == null ? null : DateTime.tryParse(j['ackAt'] as String),
+      );
+
+  /// The payload sent between devices. `v` lets a future version refuse an
+  /// unknown format without crashing.
+  Map<String, dynamic> toWire() => {
+        't': 'sentri.offline',
+        'v': 1,
+        'm': toJson(),
+      };
+
+  factory OfflineMessage.fromWire(Map<String, dynamic> w) =>
+      OfflineMessage.fromJson((w['m'] as Map<String, dynamic>?) ?? const <String, dynamic>{});
+}
+
+/// The outbox lives on the phone. A message that failed to leave still survives
+/// a restart and is offered again when a device or the network comes back.
+class OfflineMessageStore {
+  OfflineMessageStore(this._store);
+  final KeyValueStore _store;
+  static const _key = 'offline.messages.v1';
+
+  Future<List<OfflineMessage>> load() async {
+    try {
+      final raw = await _store.read(_key);
+      if (raw == null || raw.isEmpty) return const <OfflineMessage>[];
+      return [for (final j in jsonDecode(raw) as List<dynamic>) OfflineMessage.fromJson(j as Map<String, dynamic>)];
+    } catch (_) {
+      return const <OfflineMessage>[];
+    }
+  }
+
+  Future<void> save(List<OfflineMessage> messages) async {
+    try {
+      await _store.write(_key, jsonEncode([for (final m in messages) m.toJson()]));
+    } catch (_) {
+      // The queue is a convenience, never the only copy: an alert also goes by
+      // SMS and through the app when data returns.
+    }
+  }
+}

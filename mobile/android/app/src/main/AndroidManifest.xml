@@ -1,6 +1,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- v81 offline messaging: Nearby Connections uses Bluetooth and Wi-Fi Direct
+         directly between phones, with no data network and no server in the path.
+         The location permission above is also required for discovery on older
+         Android versions. The android:usesPermissionFlags keep scan from being
+         treated as a location request on Android 12+. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
     <!-- The offline SOS path: when the data network is down, the alert goes to
          the emergency contacts by SMS (one text per contact with the last
          location), so an emergency is never silenced by bad coverage. -->

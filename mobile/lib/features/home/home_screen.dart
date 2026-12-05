@@ -29,6 +29,8 @@ import '../../core/widgets/avatar_icons.dart';
 import '../onboarding/floating3d.dart';
 import '../../core/widgets/glass.dart';
 import '../checkin/checkin_controller.dart';
+import '../offline/offline_mesh.dart';
+import '../offline/offline_screen.dart';
 import '../onboarding/permissions_panel.dart';
 import '../sos/pin_pad.dart';
 import '../sos/contact_people.dart';
@@ -70,7 +72,7 @@ Future<void> _openPremiumScreen(BuildContext context, SentriApi api, Widget Func
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.sos, required this.settings, required this.i18n, required this.bridge, required this.api, required this.inbox, required this.share, required this.checkin, required this.police, required this.people, required this.profile, required this.exercise, required this.location});
+  const HomeScreen({super.key, required this.sos, required this.settings, required this.i18n, required this.bridge, required this.api, required this.inbox, required this.share, required this.checkin, required this.police, required this.people, required this.profile, required this.exercise, required this.location, this.offline});
   final SentriApi api;
   final InboxController inbox;
   final ShareController share;
@@ -83,6 +85,9 @@ class HomeScreen extends StatefulWidget {
   final Profile profile;
   final ExerciseController exercise;
   final LocationSource location;
+
+  /// v81: the offline device-to-device messaging system. Null only in tests.
+  final OfflineMesh? offline;
 
   /// Names and drawn characters for the emergency contacts.
   final ContactPeople people;
@@ -834,6 +839,20 @@ class _ShortcutsPage extends StatelessWidget {
                       onTap: () => _openPremiumScreen(context, w.api, () => SupportScreen(api: w.api, location: w.location, settings: s)),
                     ),
                   ),
+                  if (w.offline != null) ...[
+                    const SizedBox(height: 16),
+                    Card(
+                      child: ListTile(
+                        leading: Icon(Icons.bluetooth_connected, color: cs.primary),
+                        title: Text(t('offline.card')),
+                        subtitle: Text(t('offline.card_sub'), style: const TextStyle(fontSize: 12, height: 1.3)),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => OfflineScreen(mesh: w.offline!, i18n: w.i18n),
+                        )),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   PermissionsPanel(bridge: w.bridge, i18n: w.i18n),
                 ],

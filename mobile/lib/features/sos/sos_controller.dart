@@ -87,6 +87,7 @@ class SosController extends ChangeNotifier {
     required this.timers,
     this.pending,
     this.sendSms,
+    this.onOfflineAlert,
     this.contacts,
     this.dataSaver = _no,
     this.config = const SosConfig(),
@@ -95,6 +96,10 @@ class SosController extends ChangeNotifier {
   /// The offline rail: texts the emergency contacts when the data network is down.
   /// Injected, so tests can watch it instead of a real radio.
   final Future<int> Function(List<String> numbers, String body)? sendSms;
+
+  /// v81: also offers an emergency to nearby phones over Bluetooth/Wi-Fi Direct
+  /// when the data network is down. Injected so tests can watch the hand-off.
+  final Future<void> Function(String body)? onOfflineAlert;
 
   /// The contacts as they were saved on this phone — available with no data.
   final ContactStore? contacts;
@@ -241,6 +246,14 @@ class SosController extends ChangeNotifier {
     // The text leaves the person's own SIM, so the contact sees the number it
     // comes from; the body only has to carry the emergency and the place.
     final body = 'SOS via Sentri — I need help now.$where';
+    // v81: the same emergency is offered to nearby phones over the offline
+    // mesh. If no phone is in range nothing is claimed, and the SMS below (or
+    // the online retry) is still the safety net.
+    if (onOfflineAlert != null) {
+      try {
+        await onOfflineAlert!(body);
+      } catch (_) {}
+    }
     try {
       final sent = await sendSms!(numbers, body);
       if (epoch != _epoch) return;
