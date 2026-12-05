@@ -19,6 +19,7 @@ class OfflineMessage {
     this.kind = 'text',
     this.sender = '',
     this.recipient = '',
+    this.origin,
     this.status = OfflineDelivery.queued,
     this.hops = 0,
     this.ackAt,
@@ -32,6 +33,11 @@ class OfflineMessage {
   final String kind;
   final String sender;
   final String recipient;
+
+  /// The id of the message this one is relaying. Null for an original message.
+  /// Relays get their own id so a relay can never overwrite the original's
+  /// delivery status; [origin] is what deduplicates them across the mesh.
+  final String? origin;
   final OfflineDelivery status;
   final int hops;
   final DateTime? ackAt;
@@ -52,6 +58,7 @@ class OfflineMessage {
         kind: kind,
         sender: sender,
         recipient: recipient,
+        origin: origin,
         status: status ?? this.status,
         hops: hops ?? this.hops,
         ackAt: ackAt ?? this.ackAt,
@@ -64,6 +71,7 @@ class OfflineMessage {
         'kind': kind,
         'sender': sender,
         'recipient': recipient,
+        if (origin != null) 'origin': origin,
         'status': status.name,
         'hops': hops,
         if (ackAt != null) 'ackAt': ackAt!.toIso8601String(),
@@ -76,6 +84,7 @@ class OfflineMessage {
         kind: j['kind'] as String? ?? 'text',
         sender: j['sender'] as String? ?? '',
         recipient: j['recipient'] as String? ?? '',
+        origin: j['origin'] as String?,
         status: OfflineDelivery.values.firstWhere(
           (s) => s.name == j['status'],
           orElse: () => OfflineDelivery.queued,

@@ -135,7 +135,11 @@ class OfflineMesh extends ChangeNotifier {
   }
 
   Future<void> _received(OfflineMessage wire) async {
-    if (_seen.contains(wire.id)) return;
+    // A relayed copy carries a new id but the same origin: one message must
+    // only be acknowledged and relayed once, however many phones pass it on.
+    final key = wire.origin ?? wire.id;
+    if (_seen.contains(key)) return;
+    _seen.add(key);
     _seen.add(wire.id);
     if (wire.isAck) {
       final i = messages.indexWhere((m) => m.id == wire.recipient);
@@ -151,8 +155,19 @@ class OfflineMesh extends ChangeNotifier {
     // actually arrived rather than guessing from a missing error.
     await send('', kind: 'ack', recipient: wire.id);
     if (wire.hops < maxHops) {
-      final relay = wire.copyWith(hops: wire.hops + 1, status: OfflineDelivery.relayed);
+      final relay = OfflineMessage(
+        id: '${wire.id}-h${wire.hops + 1}',
+        body: wire.body,
+        createdAt: wire.createdAt,
+        kind: wire.kind,
+        sender: wire.sender,
+        recipient: wire.recipient,
+        origin: key,
+        status: OfflineDelivery.relayed,
+        hops: wire.hops + 1,
+      );
       messages.insert(0, relay);
+      _seen.add(relay.id);
       unawaited(_persist());
       notifyListeners();
       unawaited(_trySend(relay));

@@ -80,7 +80,7 @@ void main() {
     final c = await _device('C', hub);
     final m = await a.send('hello nearby');
     await _settle();
-    expect(hub.delivered.where((x) => x.id == m.id).length, 2);
+    expect(hub.delivered.where((x) => x.id == m.id && x.hops == 0).length, 2);
     final confirmed = a.messages.firstWhere((x) => x.id == m.id);
     expect(confirmed.status, OfflineDelivery.delivered);
     expect(confirmed.ackAt, isNotNull);
@@ -119,7 +119,7 @@ void main() {
     final m = await a.send('relay me');
     await _settle();
     expect(b.messages.any((x) => x.body == 'relay me'), isTrue);
-    expect(c.messages.any((x) => x.body == 'relay me' && x.hops > 0), isTrue);
+    expect(c.messages.any((x) => x.origin == m.id && x.hops > 0), isTrue);
     expect(m.id, isNotEmpty);
     await a.stop();
     await b.stop();
@@ -143,8 +143,10 @@ void main() {
     final store = MemoryKeyValueStore();
     CrashLog.install(store);
     CrashLog.record('HandshakeException: Connection terminated during handshake', null);
+    await _settle();
     expect(await CrashLog.takeLastCrash(), isNull);
     CrashLog.record('RealStateError: something actually broke', null);
+    await _settle();
     expect(await CrashLog.takeLastCrash(), contains('something actually broke'));
   });
 }
