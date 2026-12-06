@@ -18,7 +18,7 @@ class OfflineMesh extends ChangeNotifier {
     required this.store,
     required this.deviceName,
     List<OfflineTransport>? transports,
-    this.maxHops = 4,
+    this.maxHops = 7,
     this.onIncomingMessage,
   }) : _transports = transports ?? const <OfflineTransport>[];
 

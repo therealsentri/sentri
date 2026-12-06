@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentri/core/crash_log.dart';
 import 'package:sentri/core/storage/key_value_store.dart';
+import 'package:sentri/features/offline/ble_mesh_transport.dart';
 import 'package:sentri/features/offline/offline_mesh.dart';
 import 'package:sentri/features/offline/offline_message.dart';
 import 'package:sentri/features/offline/offline_transport.dart';
 import 'package:sentri/features/offline/satellite_transport.dart';
+import 'package:sentri/features/offline/udp_lan_transport.dart';
 
 /// Pretends to be several phones with controllable range. Each device registers
 /// the callback the mesh gives its transport, so messages, acks and relays
@@ -196,6 +198,27 @@ void main() {
     expect(seen.any((x) => x.body == 'ping from B'), isTrue);
     await a.stop();
     await b.stop();
+  });
+
+  test('the Bluetooth mesh and Wi-Fi broadcast rails stay honest when their radios are missing', () async {
+    // In the test runner neither plugin is on the device, so both rails must
+    // refuse to claim availability and every message stays queued.
+    final ble = BleMeshTransport();
+    final udp = UdpLanTransport();
+    final mesh = OfflineMesh(
+      store: OfflineMessageStore(MemoryKeyValueStore()),
+      deviceName: 'rails-solo',
+      transports: const [UnavailableTransport()],
+    );
+    mesh.replaceTransports([UnavailableTransport(), ble, udp]);
+    await mesh.start();
+    final m = await mesh.send('no radios here');
+    await _settle();
+    expect(ble.isAvailable, isFalse);
+    expect(udp.isAvailable, isFalse);
+    expect(mesh.messages.firstWhere((x) => x.id == m.id).status, OfflineDelivery.queued);
+    expect(mesh.hasTransport, isFalse);
+    await mesh.stop();
   });
 }
 

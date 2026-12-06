@@ -1,13 +1,15 @@
-# Offline messaging in Sentri (v81+82)
+# Offline messaging in Sentri (v81–v83)
 
 ## What is real and what is not
 
-| Method | Works without internet | Status |
-|---|---|---|
-| **Nearby Connections** (Bluetooth + Wi-Fi Direct) | Yes | **Implemented.** Real device-to-device messaging. The platform picks Bluetooth or Wi-Fi Direct and switches on its own. |
-| **SMS** (emergency alert only) | Yes, mobile network | **Implemented in v80.** One text per emergency contact with the last location, refreshed after 500 m of movement while the outage lasts. Never used for a duress PIN. |
-| **Satellite** (paired gateway) | Yes, with hardware | **Mode implemented in v82, honestly gated.** The mode works the way the open-source satellite stacks do it: a paired gateway (a MeshSat-style Iridium SBD node, or an OpenOrbitLink-style pass scheduler) owns the radio; the app hands it wire JSON and queues messages until the gateway accepts them. With NO gateway paired the transport reports unavailable and nothing is claimed - never a fake satellite send. |
-| **Server / push inbox** | No | Existing app inbox and FCM push, used as soon as data returns. |
+| Method | Works without internet | Reach | Status |
+|---|---|---|---|
+| **Nearby Connections** (Bluetooth + Wi-Fi Direct) | Yes | ~30–100 m | **Implemented.** Real device-to-device messaging. The platform picks Bluetooth or Wi-Fi Direct and switches on its own. |
+| **Bluetooth advertise mesh** (BitChat-style) | Yes, no pairing | ~30 m | **Implemented in v83** (`ble_mesh_transport.dart`). Messages ride BLE advertisements in chunks (no connection, no pairing, like BitChat); `flutter_blue_plus` scans, `flutter_ble_peripheral` announces; reassembly + dedup by id. |
+| **Wi-Fi broadcast** (shared LAN or one phone's hotspot) | Yes | hotspot range + the LAN | **Implemented in v83** (`udp_lan_transport.dart`). UDP broadcasts on every interface: two phones sharing ONE Wi-Fi (even the phone's own hotspot) chat instantly with no data, like Briar's LAN channel. One manual step: turn the hotspot on (Settings → Hotspot); the app hints it. |
+| **SMS** (emergency alert only) | Yes, mobile network | anywhere with mobile coverage | **Implemented in v80.** One text per emergency contact with the last location, refreshed after 500 m of movement while the outage lasts. Never used for a duress PIN. |
+| **Satellite** (paired gateway) | Yes, with hardware | beyond horizon | **Mode implemented in v82, honestly gated; gateway chain documented in v83.** The app hands wire JSON over the local network to the paired node and queues everything until a pass; nothing is claimed until the gateway accepts it. |
+| **Server / push inbox** | No | global | Existing app inbox and FCM push, used as soon as data returns. |
 
 ### Chats (v82)
 
@@ -17,11 +19,26 @@ The Offline messages section is now a real chat, not a status list:
 - A conversation survives a restart (the outbox is stored on the phone, same as before).
 - An offline chat message that arrives while the app is not open posts a **normal message notification** with the sender's name, like WhatsApp/Telegram - a chat is not an alarm, so it never rings like one (an emergency keeps the full alarm).
 
-### Satellite mode (v82)
+### Satellite mode (v82–v83)
 
 - `SatelliteTransport` wraps a replaceable `SatelliteProvider`.
 - `IridiumSbdGateway` is the shipped provider slot: it connects to the paired gateway over the local network and transmits wire JSON within the ~340-byte SBD burst budget. A payload too large for one burst is refused and stays queued - never truncated, nothing half-said on the far side.
 - While no gateway is paired (the shipped default) the transport is unavailable and the mesh queue continues to offer messages to Nearby; no satellite message is ever marked sent.
+
+#### The open-source gateway chain (all real GitHub repos)
+
+Where the hardware fits and which repo does what:
+
+| Repo | What it gives |
+|---|---|
+| `meshsat/meshsat-android` | The Android gateway app the phone pairs with: Iridium SBD through the node's RockBLOCK 9603, messages queued until the pass (340 B out / 270 B in). This is what `IridiumSbdGateway` connects to. |
+| `meshsat/meshsat-hub` | The hub server side: SBD mobile-originated via Cloudloop webhook + REST, SMAZ2 compression with a Meshtastic-compatible dictionary, SBD fragmentation/reassembly (340 B MO / 270 B MT), end-to-end AES-256-GCM. |
+| `mikalhart/IridiumSBD` | The classic modem-side SBD library (RockBLOCK 9603 firmware reference). |
+| `rock7/RockBLOCK-9704` | The newer RockBLOCK 9704 firmware, including the async MO queue the far side of our queue rides. |
+| `rorsat-ltd/kosmos` | The Iridium SBD DirectIP receiver that turns satellite messages into HTTP webhooks - the last leg that can feed our backend, which then pushes the offline message to the recipient like any other message. |
+| `theoddden/Float-Protocols` | A bridge across Iridium SBD / Inmarsat C / VSAT / HF with the coming Iridium NTN + AST SpaceMobile IoT APIs pre-fitted. |
+
+How Sentri rides it end to end: a phone offline anywhere hands its queued messages to the paired MeshSat node (Bluetooth or the local network); the node waits for the next Iridium pass and bursts them up (≤340 B); the hub or kosmos receives them as a webhook; our backend stores and delivers them as push notifications to the person addressed - the same channel every other Sentri message already uses. Nobody between the offline phone and its contact needs to be online;
 
 ## What the app does
 

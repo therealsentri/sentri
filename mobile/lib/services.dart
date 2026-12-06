@@ -23,10 +23,12 @@ import 'features/health/exercise_controller.dart';
 import 'features/inbox/inbox_controller.dart';
 import 'features/location/location.dart';
 import 'features/offline/nearby_transport.dart';
+import 'features/offline/ble_mesh_transport.dart';
 import 'features/offline/offline_mesh.dart';
 import 'features/offline/offline_message.dart';
 import 'features/offline/offline_transport.dart';
 import 'features/offline/satellite_transport.dart';
+import 'features/offline/udp_lan_transport.dart';
 import 'features/police/police_directory.dart';
 import 'features/share/share_controller.dart';
 import 'features/onboarding/onboarding_controller.dart';
@@ -134,13 +136,18 @@ class AppServices {
     final battery = BatteryPlusSource();
 
     // v81: the offline mesh is built before SOS so an emergency can be handed
-    // to nearby phones as well as to the contacts by SMS. The satellite rail
-    // (v82) sits beside it, and stays honestly unavailable until a satellite
-    // gateway is paired.
+    // to nearby phones as well as to the contacts by SMS. Five rails (v83)
+    // stand beside each other: Nearby (Bluetooth + Wi-Fi Direct), the BitChat-
+    // style Bluetooth advertise mesh, the Wi-Fi broadcast for a shared hotspot,
+    // the satellite gateway slot, and SMS. The first rail that is actually
+    // available carries the message; the queue keeps trying until one does.
     final offline = OfflineMesh(
       store: OfflineMessageStore(store),
       deviceName: 'Sentri ${session.userId == null ? 'phone' : session.userId!.substring(0, 4)}',
-      transports: <OfflineTransport>[NearbyTransport(), SatelliteTransport()],
+      transports: <OfflineTransport>[NearbyTransport(), BleMeshTransport(), UdpLanTransport(), SatelliteTransport()],
+      // BitChat relays up to 7 hops; match that, so a chains of phones truly
+      // extends the reach.
+      maxHops: 7,
       // Like other messaging apps: an offline chat message that arrives while
       // the app is not open still posts a notification, with the sender's name.
       onIncomingMessage: (m) => unawaited(showOfflineChatNote(m.sender, m.body, emergency: m.isEmergency || m.kind == 'offline')),

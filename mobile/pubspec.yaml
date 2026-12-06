@@ -44,6 +44,11 @@ dependencies:
   video_player: ^2.9.2
   # v81: real offline device-to-device messaging (Bluetooth / Wi-Fi Direct).
   nearby_connections: ^4.3.0
+  # v83: the BitChat-style Bluetooth advertise mesh - announcements carry the
+  # messages without pairing; flutter_blue_plus scans, flutter_ble_peripheral
+  # announces.
+  flutter_blue_plus: ^1.35.2
+  flutter_ble_peripheral: ^3.2.0
 
 dev_dependencies:
   flutter_test:
