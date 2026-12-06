@@ -19,6 +19,10 @@ class OfflineMessage {
     this.kind = 'text',
     this.sender = '',
     this.recipient = '',
+
+    /// The conversation this message belongs to. An empty/omitted value is the
+    /// open broadcast thread used by an emergency alert.
+    this.thread = 'broadcast',
     this.origin,
     this.status = OfflineDelivery.queued,
     this.hops = 0,
@@ -33,6 +37,7 @@ class OfflineMessage {
   final String kind;
   final String sender;
   final String recipient;
+  final String thread;
 
   /// The id of the message this one is relaying. Null for an original message.
   /// Relays get their own id so a relay can never overwrite the original's
@@ -58,6 +63,7 @@ class OfflineMessage {
         kind: kind,
         sender: sender,
         recipient: recipient,
+        thread: thread,
         origin: origin,
         status: status ?? this.status,
         hops: hops ?? this.hops,
@@ -71,6 +77,7 @@ class OfflineMessage {
         'kind': kind,
         'sender': sender,
         'recipient': recipient,
+        'thread': thread,
         if (origin != null) 'origin': origin,
         'status': status.name,
         'hops': hops,
@@ -84,6 +91,7 @@ class OfflineMessage {
         kind: j['kind'] as String? ?? 'text',
         sender: j['sender'] as String? ?? '',
         recipient: j['recipient'] as String? ?? '',
+        thread: j['thread'] as String? ?? 'broadcast',
         origin: j['origin'] as String?,
         status: OfflineDelivery.values.firstWhere(
           (s) => s.name == j['status'],

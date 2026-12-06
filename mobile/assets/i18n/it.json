@@ -448,5 +448,12 @@
   "offline.delivered": "Consegnato",
   "offline.relayed": "Inoltrato",
   "offline.failed": "Non riuscito",
-  "offline.honesty": "Un messaggio risulta consegnato solo se un dispositivo lo ha davvero ricevuto. I messaggi satellite richiedono hardware e un fornitore; non disponibili qui."
+  "offline.honesty": "Un messaggio risulta consegnato solo se un dispositivo lo ha davvero ricevuto. I messaggi satellite richiedono hardware e un fornitore; non disponibili qui.",
+  "offline.chats": "Chat",
+  "offline.no_chats": "Ancora nessuna conversazione",
+  "offline.everyone": "Tutti",
+  "offline.peer_hint": "Nome del telefono nelle vicinanze",
+  "offline.new_chat": "Nuova chat",
+  "offline.no_messages": "Ancora nessun messaggio in questa conversazione",
+  "offline.type_hint": "Scrivi un messaggio"
 }

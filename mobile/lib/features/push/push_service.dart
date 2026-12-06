@@ -74,6 +74,20 @@ final _healthChannel = AndroidNotificationChannel(
   enableVibration: true,
 );
 
+/// v82: offline chat messages, delivered like the chats in other messaging apps. A
+/// message from a nearby phone is noticeable the moment it lands, but it is a chat,
+/// not an alarm - so it never rings like one. Emergency messages keep the alarm.
+final _offlineChatChannel = AndroidNotificationChannel(
+  'sentri_offline_chat',
+  'Offline messages',
+  description: 'Messages that arrived over Bluetooth or Wi-Fi Direct while the app was not open.',
+  importance: Importance.high,
+  enableVibration: true,
+);
+
+/// Posts a normal message notification for an offline chat message. [emergency]
+/// keeps the full alarm path for wordless emergencies (an SOS relayed by phone).
+
 /// One notification per alert: repeats of the same alert replace it (and ring again) instead of piling up.
 int _idFor(Map<String, dynamic> data) => ((data['inboxId'] ?? data['sosId'] ?? data['text'] ?? '').toString().hashCode) & 0x7fffffff;
 
@@ -559,6 +573,47 @@ NotificationDetails _shareStartDetails() {
   );
 }
 
+/// v82: an offline chat message that arrived over Bluetooth / Wi-Fi Direct posts a normal
+/// message notification, the way WhatsApp and Telegram announce a text - who sent it, what
+/// it says - without ringing like an emergency. An emergency keeps the full alarm.
+Future<void> showOfflineChatNote(String from, String body, {bool emergency = false}) async {
+  final text = body.trim();
+  if (text.isEmpty) return;
+  try {
+    await _local.show(
+      ('offline.${from.isEmpty ? 'broadcast' : from}.$text').hashCode & 0x7fffffff,
+      from.isEmpty ? 'Sentri' : from,
+      text,
+      emergency
+          ? const NotificationDetails(
+              android: AndroidNotificationDetails(
+                'sentri_offline_chat',
+                'Offline messages',
+                channelDescription: 'Messages that arrived over Bluetooth or Wi-Fi Direct while the app was not open.',
+                importance: Importance.max,
+                priority: Priority.max,
+                enableVibration: true,
+                vibrationPattern: _alarmPattern,
+              ),
+              iOS: DarwinNotificationDetails(interruptionLevel: InterruptionLevel.critical),
+            )
+          : NotificationDetails(
+              android: AndroidNotificationDetails(
+                _offlineChatChannel.id,
+                _offlineChatChannel.name,
+                channelDescription: _offlineChatChannel.description,
+                importance: Importance.high,
+                priority: Priority.high,
+                enableVibration: true,
+              ),
+              iOS: const DarwinNotificationDetails(interruptionLevel: InterruptionLevel.active),
+            ),
+    );
+  } catch (_) {
+    // A notification must never break the chat.
+  }
+}
+
 /// Runs when a push arrives while the app is closed. Must be a top-level function.
 @pragma('vm:entry-point')
 Future<void> sentriBackgroundPush(RemoteMessage m) async {
@@ -572,6 +627,7 @@ Future<void> sentriBackgroundPush(RemoteMessage m) async {
   await android?.createNotificationChannel(_channel);
   await android?.createNotificationChannel(_shareChannel);
   await android?.createNotificationChannel(_quietChannel);
+  await android?.createNotificationChannel(_offlineChatChannel);
   // v46: emergency pushes now carry a notification copy that ANDROID itself shows -
   // instantly, with no app code involved, which is how an alert reaches a phone whose
   // app is closed in about a second. When the tray already showed this message
@@ -614,6 +670,7 @@ class PushService {
       await _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(_channel);
       await _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(_shareChannel);
       await _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(_quietChannel);
+      await _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(_offlineChatChannel);
       final perm = await fm.requestPermission(alert: true, badge: false, sound: true, criticalAlert: false);
       if (perm.authorizationStatus == AuthorizationStatus.denied) return;
 

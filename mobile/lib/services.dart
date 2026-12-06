@@ -26,6 +26,7 @@ import 'features/offline/nearby_transport.dart';
 import 'features/offline/offline_mesh.dart';
 import 'features/offline/offline_message.dart';
 import 'features/offline/offline_transport.dart';
+import 'features/offline/satellite_transport.dart';
 import 'features/police/police_directory.dart';
 import 'features/share/share_controller.dart';
 import 'features/onboarding/onboarding_controller.dart';
@@ -133,11 +134,16 @@ class AppServices {
     final battery = BatteryPlusSource();
 
     // v81: the offline mesh is built before SOS so an emergency can be handed
-    // to nearby phones as well as to the contacts by SMS.
+    // to nearby phones as well as to the contacts by SMS. The satellite rail
+    // (v82) sits beside it, and stays honestly unavailable until a satellite
+    // gateway is paired.
     final offline = OfflineMesh(
       store: OfflineMessageStore(store),
       deviceName: 'Sentri ${session.userId == null ? 'phone' : session.userId!.substring(0, 4)}',
-      transports: <OfflineTransport>[NearbyTransport()],
+      transports: <OfflineTransport>[NearbyTransport(), SatelliteTransport()],
+      // Like other messaging apps: an offline chat message that arrives while
+      // the app is not open still posts a notification, with the sender's name.
+      onIncomingMessage: (m) => unawaited(showOfflineChatNote(m.sender, m.body, emergency: m.isEmergency || m.kind == 'offline')),
     );
 
     final sos = SosController(

@@ -448,5 +448,12 @@
   "offline.delivered": "E ruturu",
   "offline.relayed": "E bufere",
   "offline.failed": "Adaghị",
-  "offline.honesty": "A na-akpọ ozi 'nke ruturu' naanị mgbe ngwaọrụ natara ya n'ezie. Ozi satellite chọrọ ngwaọrụ na ụlọ ọrụ; ọ dịghị ebe a."
+  "offline.honesty": "A na-akpọ ozi 'nke ruturu' naanị mgbe ngwaọrụ natara ya n'ezie. Ozi satellite chọrọ ngwaọrụ na ụlọ ọrụ; ọ dịghị ebe a.",
+  "offline.chats": "Okwu",
+  "offline.no_chats": "Ọ dịghị okwu ugbu a",
+  "offline.everyone": "Onye ọ bụla",
+  "offline.peer_hint": "Aha ekwentị dị nso",
+  "offline.new_chat": "Okwu ọhụrụ",
+  "offline.no_messages": "Ọ dịghị ozi na okwu a ugbu a",
+  "offline.type_hint": "Dee ozi"
 }

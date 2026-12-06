@@ -448,5 +448,12 @@
   "offline.delivered": "Zugestellt",
   "offline.relayed": "Weitergeleitet",
   "offline.failed": "Fehlgeschlagen",
-  "offline.honesty": "Nur tatsächlich empfangene Nachrichten werden als zugestellt markiert. Satelliten-Nachrichten brauchen Hardware und einen Anbieter; hier nicht verfügbar."
+  "offline.honesty": "Nur tatsächlich empfangene Nachrichten werden als zugestellt markiert. Satelliten-Nachrichten brauchen Hardware und einen Anbieter; hier nicht verfügbar.",
+  "offline.chats": "Chats",
+  "offline.no_chats": "Noch keine Unterhaltungen",
+  "offline.everyone": "Alle",
+  "offline.peer_hint": "Name des Telefons in der Nähe",
+  "offline.new_chat": "Neuer Chat",
+  "offline.no_messages": "Noch keine Nachrichten in dieser Unterhaltung",
+  "offline.type_hint": "Nachricht schreiben"
 }

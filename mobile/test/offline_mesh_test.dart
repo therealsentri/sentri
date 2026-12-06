@@ -4,6 +4,7 @@ import 'package:sentri/core/storage/key_value_store.dart';
 import 'package:sentri/features/offline/offline_mesh.dart';
 import 'package:sentri/features/offline/offline_message.dart';
 import 'package:sentri/features/offline/offline_transport.dart';
+import 'package:sentri/features/offline/satellite_transport.dart';
 
 /// Pretends to be several phones with controllable range. Each device registers
 /// the callback the mesh gives its transport, so messages, acks and relays
@@ -149,4 +150,65 @@ void main() {
     await _settle();
     expect(await CrashLog.takeLastCrash(), contains('something actually broke'));
   });
+
+  test('satellite transport: nothing is claimed while no gateway is paired', () async {
+    final satellite = SatelliteTransport();
+    final mesh = OfflineMesh(
+      store: OfflineMessageStore(MemoryKeyValueStore()),
+      deviceName: 'sat-solo',
+      transports: [UnavailableTransport(), satellite],
+    );
+    await mesh.start();
+    final m = await mesh.send('uplink me');
+    expect(m.status, OfflineDelivery.queued); // honest: the satellite never got it
+    expect(satellite.isAvailable, isFalse);
+    expect(mesh.hasTransport, isFalse);
+    expect(mesh.satelliteStatus, contains('Not supported'));
+    await mesh.stop();
+  });
+
+  test('satellite transport: a paired provider accepts the payload and the mesh marks it sent', () async {
+    final provider = _CapturingSatellite();
+    final satellite = SatelliteTransport(provider: provider);
+    final mesh = OfflineMesh(
+      store: OfflineMessageStore(MemoryKeyValueStore()),
+      deviceName: 'uplink',
+      transports: [UnavailableTransport(), satellite],
+    );
+    mesh.replaceTransports([UnavailableTransport(), satellite]);
+    await mesh.start();
+    final m = await mesh.send('pass over now');
+    await _settle();
+    expect(provider.transmitted, hasLength(1));
+    expect(m.status, OfflineDelivery.sent); // handed over, receipt still awaited
+    await mesh.stop();
+  });
+
+  test('a message that arrives while the app is closed raises the incoming callback', () async {
+    final hub = MeshHub();
+    final a = await _device('A', hub);
+    final seen = <OfflineMessage>[];
+    a.onIncomingMessage = seen.add;
+    final b = await _device('B', hub);
+    await b.send('ping from B');
+    await _settle();
+    expect(seen.any((x) => x.body == 'ping from B'), isTrue);
+    await a.stop();
+    await b.stop();
+  });
+}
+
+class _CapturingSatellite implements SatelliteProvider {
+  final List<OfflineMessage> transmitted = [];
+  @override
+  String get name => 'Fake satellite';
+  @override
+  bool get isAvailable => true;
+  @override
+  Future<bool> transmit(OfflineMessage message) async {
+    transmitted.add(message);
+    return true;
+  }
+  @override
+  Stream<OfflineMessage> get incoming => const Stream.empty();
 }

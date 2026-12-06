@@ -448,5 +448,12 @@
   "offline.delivered": "전달됨",
   "offline.relayed": "릴레이됨",
   "offline.failed": "실패",
-  "offline.honesty": "기기가 실제로 받은 메시지만 전달됨으로 표시됩니다. 위성 메시지는 장비와 사업자가 필요하며 여기서는 지원되지 않습니다."
+  "offline.honesty": "기기가 실제로 받은 메시지만 전달됨으로 표시됩니다. 위성 메시지는 장비와 사업자가 필요하며 여기서는 지원되지 않습니다.",
+  "offline.chats": "채팅",
+  "offline.no_chats": "아직 대화가 없습니다",
+  "offline.everyone": "모두",
+  "offline.peer_hint": "주변 전화 이름",
+  "offline.new_chat": "새 채팅",
+  "offline.no_messages": "이 대화에 아직 메시지가 없습니다",
+  "offline.type_hint": "메시지 입력"
 }

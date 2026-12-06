@@ -448,5 +448,12 @@
   "offline.delivered": "Tersampaikan",
   "offline.relayed": "Diteruskan",
   "offline.failed": "Gagal",
-  "offline.honesty": "Pesan hanya ditandai tersampaikan jika benar-benar diterima. Pesan satelit butuh perangkat dan penyedia; tidak tersedia di sini."
+  "offline.honesty": "Pesan hanya ditandai tersampaikan jika benar-benar diterima. Pesan satelit butuh perangkat dan penyedia; tidak tersedia di sini.",
+  "offline.chats": "Obrolan",
+  "offline.no_chats": "Belum ada percakapan",
+  "offline.everyone": "Semua orang",
+  "offline.peer_hint": "Nama ponsel di dekatmu",
+  "offline.new_chat": "Obrolan baru",
+  "offline.no_messages": "Belum ada pesan di percakapan ini",
+  "offline.type_hint": "Tulis pesan"
 }

@@ -3,10 +3,8 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'core/crash_log.dart';
 import 'core/emergency.dart';
 import 'core/updater.dart';
 import 'core/theme.dart';
@@ -73,7 +71,6 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _updater = AppUpdater(widget.services.store);
     unawaited(_checkUpdate());
-    unawaited(_offerCrashReport());
     widget.services.sos.addListener(_onSos);
     unawaited(PremiumState.refresh()); // heal a stale/empty trial answer at startup
     Future<void>.delayed(const Duration(milliseconds: 400), () {
@@ -115,72 +112,6 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
               } catch (_) {}
             },
             child: const Text('Update'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// If the previous run ended in a crash — Dart or native — offer to share the
-  /// report. One honest report beats a hundred guesses: the stack names the
-  /// exact line, and the fix follows from it.
-  Future<void> _offerCrashReport() async {
-    final parts = <String>[];
-    // Read WITHOUT clearing first: if an alert is on screen (where the dialog
-    // must not appear), the reports stay put for the next open.
-    final dart = await CrashLog.takeLastCrash(clear: false);
-    if (dart != null) parts.add(dart);
-    try {
-      final native = await widget.services.bridge.lastNativeCrash(clear: false);
-      if (native != null) parts.add(native);
-    } catch (_) {}
-    // ApplicationExitInfo: the one record that survives a SIGNAL crash in
-    // native code (SIGSEGV/SIGABRT), which no exception handler ever sees.
-    try {
-      final exits = await widget.services.bridge.exitInfo();
-      final interesting = exits.where((e) => const {3, 4, 5, 6, 7, 8}.contains(e['reason'])).toList();
-      final lastShown = int.tryParse(await widget.services.store.read('crash.exitinfo.lastts') ?? '') ?? 0;
-      final fresh = interesting.where((e) => ((e['timestamp'] as int) / 1000) > lastShown).toList();
-      if (fresh.isNotEmpty) {
-        const names = {3: 'LOW_MEMORY', 4: 'CRASH', 5: 'CRASH_NATIVE', 6: 'ANR', 7: 'INIT_FAILURE', 8: 'SIGNALED'};
-        final buffer = StringBuffer();
-        for (final e in fresh) {
-          final when = DateTime.fromMillisecondsSinceEpoch(e['timestamp'] as int).toIso8601String();
-          buffer.write('$when [${names[e['reason']] ?? 'EXIT-${e['reason']}'}] ${e['description']}\n');
-        }
-        parts.add(buffer.toString().trim());
-        final newest = fresh.map((e) => e['timestamp'] as int).reduce((a, b) => a > b ? a : b);
-        // Timestamps come in milliseconds; dedupe on whole seconds so the same
-        // event is offered exactly once.
-        await widget.services.store.write('crash.exitinfo.lastts', '${(newest / 1000).floor()}');
-      }
-    } catch (_) {}
-    if (parts.isEmpty || !mounted) return;
-    if (widget.services.sos.phase != SosPhase.idle) return; // never over an alert
-    // The report is being shown now: consume both notebooks.
-    try {
-      await CrashLog.takeLastCrash();
-      await widget.services.bridge.lastNativeCrash(clear: true);
-    } catch (_) {}
-    final report = parts.join('\n\n');
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Sentri had a problem last time'),
-        content: const Text(
-          'Share the technical report and the fix goes straight to the team. Nothing personal is included.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Ignore'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              unawaited(Share.share('Sentri crash report:\n\n$report'));
-            },
-            child: const Text('Share report'),
           ),
         ],
       ),

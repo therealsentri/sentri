@@ -448,5 +448,12 @@
   "offline.delivered": "İletildi",
   "offline.relayed": "Aktarıldı",
   "offline.failed": "Başarısız",
-  "offline.honesty": "Bir mesaj ancak bir cihaz gerçekten aldıysa iletilmiş sayılır. Uydu mesajlaşması donanım ve sağlayıcı gerektirir; burada mevcut değil."
+  "offline.honesty": "Bir mesaj ancak bir cihaz gerçekten aldıysa iletilmiş sayılır. Uydu mesajlaşması donanım ve sağlayıcı gerektirir; burada mevcut değil.",
+  "offline.chats": "Sohbetler",
+  "offline.no_chats": "Henüz sohbet yok",
+  "offline.everyone": "Herkes",
+  "offline.peer_hint": "Yakındaki telefonun adı",
+  "offline.new_chat": "Yeni sohbet",
+  "offline.no_messages": "Bu sohbette henüz mesaj yok",
+  "offline.type_hint": "Bir mesaj yazın"
 }

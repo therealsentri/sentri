@@ -448,5 +448,12 @@
   "offline.delivered": "Don deliver",
   "offline.relayed": "Don relay",
   "offline.failed": "E fail",
-  "offline.honesty": "Na only message wey device really receive we go mark as delivered. Satellite message need satellite hardware and provider; e no dey here."
+  "offline.honesty": "Na only message wey device really receive we go mark as delivered. Satellite message need satellite hardware and provider; e no dey here.",
+  "offline.chats": "Chats",
+  "offline.no_chats": "No any conversation yet",
+  "offline.everyone": "Everybody",
+  "offline.peer_hint": "Name of di phone wey dey near you",
+  "offline.new_chat": "New chat",
+  "offline.no_messages": "No message dey inside dis conversation yet",
+  "offline.type_hint": "Type message"
 }

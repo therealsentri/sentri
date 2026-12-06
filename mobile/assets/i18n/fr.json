@@ -448,5 +448,12 @@
   "offline.delivered": "Livré",
   "offline.relayed": "Relayé",
   "offline.failed": "Échoué",
-  "offline.honesty": "Un message n'est marqué livré que si un appareil l'a vraiment reçu. La messagerie par satellite demande un matériel et un fournisseur ; indisponible ici."
+  "offline.honesty": "Un message n'est marqué livré que si un appareil l'a vraiment reçu. La messagerie par satellite demande un matériel et un fournisseur ; indisponible ici.",
+  "offline.chats": "Discussions",
+  "offline.no_chats": "Aucune conversation pour l'instant",
+  "offline.everyone": "Tout le monde",
+  "offline.peer_hint": "Nom du téléphone à proximité",
+  "offline.new_chat": "Nouvelle discussion",
+  "offline.no_messages": "Aucun message dans cette conversation pour l'instant",
+  "offline.type_hint": "Écrivez un message"
 }

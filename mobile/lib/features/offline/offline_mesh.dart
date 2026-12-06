@@ -10,34 +10,65 @@ import 'offline_transport.dart';
 /// if one is unavailable the others still work, and nothing pretends to have
 /// delivered a message that never left the phone.
 ///
-/// Satellite is deliberately NOT claimed: it needs satellite hardware and a
-/// provider account. The UI says so plainly (see [satelliteStatus]).
+/// Satellite mode (v82) is honestly gated: it works through a paired gateway
+/// (a MeshSat-style Iridium node), and until one is attached nothing is
+/// claimed - the messages simply wait in the queue (see [satelliteStatus]).
 class OfflineMesh extends ChangeNotifier {
   OfflineMesh({
     required this.store,
     required this.deviceName,
     List<OfflineTransport>? transports,
     this.maxHops = 4,
+    this.onIncomingMessage,
   }) : _transports = transports ?? const <OfflineTransport>[];
 
   final OfflineMessageStore store;
   final String deviceName;
   final int maxHops;
+
+  /// Called with every message that arrives over any transport, so the shell can
+  /// post a notification the way other messaging apps do when the app is not open.
+  void Function(OfflineMessage message)? onIncomingMessage;
   List<OfflineTransport> _transports; // replaceable at runtime (tests, settings)
   final List<OfflineMessage> messages = <OfflineMessage>[];
   final List<String> peers = <String>[];
   final Set<String> _seen = <String>{};
   bool _started = false;
 
-  /// Shown next to the transport controls. No fake: satellite is only ever
-  /// available once a real provider integration supplies a transport.
+  /// Shown next to the transport controls. No fake: satellite mode is real
+  /// once a gateway is paired (a MeshSat-style Iridium node), and until then
+  /// the queue holds the messages without claiming anything left the phone.
   String get satelliteStatus =>
-      'Satellite messaging needs satellite hardware and a provider account. Not supported on this phone.';
+      'Satellite mode needs a paired satellite gateway (for example a MeshSat node using Iridium SBD). Messages wait in the queue and are never marked sent until the gateway accepts them. Without a gateway it is Not supported on this phone.';
 
   bool get started => _started;
   bool get hasTransport => _transports.any((t) => t.isAvailable);
   String get transportLabel => _transports.where((t) => t.isAvailable).map((t) => t.name).join(' + ');
   List<OfflineMessage> get pending => messages.where((m) => !m.settled && !m.isAck).toList();
+
+  /// Conversations, newest message first. Every device is its own chat; the
+  /// open thread is where an emergency broadcast is written.
+  List<String> get threads {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final m in messages) {
+      if (m.isAck || m.origin != null) continue;
+      final t = m.thread.isEmpty ? 'broadcast' : m.thread;
+      if (seen.add(t)) out.add(t);
+    }
+    return out;
+  }
+
+  List<OfflineMessage> messagesIn(String thread) {
+    final list = messages.where((m) => !m.isAck && m.origin == null && (m.thread.isEmpty ? 'broadcast' : m.thread) == thread).toList();
+    list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return list;
+  }
+
+  String lastIn(String thread) {
+    final list = messagesIn(thread);
+    return list.isEmpty ? '' : list.last.body;
+  }
 
   Future<void> start() async {
     if (_started) return;
@@ -92,7 +123,7 @@ class OfflineMesh extends ChangeNotifier {
   }
 
   /// Creates a message, remembers it, and tries every transport in order.
-  Future<OfflineMessage> send(String body, {String kind = 'text', String recipient = ''}) async {
+  Future<OfflineMessage> send(String body, {String kind = 'text', String recipient = '', String thread = 'broadcast'}) async {
     final m = OfflineMessage(
       id: '${deviceName}-${DateTime.now().microsecondsSinceEpoch}',
       body: body.trim(),
@@ -100,6 +131,7 @@ class OfflineMesh extends ChangeNotifier {
       kind: kind,
       sender: deviceName,
       recipient: recipient,
+      thread: thread,
     );
     messages.insert(0, m);
     _seen.add(m.id);
@@ -144,6 +176,7 @@ class OfflineMesh extends ChangeNotifier {
     if (_seen.contains(key)) return;
     _seen.add(key);
     _seen.add(wire.id);
+    onIncomingMessage?.call(wire);
     if (wire.isAck) {
       final i = messages.indexWhere((m) => m.id == wire.recipient);
       if (i >= 0) {
@@ -165,6 +198,7 @@ class OfflineMesh extends ChangeNotifier {
         kind: wire.kind,
         sender: wire.sender,
         recipient: wire.recipient,
+        thread: wire.thread.isEmpty ? (wire.sender.isEmpty ? 'broadcast' : wire.sender) : wire.thread,
         origin: key,
         status: OfflineDelivery.relayed,
         hops: wire.hops + 1,

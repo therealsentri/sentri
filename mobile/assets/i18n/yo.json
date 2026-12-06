@@ -448,5 +448,12 @@
   "offline.delivered": "A ti dé",
   "offline.relayed": "A ti gbé",
   "offline.failed": "Kò ṣeé ṣe",
-  "offline.honesty": "Ọ̀rọ̀ nìkan ni a ṣe àmì pé ó dé tí ẹ̀rọ bá gbaa gangan. Ọ̀rọ̀ satelaiti nilo ohun èlò àti ilé-iṣẹ́; kò sí níbẹ̀."
+  "offline.honesty": "Ọ̀rọ̀ nìkan ni a ṣe àmì pé ó dé tí ẹ̀rọ bá gbaa gangan. Ọ̀rọ̀ satelaiti nilo ohun èlò àti ilé-iṣẹ́; kò sí níbẹ̀.",
+  "offline.chats": "Ìjíròrò",
+  "offline.no_chats": "Kò sí ìjíròrò tìí",
+  "offline.everyone": "Gbogbo ẹni",
+  "offline.peer_hint": "Orúkọ fóònù tó wà ní ẹ̀gbẹ́",
+  "offline.new_chat": "Ìjíròrò tuntun",
+  "offline.no_messages": "Kò sí ọ̀rọ̀ kankan ní ìjíròrò yìí tìí",
+  "offline.type_hint": "Kọ ọ̀rọ̀ kan"
 }

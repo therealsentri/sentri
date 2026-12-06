@@ -448,5 +448,12 @@
   "offline.delivered": "Imefika",
   "offline.relayed": "Imepelekwa",
   "offline.failed": "Imeshindwa",
-  "offline.honesty": "Ujumbe huwekwa kuwa umefika tu kama kifaa kilipokea kweli. Ujumbe wa satelaiti unahitaji vifaa na kampuni; haupatikani hapa."
+  "offline.honesty": "Ujumbe huwekwa kuwa umefika tu kama kifaa kilipokea kweli. Ujumbe wa satelaiti unahitaji vifaa na kampuni; haupatikani hapa.",
+  "offline.chats": "Mazungumzo",
+  "offline.no_chats": "Hakuna mazungumzo bado",
+  "offline.everyone": "Kila mtu",
+  "offline.peer_hint": "Jina la simu ya karibu",
+  "offline.new_chat": "Mazungumzo mapya",
+  "offline.no_messages": "Hakuna ujumbe kwenye mazungumzo hii bado",
+  "offline.type_hint": "Andika ujumbe"
 }

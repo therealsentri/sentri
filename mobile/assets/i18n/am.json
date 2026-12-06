@@ -448,5 +448,12 @@
   "offline.delivered": "ደርሷል",
   "offline.relayed": "ተላልፏል",
   "offline.failed": "አልተሳካም",
-  "offline.honesty": "መሣሪያ በእርግጥ ከተቀበለ ብቻ ነው \"ደርሷል\" ተብሎ የሚቆጠረው። የሳተላይት መልእክት መሣሪያና አገልግሎት ሰጪ ይፈልጋል፤ እዚህ አይገኝም።"
+  "offline.honesty": "መሣሪያ በእርግጥ ከተቀበለ ብቻ ነው \"ደርሷል\" ተብሎ የሚቆጠረው። የሳተላይት መልእክት መሣሪያና አገልግሎት ሰጪ ይፈልጋል፤ እዚህ አይገኝም።",
+  "offline.chats": "ውይይቶች",
+  "offline.no_chats": "እስካሁን ውይይት የለም",
+  "offline.everyone": "ሁሉም",
+  "offline.peer_hint": "የቅርብ ስልክ ስም",
+  "offline.new_chat": "አዲስ ውይይት",
+  "offline.no_messages": "እስካሁን በዚህ ውይይት መልእክት የለም",
+  "offline.type_hint": "መልእክት ይጻፉ"
 }

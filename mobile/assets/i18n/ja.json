@@ -448,5 +448,12 @@
   "offline.delivered": "配信済み",
   "offline.relayed": "中継済み",
   "offline.failed": "失敗",
-  "offline.honesty": "相手の端末が実際に受け取ったメッセージだけが「配信済み」になります。衛星メッセージには専用機器と事業者が必要で、ここでは利用できません。"
+  "offline.honesty": "相手の端末が実際に受け取ったメッセージだけが「配信済み」になります。衛星メッセージには専用機器と事業者が必要で、ここでは利用できません。",
+  "offline.chats": "チャット",
+  "offline.no_chats": "まだ会話がありません",
+  "offline.everyone": "全員",
+  "offline.peer_hint": "近くの電話の名前",
+  "offline.new_chat": "新しいチャット",
+  "offline.no_messages": "この会話にはまだメッセージがありません",
+  "offline.type_hint": "メッセージを入力"
 }

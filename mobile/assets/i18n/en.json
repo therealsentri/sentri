@@ -448,5 +448,12 @@
   "offline.delivered": "Delivered",
   "offline.relayed": "Relayed",
   "offline.failed": "Failed",
-  "offline.honesty": "Only messages that a device actually received are marked delivered. Satellite messaging needs satellite hardware and a provider account; it is not available here."
+  "offline.honesty": "Only messages that a device actually received are marked delivered. Satellite messaging needs satellite hardware and a provider account; it is not available here.",
+  "offline.chats": "Chats",
+  "offline.no_chats": "No conversations yet",
+  "offline.everyone": "Everyone",
+  "offline.peer_hint": "Name of the phone nearby",
+  "offline.new_chat": "New chat",
+  "offline.no_messages": "No messages in this conversation yet",
+  "offline.type_hint": "Type a message"
 }

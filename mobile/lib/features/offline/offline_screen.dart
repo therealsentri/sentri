@@ -7,9 +7,10 @@ import '../../core/widgets/flat.dart';
 import 'offline_mesh.dart';
 import 'offline_message.dart';
 
-/// The offline message section. Honest about what each method can do: Nearby
-/// (Bluetooth / Wi-Fi Direct) works here and now, SMS is the emergency rail,
-/// and satellite is shown as unavailable instead of faking a send.
+/// The offline message section: a real chat, not a status list. Messages are
+/// grouped into conversations with the people around you and survive a restart.
+/// Honest about each transport: Nearby (Bluetooth / Wi-Fi Direct) is real, SMS
+/// is the emergency rail, and satellite is shown as unavailable.
 class OfflineScreen extends StatefulWidget {
   const OfflineScreen({super.key, required this.mesh, required this.i18n});
   final OfflineMesh mesh;
@@ -20,7 +21,9 @@ class OfflineScreen extends StatefulWidget {
 }
 
 class _OfflineScreenState extends State<OfflineScreen> {
-  final TextEditingController _text = TextEditingController();
+  String? _thread;
+  final TextEditingController _chat = TextEditingController();
+  final TextEditingController _peer = TextEditingController();
 
   @override
   void initState() {
@@ -35,7 +38,8 @@ class _OfflineScreenState extends State<OfflineScreen> {
   @override
   void dispose() {
     widget.mesh.removeListener(_changed);
-    _text.dispose();
+    _chat.dispose();
+    _peer.dispose();
     super.dispose();
   }
 
@@ -55,119 +59,197 @@ class _OfflineScreenState extends State<OfflineScreen> {
         OfflineDelivery.queued => Colors.grey,
       };
 
-  Future<void> _send() async {
-    final body = _text.text.trim();
+  Future<void> _send(String thread) async {
+    final body = _chat.text.trim();
     if (body.isEmpty) return;
-    _text.clear();
-    await widget.mesh.send(body);
+    _chat.clear();
+    await widget.mesh.send(body, thread: thread);
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _statusCard(BuildContext context) {
     final t = widget.i18n.t;
     final m = widget.mesh;
     final available = m.hasTransport;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(available ? Icons.bluetooth_connected : Icons.bluetooth_disabled,
+              color: available ? const Color(0xFF1E9E56) : Colors.grey),
+          const SizedBox(width: 10),
+          Expanded(child: Text(available ? m.transportLabel : t('offline.none'), style: const TextStyle(fontWeight: FontWeight.w700))),
+        ]),
+        const SizedBox(height: 10),
+        Text(t('offline.devices', {'n': '${m.peers.length}'})),
+        if (m.peers.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(m.peers.join(' · '), style: TextStyle(fontSize: 12, color: Flat.muted(context))),
+          ),
+        const SizedBox(height: 12),
+        Text(m.satelliteStatus, style: TextStyle(fontSize: 12.5, color: Flat.muted(context))),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                if (m.started) await m.stop(); else await m.start();
+              },
+              icon: Icon(m.started ? Icons.power_settings_new : Icons.power),
+              label: Text(m.started ? t('offline.stop') : t('offline.start')),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => unawaited(m.retryPending()),
+              icon: const Icon(Icons.send_and_archive),
+              label: Text(t('offline.retry')),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _chatList(BuildContext context) {
+    final t = widget.i18n.t;
+    final m = widget.mesh;
+    final threads = m.threads;
     return FlatPage(
       title: t('offline.title'),
       subtitle: t('offline.subtitle'),
       onRefresh: m.retryPending,
       children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(available ? Icons.bluetooth_connected : Icons.bluetooth_disabled,
-                  color: available ? const Color(0xFF1E9E56) : Colors.grey),
-              const SizedBox(width: 10),
-              Expanded(child: Text(available ? m.transportLabel : t('offline.none'), style: const TextStyle(fontWeight: FontWeight.w700))),
-            ]),
-            const SizedBox(height: 10),
-            Text(t('offline.devices', {'n': '${m.peers.length}'})),
-            if (m.peers.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(m.peers.join(' · '), style: TextStyle(fontSize: 12, color: Flat.muted(context))),
-              ),
-            const SizedBox(height: 12),
-            Text(m.satelliteStatus, style: TextStyle(fontSize: 12.5, color: Flat.muted(context))),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    if (m.started) await m.stop(); else await m.start();
-                  },
-                  icon: Icon(m.started ? Icons.power_settings_new : Icons.power),
-                  label: Text(m.started ? t('offline.stop') : t('offline.start')),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => unawaited(m.retryPending()),
-                  icon: const Icon(Icons.send_and_archive),
-                  label: Text(t('offline.retry')),
-                ),
-              ),
-            ]),
-          ]),
-        ),
+        _statusCard(context),
         const SizedBox(height: 22),
-        Text(t('offline.messages'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        Row(children: [
+          Icon(Icons.chat_bubble_outline, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 8),
+          Text(t('offline.chats'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        ]),
         const SizedBox(height: 10),
-        if (m.messages.isEmpty)
+        if (threads.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 18),
-            child: Text(t('offline.empty'), style: TextStyle(color: Flat.muted(context))),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(t('offline.no_chats'), style: TextStyle(color: Flat.muted(context))),
           )
         else
-          for (final msg in m.messages)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                border: Border.all(color: _colour(msg.status).withValues(alpha: 0.35)),
-                borderRadius: BorderRadius.circular(14),
+          for (final thread in threads)
+            Card(
+              child: ListTile(
+                leading: CircleAvatar(
+                  child: Icon(thread == 'broadcast' ? Icons.campaign_outlined : Icons.person_outline, size: 19),
+                ),
+                title: Text(thread == 'broadcast' ? t('offline.everyone') : thread,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(m.lastIn(thread), maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => setState(() => _thread = thread),
               ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Icon(msg.isEmergency ? Icons.warning_amber_rounded : msg.isAck ? Icons.check_circle_outline : Icons.message_outlined,
-                      size: 17, color: _colour(msg.status)),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(msg.sender.isEmpty ? msg.id : msg.sender, style: const TextStyle(fontWeight: FontWeight.w700))),
-                  Text(_status(msg.status), style: TextStyle(fontSize: 11.5, color: _colour(msg.status))),
-                ]),
-                if (msg.body.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(msg.body),
-                ],
-                const SizedBox(height: 6),
-                Text('${msg.createdAt.toLocal().toString().substring(0, 16)} · ${msg.hops} hop(s)',
-                    style: TextStyle(fontSize: 11, color: Flat.muted(context))),
-              ]),
             ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
         TextField(
-          controller: _text,
-          maxLines: 3,
+          controller: _peer,
           decoration: InputDecoration(
-            hintText: t('offline.hint'),
+            labelText: t('offline.peer_hint'),
             border: const OutlineInputBorder(),
           ),
         ),
-        const SizedBox(height: 10),
-        FilledButton.icon(
-          onPressed: () => unawaited(_send()),
-          icon: const Icon(Icons.send),
-          label: Text(t('offline.send')),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: () {
+            final name = _peer.text.trim();
+            if (name.isEmpty) return;
+            _peer.clear();
+            setState(() => _thread = name);
+          },
+          icon: const Icon(Icons.add_comment_outlined),
+          label: Text(t('offline.new_chat')),
         ),
         const SizedBox(height: 8),
         Text(t('offline.honesty'), style: TextStyle(fontSize: 11.5, color: Flat.muted(context))),
       ],
     );
   }
+
+  Widget _conversation(BuildContext context) {
+    final t = widget.i18n.t;
+    final m = widget.mesh;
+    final thread = _thread!;
+    final list = m.messagesIn(thread);
+    return Scaffold(
+      appBar: AppBar(
+        leading: BackButton(onPressed: () => setState(() => _thread = null)),
+        title: Text(thread == 'broadcast' ? t('offline.everyone') : thread),
+      ),
+      body: SafeArea(
+        child: Column(children: [
+          Expanded(
+            child: list.isEmpty
+                ? Center(child: Text(t('offline.no_messages'), style: TextStyle(color: Flat.muted(context))))
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    itemCount: list.length,
+                    itemBuilder: (context, i) {
+                      final msg = list[i];
+                      final mine = msg.sender == m.deviceName;
+                      return Align(
+                        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+                          decoration: BoxDecoration(
+                            color: mine ? const Color(0xFF0E08A3) : Theme.of(context).colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            if (!mine)
+                              Text(msg.sender, style: TextStyle(fontSize: 10.5, color: Flat.muted(context))),
+                            Text(msg.body, style: TextStyle(color: mine ? Colors.white : null)),
+                            const SizedBox(height: 3),
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              Text(msg.createdAt.toLocal().toString().substring(11, 16),
+                                  style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : Flat.muted(context))),
+                              const SizedBox(width: 6),
+                              Text(_status(msg.status),
+                                  style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : _colour(msg.status))),
+                            ]),
+                          ]),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _chat,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => unawaited(_send(thread)),
+                  decoration: InputDecoration(hintText: t('offline.type_hint'), border: const OutlineInputBorder()),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () => unawaited(_send(thread)),
+                child: const Icon(Icons.send),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => _thread == null ? _chatList(context) : _conversation(context);
 }

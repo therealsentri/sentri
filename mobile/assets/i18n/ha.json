@@ -448,5 +448,12 @@
   "offline.delivered": "An isar",
   "offline.relayed": "An tura",
   "offline.failed": "Ya kasa",
-  "offline.honesty": "Ana kiran saƙo a isar ne kawai idan na'ura ya karɓe shi da gaske. Saƙon tauraron dan adam yana buƙatar kayan aiki da kamfani; ba ya nan."
+  "offline.honesty": "Ana kiran saƙo a isar ne kawai idan na'ura ya karɓe shi da gaske. Saƙon tauraron dan adam yana buƙatar kayan aiki da kamfani; ba ya nan.",
+  "offline.chats": "Tattaunawa",
+  "offline.no_chats": "Babu tattaunawa tukuna",
+  "offline.everyone": "Kowa",
+  "offline.peer_hint": "Sunan wayar da ke kusa",
+  "offline.new_chat": "Sabuwar tattaunawa",
+  "offline.no_messages": "Babu saƙo a wannan tattaunawa tukuna",
+  "offline.type_hint": "Rubuta saƙo"
 }
