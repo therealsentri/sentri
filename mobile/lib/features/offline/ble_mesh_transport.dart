@@ -80,7 +80,7 @@ class BleMeshTransport implements OfflineTransport {
       final adv = await Permission.bluetoothAdvertise.request();
       final conn = await Permission.bluetoothConnect.request();
       if (scan.isDenied || adv.isDenied || conn.isDenied) return;
-      await FlutterBluePlus.setOptions(logLevel: LogLevel.none);
+      FlutterBluePlus.setLogLevel(LogLevel.none);
       // Advertise our own wire chunks; a central that already knows us just
       // reads the payload straight out of the announcement.
       _peripheral ??= FlutterBlePeripheral();
@@ -88,11 +88,12 @@ class BleMeshTransport implements OfflineTransport {
       // And scan for others: every announcement chunk reassembles when complete.
       _scan ??= FlutterBluePlus.scanResults.listen((results) {
         for (final r in results) {
-          final name = r.advertisementData.advName;
-          if (name.isNotEmpty) _onFound?.call(name);
+          final raw = r.advertisementData.advName;
+          final label = raw ?? '';
+          if (label.isNotEmpty) _onFound?.call(label);
           final msd = r.advertisementData.manufacturerData[companyId];
           if (msd == null || msd.isEmpty) continue;
-          _consume(msd, name ?? '');
+          _consume(msd, label);
         }
       }, onError: (e) => debugPrint('ble scan error: $e'));
       await FlutterBluePlus.startScan(timeout: scanWindow, androidUsesFineLocation: false);
