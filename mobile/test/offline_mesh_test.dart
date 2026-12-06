@@ -180,7 +180,8 @@ void main() {
     final m = await mesh.send('pass over now');
     await _settle();
     expect(provider.transmitted, hasLength(1));
-    expect(m.status, OfflineDelivery.sent); // handed over, receipt still awaited
+    // The mesh's own record is the truth: handed over, receipt still awaited.
+    expect(mesh.messages.firstWhere((x) => x.id == m.id).status, OfflineDelivery.sent);
     await mesh.stop();
   });
 

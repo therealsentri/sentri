@@ -585,7 +585,7 @@ Future<void> showOfflineChatNote(String from, String body, {bool emergency = fal
       from.isEmpty ? 'Sentri' : from,
       text,
       emergency
-          ? const NotificationDetails(
+          ? NotificationDetails(
               android: AndroidNotificationDetails(
                 'sentri_offline_chat',
                 'Offline messages',
@@ -595,7 +595,7 @@ Future<void> showOfflineChatNote(String from, String body, {bool emergency = fal
                 enableVibration: true,
                 vibrationPattern: _alarmPattern,
               ),
-              iOS: DarwinNotificationDetails(interruptionLevel: InterruptionLevel.critical),
+              iOS: const DarwinNotificationDetails(interruptionLevel: InterruptionLevel.critical),
             )
           : NotificationDetails(
               android: AndroidNotificationDetails(
