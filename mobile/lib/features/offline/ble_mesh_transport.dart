@@ -165,7 +165,7 @@ class BleMeshTransport implements OfflineTransport {
     return announced >= total;
   }
 
-  void _consume(Uint8List data, String fromName) {
+  void _consume(List<int> data, String fromName) {
     if (data.length < 6) return;
     final hash = data[0] | (data[1] << 8) | (data[2] << 16);
     final seq = data[3];

@@ -104,7 +104,7 @@ class UdpLanTransport implements OfflineTransport {
     _started = false;
     try {
       await _sub?.cancel();
-      await _socket?.close();
+      _socket?.close();
     } catch (_) {}
     _sub = null;
     _socket = null;
