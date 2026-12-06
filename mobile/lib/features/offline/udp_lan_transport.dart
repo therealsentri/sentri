@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -114,7 +115,7 @@ class UdpLanTransport implements OfflineTransport {
     if (!_started) return false;
     final socket = _socket;
     if (socket == null) return false;
-    final data = utf8.encode(jsonEncode(message.toWire()));
+    final data = Uint8List.fromList(utf8.encode(jsonEncode(message.toWire())));
     bool left = false;
     for (var r = 0; r < repeats; r++) {
       for (final addr in _broadcasts) {

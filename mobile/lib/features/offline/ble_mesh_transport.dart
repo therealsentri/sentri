@@ -150,7 +150,7 @@ class BleMeshTransport implements OfflineTransport {
             serviceUuid: 'bf27730d-860a-4e09-889c-2d8b6a9e0fe7',
             localName: advertiseName,
             manufacturerId: companyId,
-            manufacturerData: data.toBytes(),
+            manufacturerData: Uint8List.fromList(data.toBytes()),
           ),
         );
         announced++;
