@@ -33,6 +33,11 @@ import { registerInboxRoutes } from './modules/inbox/routes.js';
 import { MemoryInbox } from './modules/inbox/memory-inbox.js';
 import { PgInbox } from './modules/inbox/pg-inbox.js';
 import type { InboxStore } from './modules/inbox/types.js';
+import { ChatService } from './modules/chat/service.js';
+import { registerChatRoutes } from './modules/chat/routes.js';
+import { MemoryChat } from './modules/chat/memory-chat.js';
+import type { ChatStore } from './modules/chat/types.js';
+import { PgChat } from './modules/chat/pg-chat.js';
 import { MemoryShares } from './modules/share/memory-share.js';
 import { PgShares } from './modules/share/pg-share.js';
 import { registerShareRoutes } from './modules/share/routes.js';
@@ -94,6 +99,8 @@ let shareStore: ShareStore;
 let bull: BullScheduler | undefined;
 const fc = new FieldCrypto(env.DATA_KEY ?? '00'.repeat(32), env.PHONE_HMAC_KEY ?? '11'.repeat(32));
 let memoryStore: MemorySosStore | undefined;
+// v85: the chat post office.Memory when no database (dev), Postgres in production.
+let chatStore: ChatStore;
 
 if (env.STORE === 'postgres') {
   pool = createPool(env.DATABASE_URL!);
@@ -102,6 +109,7 @@ if (env.STORE === 'postgres') {
   const repo = new PgUserRepo(pool, fc, clock);
   store = new PgSosStore(pool, fc);
   inboxStore = new PgInbox(pool, fc);
+  chatStore = new PgChat(pool, fc);
   shareStore = new PgShares(pool);
   audit = new PgAudit(pool, clock);
   directory = new PgDirectory(pool);
@@ -119,6 +127,9 @@ if (env.STORE === 'postgres') {
   memoryStore = new MemorySosStore();
   store = memoryStore;
   inboxStore = new MemoryInbox(memoryStore);
+  const chat = new MemoryChat();
+  chat.addChatLink('demo-user', 'c1', 'demo-user-c1', 'Ada');
+  chatStore = chat;
   shareStore = new MemoryShares();
   audit = new HashChainAudit(clock);
   // Empty on purpose: entries must come from verified official sources.
@@ -198,6 +209,9 @@ const shareService = new ShareService(store, inboxStore, shareStore, push, {
   log,
 });
 setInterval(() => void shareService.expireDue().catch((e) => log.error({ err: e instanceof Error ? e.message : 'unknown' }, 'share expiry failed')), 60_000).unref();
+// Chat keeps 90 days (its own purge_after); a daily sweep prunes it.
+const chatService = new ChatService(chatStore, push, { clock, newId: randomUUID, log });
+setInterval(() => void chatStore.purge(clock()).catch((e) => log.error({ err: e instanceof Error ? e.message : 'unknown' }, 'chat purge failed')), 3_600_000).unref();
 bull?.start(engineJobHandler(engine));
 
 const pepper = Buffer.from(env.PIN_PEPPER, 'utf8');
@@ -316,6 +330,15 @@ registerShareRoutes(app, {
   limiter: new FixedWindowLimiter(60, 60_000, clock),
   updateLimiter: new FixedWindowLimiter(120, 60_000, clock),
   clock,
+});
+
+// v85: chat between accepted contacts. A generous limit — chat is normal
+// conversation, not an emergency channel — but still bounded.
+registerChatRoutes(app, {
+  service: chatService,
+  authenticate: async (req) => auth.userId(req),
+  limiter: new FixedWindowLimiter(90, 60_000, clock),
+  ackLimiter: new FixedWindowLimiter(120, 60_000, clock),
 });
 
 // The website's alert subscriptions (Web Push). Only possible with Postgres,

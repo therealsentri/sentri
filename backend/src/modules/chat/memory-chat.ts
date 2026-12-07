@@ -1,0 +1,69 @@
+import type { ChatMessage, ChatStore } from './types.js';
+
+/** In-memory chat store: unit tests and the dev seed (no Postgres required). */
+export class MemoryChat implements ChatStore {
+  /** userId -> name, so threads carry a display name without a users table. */
+  names = new Map<string, string>();
+  /** userId -> the accepted-contact map: contactId -> peer userId. */
+  links = new Map<string, Map<string, string>>();
+  messages: ChatMessage[] = [];
+
+  addChatLink(ownerId: string, contactId: string, peerId: string, peerName?: string) {
+    const m = this.links.get(ownerId) ?? new Map();
+    m.set(contactId, peerId);
+    this.links.set(ownerId, m);
+    if (peerName) this.names.set(peerId, peerName);
+  }
+
+  async peerFor(contactId: string, ownerId: string) {
+    return this.links.get(ownerId)?.get(contactId) ?? null;
+  }
+
+  async insert(m: ChatMessage) {
+    this.messages.push(m);
+  }
+
+  async between(a: string, b: string, limit: number) {
+    const list = this.messages
+      .filter((m) => (m.senderId === a && m.recipientId === b) || (m.senderId === b && m.recipientId === a))
+      .sort((x, y) => x.createdAt - y.createdAt);
+    return list.slice(-limit).map((m) => ({ ...m }));
+  }
+
+  async markDelivered(user: string, ids: string[], at: number) {
+    let n = 0;
+    for (const m of this.messages) {
+      if (m.recipientId !== user || m.deliveredAt != null) continue;
+      if (!ids.includes(m.id)) continue;
+      m.deliveredAt = at;
+      n++;
+    }
+    return n;
+  }
+
+  async deliveredFor(user: string, since: number) {
+    return this.messages
+      .filter((m) => m.senderId === user && m.deliveredAt != null && m.deliveredAt > since)
+      .map((m) => ({ id: m.id, peerId: m.recipientId, deliveredAt: m.deliveredAt! }));
+  }
+
+  async chatContacts(ownerId: string) {
+    const m = this.links.get(ownerId);
+    if (!m) return [];
+    return [...m.entries()].map(([contactId, peerId]) => ({ contactId, peerId }));
+  }
+
+  async displayName(userId: string) {
+    return this.names.get(userId) ?? null;
+  }
+
+  async unreadCount(userId: string) {
+    return this.messages.filter((m) => m.recipientId === userId && m.readAt == null).length;
+  }
+
+  async purge(now: number) {
+    const before = this.messages.length;
+    this.messages = this.messages.filter((m) => m.createdAt + 90 * 24 * 3_600_000 > now);
+    return before - this.messages.length;
+  }
+}

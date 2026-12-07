@@ -7,6 +7,8 @@ export interface PushPayload {
   sosId?: string | null;
   /** The inbox item the app should open. The app never opens a link from a notification. */
   inboxId?: string;
+  /** v85: for chat pushes, the SENDER's display name — the notification title. */
+  chatFrom?: string;
 }
 
 /** What the notifier needs from the inbox: store the alert for the contact and push it. */

@@ -455,5 +455,15 @@
   "offline.peer_hint": "Aha ekwentị dị nso",
   "offline.new_chat": "Okwu ọhụrụ",
   "offline.no_messages": "Ọ dịghị ozi na okwu a ugbu a",
-  "offline.type_hint": "Dee ozi"
+  "offline.type_hint": "Dee ozi",
+  "chat.title": "Nkwurịta okwu",
+  "chat.empty": "Ndị na-ahụ gị n’ọnọ ahụ pụta ebe a. Ozi rute ekwentị ha ọbụlagodi na-enweghị data.",
+  "chat.type_hint": "Ozi…",
+  "chat.nearby": "Ekwenti dị nso",
+  "chat.say_hello": "Kelee ha",
+  "chat.you": "Gị:",
+  "chat.sending": "Na-eche…",
+  "chat.themes": "Ọdịdị",
+  "chat.free_note": "Dị ka Free Mode: enweghị data achọrọ na ekwentị ha — ọ na-abata mgbe ha jikọtọ, ma ọ bụ ozugbo site na Bluetooth dị nso.",
+  "chat.nearby_only": "Nkwurịta Bluetooth/Wi-Fi: enweghị data achọrọ na ekwentị ọ bụla mgbe ị dị nso."
 }

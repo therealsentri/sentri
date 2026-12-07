@@ -16,6 +16,7 @@ import 'core/storage/key_value_store.dart';
 import 'core/timers.dart';
 import 'features/battery/battery.dart';
 import 'features/battery/low_battery_alerter.dart';
+import 'features/chat/chat_controller.dart';
 import 'features/checkin/checkin_controller.dart';
 import 'features/health/health_controller.dart';
 import 'features/health/awards.dart';
@@ -113,6 +114,10 @@ class AppServices {
   void Function()? _settingsListener;
   bool _wasOnboarded = false;
   late final PushService _push = PushService(api, onAlert: () => unawaited(inbox.refresh()));
+
+  /// v85: chats with emergency contacts — server store-and-forward plus the
+  /// nearby mesh, with honest delivery ticks.
+  late final ChatController chat = ChatController(api: api, store: store, offline: offline, selfName: offline.deviceName);
 
   static Future<AppServices> create() async {
     final store = SecureKeyValueStore();
@@ -311,6 +316,7 @@ class AppServices {
       unawaited(exercise.load());
       unawaited(awards.load());
       unawaited(_push.start());
+      unawaited(chat.start());
       unawaited(inbox.refresh());
       unawaited(share.resume());
     }
@@ -323,6 +329,7 @@ class AppServices {
         health.start();
         unawaited(offline.start());
         unawaited(_push.start());
+        unawaited(chat.start());
       }
       _wasOnboarded = settings.onboarded;
     };
@@ -334,6 +341,7 @@ class AppServices {
     if (_settingsListener != null) settings.removeListener(_settingsListener!);
     lowBattery.stop();
     unawaited(offline.stop());
+    chat.stop();
     health.dispose();
     exercise.dispose();
     awards.dispose();

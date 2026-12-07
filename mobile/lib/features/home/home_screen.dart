@@ -15,6 +15,7 @@ import '../contacts/contacts_screen.dart';
 import '../devices/watch_screen.dart';
 import '../support/support_screen.dart';
 import '../billing/premium_state.dart';
+import '../chat/chat_controller.dart';
 import '../billing/upgrade_screen.dart';
 import '../health/exercise_controller.dart';
 import '../inbox/inbox_controller.dart';
@@ -72,7 +73,7 @@ Future<void> _openPremiumScreen(BuildContext context, SentriApi api, Widget Func
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.sos, required this.settings, required this.i18n, required this.bridge, required this.api, required this.inbox, required this.share, required this.checkin, required this.police, required this.people, required this.profile, required this.exercise, required this.location, this.offline});
+  const HomeScreen({super.key, required this.sos, required this.settings, required this.i18n, required this.bridge, required this.api, required this.inbox, required this.share, required this.checkin, required this.police, required this.people, required this.profile, required this.exercise, required this.location, this.offline, this.chat});
   final SentriApi api;
   final InboxController inbox;
   final ShareController share;
@@ -88,6 +89,9 @@ class HomeScreen extends StatefulWidget {
 
   /// v81: the offline device-to-device messaging system. Null only in tests.
   final OfflineMesh? offline;
+
+  /// v85: the chat with emergency contacts. Null only in tests.
+  final ChatController? chat;
 
   /// Names and drawn characters for the emergency contacts.
   final ContactPeople people;
@@ -291,7 +295,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     child: _MessageBar(
                       inbox: widget.inbox,
                       i18n: widget.i18n,
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InboxScreen(inbox: widget.inbox, api: widget.api, i18n: widget.i18n, police: widget.police, settings: widget.settings, offline: widget.offline))),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InboxScreen(inbox: widget.inbox, api: widget.api, i18n: widget.i18n, police: widget.police, settings: widget.settings, offline: widget.offline, chat: widget.chat))),
                     ),
                   ),
                   const SizedBox(height: 16),

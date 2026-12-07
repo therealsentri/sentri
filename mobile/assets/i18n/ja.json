@@ -455,5 +455,15 @@
   "offline.peer_hint": "近くの電話の名前",
   "offline.new_chat": "新しいチャット",
   "offline.no_messages": "この会話にはまだメッセージがありません",
-  "offline.type_hint": "メッセージを入力"
+  "offline.type_hint": "メッセージを入力",
+  "chat.title": "チャット",
+  "chat.empty": "緊急連絡先がここに表示されます。先方にデータがなくてもメッセージは届きます。",
+  "chat.type_hint": "メッセージ…",
+  "chat.nearby": "近くの電話",
+  "chat.say_hello": "あいさつする",
+  "chat.you": "あなた:",
+  "chat.sending": "待機中…",
+  "chat.themes": "テーマ",
+  "chat.free_note": "無料モードのように：先方の電話にデータは不要 — 接続したときに届くか、近くのBluetoothですぐ届きます。",
+  "chat.nearby_only": "Bluetooth/Wi-Fiチャット：近くにいればどちらの電話にもデータは不要です。"
 }

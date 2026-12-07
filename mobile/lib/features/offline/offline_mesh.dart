@@ -158,6 +158,36 @@ class OfflineMesh extends ChangeNotifier {
     // Nothing left the phone: it stays honestly queued for the next attempt.
   }
 
+  /// v85: sends a text straight to ONE nearby device (used by the chat with
+  /// emergency contacts). True only when the mesh genuinely accepted it —
+  /// the honest counterpart of a server handover.
+  Future<bool> sendDirect(String deviceName, String body) async {
+    final text = body.trim();
+    if (text.isEmpty) return false;
+    final m = OfflineMessage(
+      id: '${deviceName.hashCode.abs()}-${DateTime.now().millisecondsSinceEpoch}',
+      body: text,
+      createdAt: DateTime.now(),
+      kind: 'text',
+      sender: this.deviceName, // receivers see MY name and route it into my thread
+      recipient: deviceName,
+      thread: deviceName,
+    );
+    bool ok = false;
+    for (final t in _transports) {
+      if (!t.isAvailable) continue;
+      try {
+        if (await t.send(m)) {
+          ok = true;
+          break;
+        }
+      } catch (e) {
+        debugPrint('offline direct send failed on ${t.name}: $e');
+      }
+    }
+    return ok;
+  }
+
   void _update(OfflineMessage old, OfflineMessage next) {
     final i = messages.indexWhere((m) => m.id == old.id);
     if (i < 0) return;

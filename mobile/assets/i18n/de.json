@@ -455,5 +455,15 @@
   "offline.peer_hint": "Name des Telefons in der Nähe",
   "offline.new_chat": "Neuer Chat",
   "offline.no_messages": "Noch keine Nachrichten in dieser Unterhaltung",
-  "offline.type_hint": "Nachricht schreiben"
+  "offline.type_hint": "Nachricht schreiben",
+  "chat.title": "Chats",
+  "chat.empty": "Deine Notfallkontakte erscheinen hier. Eine Nachricht erreicht ihr Handy auch ohne Datenvolumen.",
+  "chat.type_hint": "Nachricht…",
+  "chat.nearby": "Telefone in der Nähe",
+  "chat.say_hello": "Sag Hallo",
+  "chat.you": "Du:",
+  "chat.sending": "Warte…",
+  "chat.themes": "Designs",
+  "chat.free_note": "Wie der Gratis-Modus: kein Datenvolumen auf ihrem Handy nötig — die Nachricht kommt an, sobald sie sich verbinden, oder sofort über nahes Bluetooth.",
+  "chat.nearby_only": "Bluetooth/Wi-Fi-Chat: kein Datenvolumen auf irgendeinem Handy nötig, solange ihr nah beieinander seid."
 }

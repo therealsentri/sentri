@@ -455,5 +455,15 @@
   "offline.peer_hint": "Jina la simu ya karibu",
   "offline.new_chat": "Mazungumzo mapya",
   "offline.no_messages": "Hakuna ujumbe kwenye mazungumzo hii bado",
-  "offline.type_hint": "Andika ujumbe"
+  "offline.type_hint": "Andika ujumbe",
+  "chat.title": "Mazungumzo",
+  "chat.empty": "Contacts zako za dharura huonekana hapa. Ujumbe unafika simu yao hata wasipokuwa na data.",
+  "chat.type_hint": "Ujumbe…",
+  "chat.nearby": "Simu za karibu",
+  "chat.say_hello": "Salamia",
+  "chat.you": "Wewe:",
+  "chat.sending": "Inasubiri…",
+  "chat.themes": "Mandhari",
+  "chat.free_note": "Kama Free Mode: hakuna data inayohitajika kwenye simu yao — inafika wanapounganisha, au papo hapo kwa Bluetooth ya karibu.",
+  "chat.nearby_only": "Mazungumzo ya Bluetooth/Wi-Fi: hakuna data inayohitajika kwenye simu zote mbili mkiwa karibu."
 }

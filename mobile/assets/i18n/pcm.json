@@ -455,5 +455,15 @@
   "offline.peer_hint": "Name of di phone wey dey near you",
   "offline.new_chat": "New chat",
   "offline.no_messages": "No message dey inside dis conversation yet",
-  "offline.type_hint": "Type message"
+  "offline.type_hint": "Type message",
+  "chat.title": "Chitchat",
+  "chat.empty": "Ya pesin wey dey helep for emergency go show here. Mesage go reach dem fone even if dem no get data.",
+  "chat.type_hint": "Mesage…",
+  "chat.nearby": "Fone wey near",
+  "chat.say_hello": "Greet dem",
+  "chat.you": "You:",
+  "chat.sending": "E dey wait…",
+  "chat.themes": "Di dem themes",
+  "chat.free_note": "Like Free Mode: dem fone no need data — e go land when dem connect, or quick-quick by nearba Bluetooth.",
+  "chat.nearby_only": "Bluetooth/Wi-Fi chat: no fone need data if una near unaself."
 }

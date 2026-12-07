@@ -455,5 +455,15 @@
   "offline.peer_hint": "የቅርብ ስልክ ስም",
   "offline.new_chat": "አዲስ ውይይት",
   "offline.no_messages": "እስካሁን በዚህ ውይይት መልእክት የለም",
-  "offline.type_hint": "መልእክት ይጻፉ"
+  "offline.type_hint": "መልእክት ይጻፉ",
+  "chat.title": "ውይይቶች",
+  "chat.empty": "የአደጋ ጊዜ ተገናኞችዎ እዚህ ይታያሉ። መልእክት ወደ ስልካቸው ይደርሳል ዳታ ቢሌ ቢኖራቸውም።",
+  "chat.type_hint": "መልእክት…",
+  "chat.nearby": "የቅርብ ስልኮች",
+  "chat.say_hello": "ሰላምታ ይላኩ",
+  "chat.you": "እርስዎ፦",
+  "chat.sending": "በመጠበቅ ላይ…",
+  "chat.themes": "ገጽታዎች",
+  "chat.free_note": "እንደ ነጻ ሁነታ፦ በስልካቸው ዳታ አያስፈልግም — ሲገናኙ ይደርሳል፣ ወይም በቅርብ ብሉቱዝ ወዲያውኑ።",
+  "chat.nearby_only": "የብሉቱዝ/Wi-Fi ውይይት፦ እርስ ወደ ቅርብ ሆነው ሁለቱም ስልኮች ዳታ አያስፈልጋቸውም።"
 }

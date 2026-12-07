@@ -455,5 +455,15 @@
   "offline.peer_hint": "Orúkọ fóònù tó wà ní ẹ̀gbẹ́",
   "offline.new_chat": "Ìjíròrò tuntun",
   "offline.no_messages": "Kò sí ọ̀rọ̀ kankan ní ìjíròrò yìí tìí",
-  "offline.type_hint": "Kọ ọ̀rọ̀ kan"
+  "offline.type_hint": "Kọ ọ̀rọ̀ kan",
+  "chat.title": "Ìjírórò",
+  "chat.empty": "Àwọn olùbánilẹ́wọ́ pàjákì rẹ bíbẹ̀. Ìránṣẹ́ dé fọ́nràn wọn bí kò sí data.",
+  "chat.type_hint": "Ìránṣẹ́…",
+  "chat.nearby": "Fọ́nràn tí ó súnmọ́",
+  "chat.say_hello": "Kí wọn",
+  "chat.you": "Ìwọ:",
+  "chat.sending": "Ó ń dúró…",
+  "chat.themes": "Àwọn ìrírí",
+  "chat.free_note": "Bí Free Mode: kò ní data nínú fọ́nràn wọn — ó dé nígbà tí wọ́n bá dapọ̀ mọ́, tàbí lẹ́sẹ̀kẹsẹ̀ nípa Bluetooth súnmọ́.",
+  "chat.nearby_only": "Ìjírórò Bluetooth/Wi-Fi: kò ní data nínú fọ́nràn méjì tí ó bá súnmọ́."
 }

@@ -455,5 +455,15 @@
   "offline.peer_hint": "Name of the phone nearby",
   "offline.new_chat": "New chat",
   "offline.no_messages": "No messages in this conversation yet",
-  "offline.type_hint": "Type a message"
+  "offline.type_hint": "Type a message",
+  "chat.title": "Chats",
+  "chat.empty": "Your emergency contacts appear here. A message reaches their phone even when they have no data.",
+  "chat.type_hint": "Message…",
+  "chat.nearby": "Nearby phones",
+  "chat.say_hello": "Say hello",
+  "chat.you": "You:",
+  "chat.sending": "Waiting…",
+  "chat.themes": "Themes",
+  "chat.free_note": "Like Free Mode: no data needed on their phone — it arrives when they connect, or straight away over nearby Bluetooth.",
+  "chat.nearby_only": "Bluetooth/Wi-Fi chat: no data needed on either phone while you are close."
 }

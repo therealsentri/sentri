@@ -91,6 +91,13 @@ final _offlineChatChannel = AndroidNotificationChannel(
 /// One notification per alert: repeats of the same alert replace it (and ring again) instead of piling up.
 int _idFor(Map<String, dynamic> data) => ((data['inboxId'] ?? data['sosId'] ?? data['text'] ?? '').toString().hashCode) & 0x7fffffff;
 
+/// v85: who sent a chat push — the server puts the sender's display name in
+/// `chatFrom`; without it the note simply says Sentri.
+String _chatSenderName(Map<String, dynamic> data) {
+  final n = data['chatFrom'];
+  return n is String && n.trim().isNotEmpty ? n.trim() : 'Sentri';
+}
+
 /// Fixed ids so each kind can cancel or replace exactly itself.
 const _waterId = 7201;
 const _healthNoteId = 7202;
@@ -533,6 +540,12 @@ Future<void> showAlertNotification(Map<String, dynamic> data) async {
     return;
   }
   if (text is! String || text.isEmpty) return;
+  // v85: a chat message is a chat, not an alarm - the sender's name on the
+  // offline-chat channel, exactly like a normal messaging notification.
+  if (kind == 'chat') {
+    await showOfflineChatNote(_chatSenderName(data), text);
+    return;
+  }
   // A live emergency is urgent from the VERY FIRST ring: alarm category, full-screen
   // intent, alarm-volume sound and the insistent flag. (An earlier version showed the
   // first ring with the milder share details and only escalated 30 seconds later -
@@ -646,7 +659,10 @@ Future<void> sentriBackgroundPush(RemoteMessage m) async {
 /// Push is optional. If the Firebase config files are missing, or the user says no, this logs and
 /// does nothing. Contacts then see alerts only when they open the app.
 class PushService {
-  PushService(this._api, {this.onAlert});
+  PushService(this._api, {this.onAlert, this.onChat});
+
+  /// v85: called when a chat message arrives, so the chat screen refreshes at once.
+  final void Function()? onChat;
   final SentriApi _api;
 
   /// Called when a push arrives while the app is open, so the message bar updates at once.
@@ -677,6 +693,7 @@ class PushService {
       FirebaseMessaging.onBackgroundMessage(sentriBackgroundPush);
       _foreground = FirebaseMessaging.onMessage.listen((m) {
         unawaited(showAlertNotification(m.data));
+        if (m.data['kind'] == 'chat') onChat?.call();
         onAlert?.call();
       });
       FirebaseMessaging.onMessageOpenedApp.listen((_) => onAlert?.call());

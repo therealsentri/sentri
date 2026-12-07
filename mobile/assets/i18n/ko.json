@@ -455,5 +455,15 @@
   "offline.peer_hint": "주변 전화 이름",
   "offline.new_chat": "새 채팅",
   "offline.no_messages": "이 대화에 아직 메시지가 없습니다",
-  "offline.type_hint": "메시지 입력"
+  "offline.type_hint": "메시지 입력",
+  "chat.title": "채팅",
+  "chat.empty": "비상 연락처가 여기에 표시됩니다. 상대방에게 데이터가 없어도 메시지가 전화기에 도착합니다.",
+  "chat.type_hint": "메시지…",
+  "chat.nearby": "가까운 전화기",
+  "chat.say_hello": "먼저 인사하기",
+  "chat.you": "나:",
+  "chat.sending": "대기 중…",
+  "chat.themes": "테마",
+  "chat.free_note": "무료 모드처럼: 상대 전화기에 데이터가 필요 없습니다 — 연결되면 도착하거나, 근처 블루투스로 즉시 전달됩니다.",
+  "chat.nearby_only": "블루투스/Wi-Fi 채팅: 가까이 있으면 어느 전화기에도 데이터가 필요 없습니다."
 }

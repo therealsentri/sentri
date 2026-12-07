@@ -95,10 +95,14 @@ export class FcmPushSender implements PushSender {
     // is sent. It lands when the phone reconnects (within 7 days) instead of
     // expiring after 30 minutes. The "clear" copy keeps the SAME collapse key and
     // the same long TTL so it still replaces a queued alert for a finished event.
-    const ttl = p.kind === 'sos' || p.kind === 'duress' || p.kind === 'offline' || p.kind === 'clear' ? 604800 : 60;
+    // v85: chat rides the same 7-day window — a message to someone with no data
+    // right now waits on FCM and lands the moment their phone next connects,
+    // which is how chat works without the other side being online.
+    const ttl = p.kind === 'sos' || p.kind === 'duress' || p.kind === 'offline' || p.kind === 'clear' || p.kind === 'chat' ? 604800 : 60;
     const data: Record<string, string> = { kind: p.kind, text: p.text };
     if (p.sosId) data.sosId = p.sosId;
     if (p.inboxId) data.inboxId = p.inboxId;
+    if (p.chatFrom) data.chatFrom = p.chatFrom;
     // v46: the notification copy. The tag is what Android uses to REPLACE a previous
     // notification: every repeat round of a live alert replaces the last one (and rings
     // again), and the quiet "clear" copy replaces the ringing one to stop the alarm.
@@ -106,16 +110,21 @@ export class FcmPushSender implements PushSender {
     // 'sentri_quiet' whenever it runs, and a device that has a push token has run at
     // least once - so the alert plays at ALARM volume, like an alarm clock.
     const urgent = p.kind === 'sos' || p.kind === 'duress' || p.kind === 'offline';
-    const tray = urgent || p.kind === 'clear';
+    // v85: chat carries a notification copy too, but on the quiet chat channel —
+    // a message is a chat, not an alarm. Android itself shows it in about a
+    // second on a phone whose app is closed, like any messaging app.
+    const tray = urgent || p.kind === 'clear' || p.kind === 'chat';
     const tag = p.inboxId ?? p.sosId ?? undefined;
     const android: Record<string, unknown> = { priority: 'HIGH', ttl: `${ttl}s`, ...(p.sosId ? { collapse_key: p.sosId } : {}) };
     if (tray) {
       if (data.tray === undefined) data.tray = '1';
       android.notification = {
-        title: 'Sentri',
+        // Chat shows WHO wrote, like every messenger; everything else shows Sentri.
+        title: p.kind === 'chat' && p.chatFrom ? p.chatFrom : 'Sentri',
         body: p.text,
-        // Emergency classes ring on the alarm channel; the stop-the-ring copy is silent.
-        channel_id: urgent ? 'sentri_alerts' : 'sentri_quiet',
+        // Emergency classes ring on the alarm channel; the stop-the-ring copy is silent;
+        // chat notifications use the app's offline-chat channel (normal message sound).
+        channel_id: urgent ? 'sentri_alerts' : p.kind === 'chat' && !p.sosId ? 'sentri_offline_chat' : 'sentri_quiet',
         ...(tag ? { tag } : {}),
       };
     }
@@ -129,7 +138,7 @@ export class FcmPushSender implements PushSender {
     // stays content-available only, like before.
     const aps: Record<string, unknown> = { 'content-available': 1 };
     if (tray) {
-      aps.alert = { title: 'Sentri', body: p.text };
+      aps.alert = { title: p.kind === 'chat' && p.chatFrom ? p.chatFrom : 'Sentri', body: p.text };
       if (urgent) {
         aps.sound = 'default';
         aps['interruption-level'] = 'time-sensitive';

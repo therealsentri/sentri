@@ -455,5 +455,15 @@
   "offline.peer_hint": "Nom du téléphone à proximité",
   "offline.new_chat": "Nouvelle discussion",
   "offline.no_messages": "Aucun message dans cette conversation pour l'instant",
-  "offline.type_hint": "Écrivez un message"
+  "offline.type_hint": "Écrivez un message",
+  "chat.title": "Discussions",
+  "chat.empty": "Vos contacts d’urgence apparaissent ici. Un message atteint leur téléphone même sans data.",
+  "chat.type_hint": "Message…",
+  "chat.nearby": "Téléphones proches",
+  "chat.say_hello": "Dites bonjour",
+  "chat.you": "Vous :",
+  "chat.sending": "En attente…",
+  "chat.themes": "Thèmes",
+  "chat.free_note": "Comme le mode gratuit : pas de data nécessaire sur leur téléphone — le message arrive quand ils se connectent, ou tout de suite par Bluetooth à proximité.",
+  "chat.nearby_only": "Discussion Bluetooth/Wi-Fi : aucune data nécessaire sur les deux téléphones quand vous êtes proches."
 }

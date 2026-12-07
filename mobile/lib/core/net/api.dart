@@ -199,6 +199,25 @@ abstract class SentriApi {
   /// Ended shares, newest first, for the share history list on the share screen.
   Future<List<ShareRecord>> shareHistory();
 
+  // v85: chat with accepted emergency contacts. The server is the post office:
+  // sendChat hands the message over ONCE (tiny data), and the recipient's
+  // phone takes it when it next connects — they never need data at send time.
+  /// Returns the message id, or null when the handover did not happen
+  /// (offline, signed out, refused). Nothing is claimed delivered here.
+  Future<String?> sendChat(String contactId, String body) async => null;
+
+  /// Conversations: last message, who wrote it, unread counts, pending-out ids.
+  Future<List<Map<String, dynamic>>> chatThreads() async => const [];
+
+  /// The whole conversation with one contact, oldest first.
+  Future<List<Map<String, dynamic>>> chatMessages(String contactId) async => const [];
+
+  /// The recipient side: this phone confirms which messages it has taken.
+  Future<int> ackChat(List<String> ids) async => 0;
+
+  /// Which of MY messages the other side has taken since `since` (for ticks).
+  Future<List<Map<String, dynamic>>> chatDeliveredSince(int since) async => const [];
+
   // v51: purchases. Defaults keep existing test doubles working.
   Future<Map<String, dynamic>> billingStatus() async => {'plan': 'free', 'expiresAt': null};
   /// Which payment rails the server has keys for. No secrets are returned.
@@ -743,6 +762,39 @@ class HttpSentriApi implements SentriApi {
     final j = _json(await _call('POST', '/v1/me/ring', patient: false));
     return j['ok'] is bool ? j['ok'] as bool : false;
   }
+
+  // ----- v85: chat -----
+
+  @override
+  Future<String?> sendChat(String contactId, String body) async {
+    final j = _json(await _call('POST', '/v1/chat', body: {'contactId': contactId, 'body': body}, patient: false));
+    return j['id'] is String ? j['id'] as String : null;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> chatThreads() async => [
+        for (final t in (_json(await _call('GET', '/v1/chat'))['threads'] as List? ?? const []))
+          if (t is Map<String, dynamic>) t,
+      ];
+
+  @override
+  Future<List<Map<String, dynamic>>> chatMessages(String contactId) async => [
+        for (final m in (_json(await _call('GET', '/v1/chat/$contactId'))['messages'] as List? ?? const []))
+          if (m is Map<String, dynamic>) m,
+      ];
+
+  @override
+  Future<int> ackChat(List<String> ids) async {
+    if (ids.isEmpty) return 0;
+    final j = _json(await _call('POST', '/v1/chat/ack', body: {'ids': ids}, patient: false));
+    return j['acked'] is num ? (j['acked'] as num).toInt() : 0;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> chatDeliveredSince(int since) async => [
+        for (final d in (_json(await _call('GET', '/v1/chat/delivered?since=$since'))['delivered'] as List? ?? const []))
+          if (d is Map<String, dynamic>) d,
+      ];
 
   @override
   Future<List<Map<String, dynamic>>> familyMembers() async {

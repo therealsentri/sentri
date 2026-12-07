@@ -16,6 +16,8 @@ import '../../core/widgets/glass.dart';
 import '../onboarding/floating3d.dart';
 import '../police/police_call_card.dart';
 import '../police/police_directory.dart';
+import '../chat/chat_controller.dart';
+import '../chat/chat_screens.dart';
 import '../map/map_screen.dart' show sentriBaseLayers;
 import '../offline/offline_mesh.dart';
 import '../offline/offline_screen.dart';
@@ -90,7 +92,7 @@ IconData _travelIcon(String mode) => switch (mode) {
 
 /// Everything people sent you inside Sentri. Alerts only ever arrive here and as a push: never as a text.
 class InboxScreen extends StatefulWidget {
-  const InboxScreen({super.key, required this.inbox, required this.api, required this.i18n, required this.police, this.settings, this.offline});
+  const InboxScreen({super.key, required this.inbox, required this.api, required this.i18n, required this.police, this.settings, this.offline, this.chat});
   final Future<PoliceDirectory> police;
   final InboxController inbox;
   final SentriApi api;
@@ -99,6 +101,10 @@ class InboxScreen extends StatefulWidget {
   /// The offline mesh, so the Chats button can open the offline messenger.
   /// Null in tests (the button then hides).
   final OfflineMesh? offline;
+
+  /// v85: the chat controller — conversations with emergency contacts with
+  /// Messenger-style themes and honest delivery ticks. Null in tests.
+  final ChatController? chat;
 
   /// The person's choices, so the alert's map wears the base layer they chose on
   /// the map tab (satellite, hybrid, night...). Null in tests.
@@ -209,7 +215,9 @@ class _InboxScreenState extends State<InboxScreen> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => OfflineScreen(mesh: widget.offline!, i18n: widget.i18n),
+        builder: (_) => widget.chat != null
+            ? ChatHomeScreen(chat: widget.chat!, i18n: widget.i18n, mesh: widget.offline)
+            : OfflineScreen(mesh: widget.offline!, i18n: widget.i18n),
       )),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),

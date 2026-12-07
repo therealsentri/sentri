@@ -455,5 +455,15 @@
   "offline.peer_hint": "Yakındaki telefonun adı",
   "offline.new_chat": "Yeni sohbet",
   "offline.no_messages": "Bu sohbette henüz mesaj yok",
-  "offline.type_hint": "Bir mesaj yazın"
+  "offline.type_hint": "Bir mesaj yazın",
+  "chat.title": "Sohbetler",
+  "chat.empty": "Acil kişileriniz burada görünür. Bir mesaj, onların verisi olmasa bile telefonuna ulaşır.",
+  "chat.type_hint": "Mesaj…",
+  "chat.nearby": "Yakındaki telefonlar",
+  "chat.say_hello": "Selam ver",
+  "chat.you": "Sen:",
+  "chat.sending": "Bekliyor…",
+  "chat.themes": "Temalar",
+  "chat.free_note": "Ücretsiz mod gibi: onların telefonunda veri gerekmez — bağlandıklarında ulaşır ya da yakındaki Bluetooth ile anında gelir.",
+  "chat.nearby_only": "Bluetooth/Wi-Fi sohbeti: yakınken hiçbir telefonda veri gerekmez."
 }
