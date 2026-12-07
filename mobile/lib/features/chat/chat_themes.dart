@@ -9,7 +9,6 @@ class ChatThemeOption {
     required this.mine,
     required this.theirs,
     required this.accent,
-    this.labelKey,
   });
 
   /// Stable id stored in settings ('classic', 'sunset', ...).

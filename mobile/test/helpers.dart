@@ -76,6 +76,17 @@ class FakeApi implements SentriApi {
   Future<String> billingCheckout(String rail, String plan, {String? email}) async => 'https://example.com/pay';
   @override
   Future<bool> ringMyPhone() async => false;
+  // v85: chat — test doubles keep the defaults (the shared fake stays simple).
+  @override
+  Future<String?> sendChat(String contactId, String body) async => null;
+  @override
+  Future<List<Map<String, dynamic>>> chatThreads() async => const [];
+  @override
+  Future<List<Map<String, dynamic>>> chatMessages(String contactId) async => const [];
+  @override
+  Future<int> ackChat(List<String> ids) async => 0;
+  @override
+  Future<List<Map<String, dynamic>>> chatDeliveredSince(int since) async => const [];
   @override
   Future<List<Map<String, dynamic>>> familyMembers() async => const [];
   @override

@@ -64,7 +64,9 @@ class ChatThread {
   /// The contact entry id when this conversation is backed by the server
   /// (null for a phone we only know through the nearby mesh).
   final String? contactId;
-  final String title;
+
+  /// Mutable: the server refresh may learn the real name after creation.
+  String title;
   final List<ChatMessage> messages = <ChatMessage>[];
   final bool nearbyOnly;
   int unread;
