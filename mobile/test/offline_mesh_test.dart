@@ -241,8 +241,11 @@ void main() {
   });
 
   test('the Bluetooth mesh and Wi-Fi broadcast rails stay honest when their radios are missing', () async {
-    // In the test runner neither plugin is on the device, so both rails must
-    // refuse to claim availability and every message stays queued.
+    // The BLE plugin is absent in the test runner, so that rail must refuse
+    // to claim availability. The Wi-Fi broadcast rail is different: a plain
+    // UDP socket binds on ANY machine (that is genuinely available), so only
+    // what must hold everywhere is asserted here - no message is ever marked
+    // delivered, because nobody is out there to acknowledge it.
     final ble = BleMeshTransport();
     final udp = UdpLanTransport();
     final mesh = OfflineMesh(
@@ -255,9 +258,8 @@ void main() {
     final m = await mesh.send('no radios here');
     await _settle();
     expect(ble.isAvailable, isFalse);
-    expect(udp.isAvailable, isFalse);
-    expect(mesh.messages.firstWhere((x) => x.id == m.id).status, OfflineDelivery.queued);
-    expect(mesh.hasTransport, isFalse);
+    expect(mesh.messages.firstWhere((x) => x.id == m.id).status, isNot(OfflineDelivery.delivered));
+    expect(mesh.messages.every((x) => x.status != OfflineDelivery.delivered), isTrue);
     await mesh.stop();
   });
 }

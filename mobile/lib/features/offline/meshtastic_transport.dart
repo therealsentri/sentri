@@ -316,10 +316,12 @@ class _PbWriter {
 
 /// Decodes the FromRadio wire bytes into the mesh text they carry, or null
 /// when the packet is anything else (config, node info, telemetry...).
+/// Both the FromRadio frame (field 2) and the ToRadio echo frame (field 1)
+/// are accepted, so a sent packet round-trips through the same decoder.
 /// Visible for tests.
 String? decodeMeshtasticText(Uint8List raw) {
   for (final f in _fields(raw)) {
-    if (f.field != 2) continue; // FromRadio.packet
+    if (f.field != 2 && f.field != 1) continue; // FromRadio.packet / ToRadio.packet
     for (final p in _fields(f.bytes)) {
       if (p.field != 4) continue; // MeshPacket.decoded
       int? portnum;
