@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:nearby_connections/nearby_connections.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'offline_message.dart';
 import 'offline_transport.dart';
@@ -27,6 +28,11 @@ class NearbyTransport implements OfflineTransport {
 
   @override
   bool get isAvailable => _started;
+
+  /// v85: the real reason this rail is not up, for the screen.
+  String _note = 'Not started yet';
+  @override
+  String get statusNote => isAvailable ? 'Ready — nearby phones appear within ~30 m' : _note;
 
   void Function(OfflineMessage)? _onMessage;
   void Function(String)? _onFound;

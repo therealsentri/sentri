@@ -37,6 +37,8 @@ class UnavailableTransport implements OfflineTransport {
   @override
   String get name => reason;
   @override
+  String get statusNote => reason;
+  @override
   bool get isAvailable => false;
   @override
   Future<void> start({

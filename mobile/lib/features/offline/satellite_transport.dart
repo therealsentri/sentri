@@ -139,6 +139,10 @@ class SatelliteTransport implements OfflineTransport {
   @override
   bool get isAvailable => _provider.isAvailable;
 
+  @override
+  String get statusNote =>
+      isAvailable ? 'Ready' : 'Not supported on this phone until a paired gateway is set up';
+
   void replaceProvider(SatelliteProvider provider) {
     final old = _sub;
     _provider = provider;

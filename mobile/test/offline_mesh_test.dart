@@ -37,6 +37,8 @@ class FakeRadio implements OfflineTransport {
   @override
   String get name => 'Test radio';
   @override
+  String get statusNote => isAvailable ? 'Ready' : 'Test radio not started';
+  @override
   bool isAvailable = false;
   @override
   Future<void> start({
