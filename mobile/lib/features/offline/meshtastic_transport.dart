@@ -35,7 +35,7 @@ class MeshtasticTransport implements OfflineTransport {
 
   BluetoothDevice? _node;
   BluetoothCharacteristic? _toradio;
-  StreamSubscription<FlutterBluePlusConnectionState>? _connState;
+  StreamSubscription<BluetoothConnectionState>? _connState;
   StreamSubscription<List<ScanResult>>? _scan;
   StreamSubscription<List<int>>? _notify;
   bool _connected = false;
@@ -222,9 +222,9 @@ Uint8List buildMeshtasticTextPacket(String text) {
     ..bytes(4, data.take())
     ..varint(9, 3) // hop_limit: a few kilometres of relay
     ..varint(15, 3); // hop_start
-  return _PbWriter()
-    ..bytes(1, packet.take()) // ToRadio.packet
-    .take();
+  final envelope = _PbWriter()
+    ..bytes(1, packet.take()); // ToRadio.packet
+  return envelope.take();
 }
 
 class _PbField {
