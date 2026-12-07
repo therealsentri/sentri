@@ -465,5 +465,6 @@
   "chat.sending": "Esperando…",
   "chat.themes": "Temas",
   "chat.free_note": "Como el modo gratis: sin datos en su teléfono — llega cuando se conectan, o al instante por Bluetooth cercano.",
-  "chat.nearby_only": "Chat por Bluetooth/Wi-Fi: sin datos en ningún teléfono mientras estén cerca."
+  "chat.nearby_only": "Chat por Bluetooth/Wi-Fi: sin datos en ningún teléfono mientras estén cerca.",
+  "offline.fix": "Corregir y reiniciar"
 }

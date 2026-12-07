@@ -57,6 +57,11 @@ class BleMeshTransport implements OfflineTransport {
   @override
   bool get isAvailable => _started;
 
+  /// v85: the real reason when it is not up.
+  String _note = 'Not started yet';
+  @override
+  String get statusNote => isAvailable ? 'Ready — no data, no pairing, ~30 m' : _note;
+
   /// The name this phone announces with: peers see it even before they accept us.
   String advertiseName = '';
 
@@ -79,7 +84,10 @@ class BleMeshTransport implements OfflineTransport {
       final scan = await Permission.bluetoothScan.request();
       final adv = await Permission.bluetoothAdvertise.request();
       final conn = await Permission.bluetoothConnect.request();
-      if (scan.isDenied || adv.isDenied || conn.isDenied) return;
+      if (scan.isDenied || adv.isDenied || conn.isDenied) {
+        _note = 'Bluetooth permissions denied — allow them in Settings → Apps → Sentri → Permissions';
+        return;
+      }
       FlutterBluePlus.setLogLevel(LogLevel.none);
       // Advertise our own wire chunks; a central that already knows us just
       // reads the payload straight out of the announcement.
@@ -100,6 +108,7 @@ class BleMeshTransport implements OfflineTransport {
     } catch (e) {
       debugPrint('ble mesh start skipped: $e');
       _started = false;
+      _note = 'Bluetooth is off, or this phone has no Bluetooth LE — turn Bluetooth on, then Start again';
       return;
     }
     _started = true;

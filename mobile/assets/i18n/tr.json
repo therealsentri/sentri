@@ -465,5 +465,6 @@
   "chat.sending": "Bekliyor…",
   "chat.themes": "Temalar",
   "chat.free_note": "Ücretsiz mod gibi: onların telefonunda veri gerekmez — bağlandıklarında ulaşır ya da yakındaki Bluetooth ile anında gelir.",
-  "chat.nearby_only": "Bluetooth/Wi-Fi sohbeti: yakınken hiçbir telefonda veri gerekmez."
+  "chat.nearby_only": "Bluetooth/Wi-Fi sohbeti: yakınken hiçbir telefonda veri gerekmez.",
+  "offline.fix": "Düzelt ve yeniden başlat"
 }

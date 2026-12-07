@@ -54,6 +54,12 @@ class MeshtasticTransport implements OfflineTransport {
   @override
   bool get isAvailable => _connected;
 
+  /// v85: the real reason when it is not up — the single most-asked question.
+  String _note = 'No LoRa node paired';
+  @override
+  String get statusNote =>
+      isAvailable ? 'Ready — kilometres per hop through the LoRa mesh' : _note;
+
   @override
   Future<void> start({
     required String deviceName,

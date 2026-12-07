@@ -465,5 +465,6 @@
   "chat.sending": "E dey wait…",
   "chat.themes": "Di dem themes",
   "chat.free_note": "Like Free Mode: dem fone no need data — e go land when dem connect, or quick-quick by nearba Bluetooth.",
-  "chat.nearby_only": "Bluetooth/Wi-Fi chat: no fone need data if una near unaself."
+  "chat.nearby_only": "Bluetooth/Wi-Fi chat: no fone need data if una near unaself.",
+  "offline.fix": "Fix am & start again"
 }

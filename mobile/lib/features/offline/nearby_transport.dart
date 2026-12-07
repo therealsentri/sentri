@@ -49,6 +49,27 @@ class NearbyTransport implements OfflineTransport {
     } catch (_) {
       // A previous session may never have been closed. Starting must still work.
     }
+    // v85 FIX: Nearby Connections on Android 12+ fails SILENTLY when the
+    // Nearby Devices runtime permission is never asked — discovery never ran
+    // and the screen showed 'Nearby devices: 0' with nothing actually started.
+    // The app must ask for it here, before advertising, at every start.
+    _note = 'Asking for permissions…';
+    try {
+      final nearby = await Permission.nearbyDevices.request();
+      if (nearby.isDenied) {
+        _note = 'Nearby Devices permission denied — allow it in Settings → Apps → Sentri → Permissions';
+        return;
+      }
+    } catch (_) {
+      // Older plugin support: never block the start on this one request.
+    }
+    try {
+      final loc = await Permission.locationWhenInUse.request();
+      if (loc.isPermanentlyDenied) {
+        _note = 'Location permission needed for discovery on this Android version';
+        return;
+      }
+    } catch (_) {}
     try {
       final advertised = await _nearby.startAdvertising(
         deviceName,
@@ -96,10 +117,16 @@ class NearbyTransport implements OfflineTransport {
         },
       );
       _started = advertised && discovering;
+      if (!_started) {
+        _note = 'Bluetooth or location is off — turn both on, then tap Start again';
+        if (!advertised) debugPrint('nearby: advertising declined');
+        if (!discovering) debugPrint('nearby: discovery declined');
+      }
     } catch (e) {
-      // Missing plugin, denied Nearby Devices permission, no Bluetooth, an
-      // unsupported API level: report the real reason, stay usable elsewhere.
+      // Missing plugin, denied permission, no Bluetooth, an unsupported API
+      // level: report the real reason, stay usable elsewhere.
       _started = false;
+      _note = 'Nearby could not start ($e)';
       debugPrint('nearby start skipped: $e');
     }
   }

@@ -465,5 +465,6 @@
   "chat.sending": "Ana jira…",
   "chat.themes": "Kamannai",
   "chat.free_note": "Kamar Free Mode: ba a buƙatar data a wayarsu — yana isa idan sun haɗa, ko nan take ta Bluetooth kusa.",
-  "chat.nearby_only": "Taɗi da Bluetooth/Wi-Fi: ba a buƙatar data a ko wane waya idan kusa ne."
+  "chat.nearby_only": "Taɗi da Bluetooth/Wi-Fi: ba a buƙatar data a ko wane waya idan kusa ne.",
+  "offline.fix": "Gyara ka sake farawa"
 }

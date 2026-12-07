@@ -465,5 +465,6 @@
   "chat.sending": "Waiting…",
   "chat.themes": "Themes",
   "chat.free_note": "Like Free Mode: no data needed on their phone — it arrives when they connect, or straight away over nearby Bluetooth.",
-  "chat.nearby_only": "Bluetooth/Wi-Fi chat: no data needed on either phone while you are close."
+  "chat.nearby_only": "Bluetooth/Wi-Fi chat: no data needed on either phone while you are close.",
+  "offline.fix": "Fix & restart"
 }

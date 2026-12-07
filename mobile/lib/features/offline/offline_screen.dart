@@ -92,15 +92,26 @@ class _OfflineScreenState extends State<OfflineScreen> {
           ),
         const SizedBox(height: 12),
         Text(m.satelliteStatus, style: TextStyle(fontSize: 12.5, color: Flat.muted(context))),
+        // v85: WHY each rail is or is not up — permission denied, Bluetooth
+        // off, no hotspot, no LoRa node. This is what makes 'offline messaging
+        // does not work' fixable in two taps instead of a mystery.
         const SizedBox(height: 12),
+        for (final line in m.diagnostics)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(line, style: TextStyle(fontSize: 12.5, height: 1.4, color: Flat.muted(context))),
+          ),
+        const SizedBox(height: 8),
         Row(children: [
           Expanded(
             child: OutlinedButton.icon(
               onPressed: () async {
-                if (m.started) await m.stop(); else await m.start();
+                // Start — or restart after fixing a permission or a radio.
+                // The permission dialogs only pop when something is missing.
+                await m.restart();
               },
-              icon: Icon(m.started ? Icons.power_settings_new : Icons.power),
-              label: Text(m.started ? t('offline.stop') : t('offline.start')),
+              icon: Icon(m.started ? Icons.refresh : Icons.power),
+              label: Text(m.started ? t('offline.fix') : t('offline.start')),
             ),
           ),
           const SizedBox(width: 8),

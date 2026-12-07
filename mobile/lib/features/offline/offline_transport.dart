@@ -10,6 +10,11 @@ abstract class OfflineTransport {
   /// True once the transport has actually started, never a guess.
   bool get isAvailable;
 
+  /// v85: WHY the rail is (not) up, in plain words. A transport that failed
+  /// start must say here what the phone is missing — denied permission,
+  /// Bluetooth off, no node paired — so the screen can offer the exact fix.
+  String get statusNote => isAvailable ? 'Ready' : 'Unavailable';
+
   Future<void> start({
     required String deviceName,
     required void Function(OfflineMessage message) onMessage,

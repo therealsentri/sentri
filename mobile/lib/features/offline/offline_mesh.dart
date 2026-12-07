@@ -46,6 +46,26 @@ class OfflineMesh extends ChangeNotifier {
   String get transportLabel => _transports.where((t) => t.isAvailable).map((t) => t.name).join(' + ');
   List<OfflineMessage> get pending => messages.where((m) => !m.settled && !m.isAck).toList();
 
+  /// v85: per-rail truth, for the screen. A rail that is not up says exactly
+  /// WHY (permission denied, Bluetooth off, no hotspot, no node paired) —
+  /// this is how "offline messaging does not work" turns into something the
+  /// person can actually fix in two taps.
+  List<String> get diagnostics {
+    final out = <String>[];
+    for (final t in _transports) {
+      if (t is UnavailableTransport) continue;
+      out.add(t.isAvailable ? '● ${t.name} — up' : '○ ${t.name} — ${t.statusNote}');
+    }
+    return out;
+  }
+
+  /// Restart after the person fixes something (granted a permission, turned
+  /// Bluetooth on, opened the hotspot). Same honest path as the first start.
+  Future<void> restart() async {
+    await stop();
+    await start();
+  }
+
   /// Conversations, newest message first. Every device is its own chat; the
   /// open thread is where an emergency broadcast is written.
   List<String> get threads {

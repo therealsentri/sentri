@@ -1,5 +1,14 @@
 # Offline messaging in Sentri (v81–v84)
 
+## v85 fix: why it showed "Nearby devices: 0"
+
+The Nearby Connections rail never ASKED for the Android 12+ **Nearby Devices**
+runtime permission — discovery silently failed and the screen showed zero
+devices even with two phones side by side. Fixed: every start now asks for the
+exact permissions it needs, and the status card lists every rail with the real
+reason it is not up (permission denied / Bluetooth off / no hotspot / no node
+paired), plus a **Fix & restart** button.
+
 ## What is real and what is not
 
 | Method | Works without internet | Reach | Status |

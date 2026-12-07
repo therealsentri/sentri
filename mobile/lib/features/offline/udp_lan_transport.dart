@@ -50,6 +50,12 @@ class UdpLanTransport implements OfflineTransport {
   @override
   bool get isAvailable => _started;
 
+  /// v85: the real reason when it is not up.
+  String _note = 'Not started yet';
+  @override
+  String get statusNote =>
+      isAvailable ? 'Ready only over a shared Wi-Fi or hotspot — turn the hotspot on to reach the other phone' : _note;
+
   @override
   Future<void> start({
     required String deviceName,
@@ -96,6 +102,7 @@ class UdpLanTransport implements OfflineTransport {
     } catch (e) {
       debugPrint('udp lan start skipped: $e');
       _started = false;
+      _note = 'No local network to broadcast on right now';
     }
   }
 

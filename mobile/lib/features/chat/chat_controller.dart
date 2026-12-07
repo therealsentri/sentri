@@ -90,7 +90,14 @@ class ChatThread {
 ///     "waiting" and goes out on the next refresh or when a radio comes back.
 class ChatController extends ChangeNotifier {
   ChatController({required this.api, required this.store, this.offline, this.selfName}) {
-    offline?.onIncomingMessage = _meshIncoming;
+    // COMPOSE, never overwrite: the shell already hangs the lock-screen
+    // notification on this callback. The chat adds the conversation routing
+    // to the SAME hook so both keep working.
+    final shellHook = offline?.onIncomingMessage;
+    offline?.onIncomingMessage = (m) {
+      shellHook?.call(m);
+      _meshIncoming(m);
+    };
   }
 
   final SentriApi api;

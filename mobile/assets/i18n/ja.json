@@ -465,5 +465,6 @@
   "chat.sending": "待機中…",
   "chat.themes": "テーマ",
   "chat.free_note": "無料モードのように：先方の電話にデータは不要 — 接続したときに届くか、近くのBluetoothですぐ届きます。",
-  "chat.nearby_only": "Bluetooth/Wi-Fiチャット：近くにいればどちらの電話にもデータは不要です。"
+  "chat.nearby_only": "Bluetooth/Wi-Fiチャット：近くにいればどちらの電話にもデータは不要です。",
+  "offline.fix": "修正して再起動"
 }

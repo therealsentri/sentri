@@ -203,6 +203,26 @@ void main() {
     await b.stop();
   });
 
+  test('every rail says WHY it is not up — the screen can show the exact fix', () async {
+    final ble = BleMeshTransport();
+    final udp = UdpLanTransport();
+    final meshtastic = MeshtasticTransport();
+    await ble.start(deviceName: 't', onMessage: (_) {}, onDeviceFound: (_) {}, onDeviceLost: (_) {});
+    await udp.start(deviceName: 't', onMessage: (_) {}, onDeviceFound: (_) {}, onDeviceLost: (_) {});
+    await meshtastic.start(deviceName: 't', onMessage: (_) {}, onDeviceFound: (_) {}, onDeviceLost: (_) {});
+    // Every rail that did NOT come up must say something more useful than
+    // silence — a permission, a radio, a hotspot, a missing node.
+    for (final t in <dynamic>[ble, udp, meshtastic]) {
+      if (!t.isAvailable as bool) {
+        expect((t.statusNote as String).length, greaterThan(5), reason: '${t.name} gave no reason');
+      }
+    }
+    expect(meshtastic.statusNote, contains('node'));
+    await ble.stop();
+    await udp.stop();
+    await meshtastic.stop();
+  });
+
   test('the Meshtastic rail stays honest when no LoRa node is paired', () async {
     // In the test runner there is no Bluetooth and no node, so the kilometre
     // rail must refuse to claim availability like every other rail.

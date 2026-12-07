@@ -465,5 +465,6 @@
   "chat.sending": "Warte…",
   "chat.themes": "Designs",
   "chat.free_note": "Wie der Gratis-Modus: kein Datenvolumen auf ihrem Handy nötig — die Nachricht kommt an, sobald sie sich verbinden, oder sofort über nahes Bluetooth.",
-  "chat.nearby_only": "Bluetooth/Wi-Fi-Chat: kein Datenvolumen auf irgendeinem Handy nötig, solange ihr nah beieinander seid."
+  "chat.nearby_only": "Bluetooth/Wi-Fi-Chat: kein Datenvolumen auf irgendeinem Handy nötig, solange ihr nah beieinander seid.",
+  "offline.fix": "Beheben & neu starten"
 }

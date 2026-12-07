@@ -465,5 +465,6 @@
   "chat.sending": "Inasubiri…",
   "chat.themes": "Mandhari",
   "chat.free_note": "Kama Free Mode: hakuna data inayohitajika kwenye simu yao — inafika wanapounganisha, au papo hapo kwa Bluetooth ya karibu.",
-  "chat.nearby_only": "Mazungumzo ya Bluetooth/Wi-Fi: hakuna data inayohitajika kwenye simu zote mbili mkiwa karibu."
+  "chat.nearby_only": "Mazungumzo ya Bluetooth/Wi-Fi: hakuna data inayohitajika kwenye simu zote mbili mkiwa karibu.",
+  "offline.fix": "Sahihisha na uanzishe upya"
 }

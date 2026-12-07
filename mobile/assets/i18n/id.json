@@ -465,5 +465,6 @@
   "chat.sending": "Menunggu…",
   "chat.themes": "Tema",
   "chat.free_note": "Seperti Mode Gratis: tidak butuh data di ponsel mereka — sampai saat mereka terhubung, atau langsung lewat Bluetooth dekat.",
-  "chat.nearby_only": "Obrolan Bluetooth/Wi-Fi: tanpa data di kedua ponsel selama kalian berdekatan."
+  "chat.nearby_only": "Obrolan Bluetooth/Wi-Fi: tanpa data di kedua ponsel selama kalian berdekatan.",
+  "offline.fix": "Perbaiki & mulai ulang"
 }
