@@ -304,9 +304,11 @@ class ChatController extends ChangeNotifier {
   }
 
   static String _prettyPhone(String phone) {
-    if (phone.length < 10) return phone;
+    if (phone.length < 11) return phone;
+    // '+234' + the 10-digit local part: strip the '+' when slicing, then print one.
+    final cc = phone.startsWith('+') ? phone.substring(1, phone.length - 10) : phone.substring(0, phone.length - 10);
     final tail = phone.substring(phone.length - 10);
-    return '+${phone.substring(0, phone.length - 10)} ${tail.substring(0, 3)} ${tail.substring(3, 6)} ${tail.substring(6)}';
+    return '+$cc ${tail.substring(0, 3)} ${tail.substring(3, 6)} ${tail.substring(6)}';
   }
 
   // ------------------------------------------------------------- sending

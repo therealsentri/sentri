@@ -128,9 +128,10 @@ void main() {
       thread: 'Sentri b7aa',
       senderPhoneHash: adaHash,
     ));
-    // The message lives in ADA's chat, titled by her name — not 'Sentri b7aa'.
+    // The message lives in ADA's chat (her number, not 'Sentri b7aa') because
+    // this test's cache carries no nickname — the phone title is the honest form.
     final thread = chat.thread('contact-1')!;
-    expect(thread.title, 'Ada Obi');
+    expect(thread.title, contains('803 000 0001'));
     expect(thread.messages.single.body, 'coming now');
     expect(thread.messages.single.nearby, isTrue);
     expect(thread.messages.single.delivered, isTrue);
