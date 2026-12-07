@@ -24,6 +24,7 @@ import 'features/inbox/inbox_controller.dart';
 import 'features/location/location.dart';
 import 'features/offline/nearby_transport.dart';
 import 'features/offline/ble_mesh_transport.dart';
+import 'features/offline/meshtastic_transport.dart';
 import 'features/offline/offline_mesh.dart';
 import 'features/offline/offline_message.dart';
 import 'features/offline/offline_transport.dart';
@@ -136,15 +137,16 @@ class AppServices {
     final battery = BatteryPlusSource();
 
     // v81: the offline mesh is built before SOS so an emergency can be handed
-    // to nearby phones as well as to the contacts by SMS. Five rails (v83)
+    // to nearby phones as well as to the contacts by SMS. Six rails (v84)
     // stand beside each other: Nearby (Bluetooth + Wi-Fi Direct), the BitChat-
     // style Bluetooth advertise mesh, the Wi-Fi broadcast for a shared hotspot,
-    // the satellite gateway slot, and SMS. The first rail that is actually
-    // available carries the message; the queue keeps trying until one does.
+    // Meshtastic (kilometres per hop when a LoRa node is paired), the satellite
+    // gateway slot, and SMS. The first rail that is actually available carries
+    // the message; the queue keeps trying until one does.
     final offline = OfflineMesh(
       store: OfflineMessageStore(store),
       deviceName: 'Sentri ${session.userId == null ? 'phone' : session.userId!.substring(0, 4)}',
-      transports: <OfflineTransport>[NearbyTransport(), BleMeshTransport(), UdpLanTransport(), SatelliteTransport()],
+      transports: <OfflineTransport>[NearbyTransport(), BleMeshTransport(), UdpLanTransport(), MeshtasticTransport(), SatelliteTransport()],
       // BitChat relays up to 7 hops; match that, so a chains of phones truly
       // extends the reach.
       maxHops: 7,

@@ -291,7 +291,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     child: _MessageBar(
                       inbox: widget.inbox,
                       i18n: widget.i18n,
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InboxScreen(inbox: widget.inbox, api: widget.api, i18n: widget.i18n, police: widget.police, settings: widget.settings))),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InboxScreen(inbox: widget.inbox, api: widget.api, i18n: widget.i18n, police: widget.police, settings: widget.settings, offline: w.offline))),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -836,7 +836,12 @@ class _ShortcutsPage extends StatelessWidget {
                       title: const Text('Find my phone & feedback'),
                       subtitle: const Text('Locate a lost phone, or tell us what to improve.'),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _openPremiumScreen(context, w.api, () => SupportScreen(api: w.api, location: w.location, settings: s)),
+                      // v84: opened directly, never behind the premium gate -
+                      // finding your own lost phone is a safety feature, and the
+                      // premium gate here was exactly why the ring "did not work".
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => SupportScreen(api: w.api, location: w.location, settings: s),
+                      )),
                     ),
                   ),
                   if (w.offline != null) ...[

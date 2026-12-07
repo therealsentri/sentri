@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentri/core/crash_log.dart';
 import 'package:sentri/core/storage/key_value_store.dart';
 import 'package:sentri/features/offline/ble_mesh_transport.dart';
+import 'package:sentri/features/offline/meshtastic_transport.dart';
 import 'package:sentri/features/offline/offline_mesh.dart';
 import 'package:sentri/features/offline/offline_message.dart';
 import 'package:sentri/features/offline/offline_transport.dart';
@@ -198,6 +201,43 @@ void main() {
     expect(seen.any((x) => x.body == 'ping from B'), isTrue);
     await a.stop();
     await b.stop();
+  });
+
+  test('the Meshtastic rail stays honest when no LoRa node is paired', () async {
+    // In the test runner there is no Bluetooth and no node, so the kilometre
+    // rail must refuse to claim availability like every other rail.
+    final meshtastic = MeshtasticTransport();
+    final mesh = OfflineMesh(
+      store: OfflineMessageStore(MemoryKeyValueStore()),
+      deviceName: 'mt-solo',
+      transports: [UnavailableTransport(), meshtastic],
+    );
+    await mesh.start();
+    final m = await mesh.send('nobody out there');
+    await _settle();
+    expect(meshtastic.isAvailable, isFalse);
+    expect(mesh.messages.firstWhere((x) => x.id == m.id).status, OfflineDelivery.queued);
+    await mesh.stop();
+  });
+
+  test('Meshtastic wire packets round-trip: build, decode, same text', () {
+    const text = 'hello from the long range rail';
+    final built = buildMeshtasticTextPacket(text);
+    expect(decodeMeshtasticText(built), text);
+  });
+
+  test('Meshtastic decode ignores non-text packets and garbage', () {
+    // An empty buffer and random noise decode to nothing, never a crash.
+    expect(decodeMeshtasticText(Uint8List(0)), isNull);
+    expect(decodeMeshtasticText(Uint8List.fromList([0xFF, 0x00, 0x13, 0x37])), isNull);
+    // A FromRadio carrying a non-text port (portnum 2, e.g. an admin
+    // response) is not mistaken for a chat message. Hand-built wire bytes:
+    // FromRadio{ packet{ decoded{ portnum:2, payload:"not a chat" } } }.
+    const payload = 'not a chat';
+    final data = <int>[0x08, 0x02, 0x12, payload.length, ...payload.codeUnits];
+    final packet = <int>[0x22, data.length, ...data];
+    final fromRadio = <int>[0x12, packet.length, ...packet];
+    expect(decodeMeshtasticText(Uint8List.fromList(fromRadio)), isNull);
   });
 
   test('the Bluetooth mesh and Wi-Fi broadcast rails stay honest when their radios are missing', () async {

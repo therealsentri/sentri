@@ -49,6 +49,10 @@ dependencies:
   # announces.
   flutter_blue_plus: ^1.35.2
   flutter_ble_peripheral: ^3.2.0
+  # v84: Meshtastic LoRa transport - the kilometre tier. The phone talks to a
+  # paired Meshtastic node over BLE (same plugin as the advertise mesh); the
+  # protobufs are hand-rolled in the transport, no generated library needed.
+  # The Meshtastic project itself is open source: meshtastic/firmware.
 
 dev_dependencies:
   flutter_test:

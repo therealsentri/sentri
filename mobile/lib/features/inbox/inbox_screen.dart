@@ -17,6 +17,8 @@ import '../onboarding/floating3d.dart';
 import '../police/police_call_card.dart';
 import '../police/police_directory.dart';
 import '../map/map_screen.dart' show sentriBaseLayers;
+import '../offline/offline_mesh.dart';
+import '../offline/offline_screen.dart';
 import '../share/share_screen.dart';
 import '../push/push_service.dart';
 import 'inbox_controller.dart';
@@ -88,11 +90,15 @@ IconData _travelIcon(String mode) => switch (mode) {
 
 /// Everything people sent you inside Sentri. Alerts only ever arrive here and as a push: never as a text.
 class InboxScreen extends StatefulWidget {
-  const InboxScreen({super.key, required this.inbox, required this.api, required this.i18n, required this.police, this.settings});
+  const InboxScreen({super.key, required this.inbox, required this.api, required this.i18n, required this.police, this.settings, this.offline});
   final Future<PoliceDirectory> police;
   final InboxController inbox;
   final SentriApi api;
   final I18n i18n;
+
+  /// The offline mesh, so the Chats button can open the offline messenger.
+  /// Null in tests (the button then hides).
+  final OfflineMesh? offline;
 
   /// The person's choices, so the alert's map wears the base layer they chose on
   /// the map tab (satellite, hybrid, night...). Null in tests.
@@ -191,7 +197,31 @@ class _InboxScreenState extends State<InboxScreen> {
         seg(_InboxTab.all, t('inbox.tab_all')),
         seg(_InboxTab.alerts, t('inbox.tab_alerts'), badge: alertsCount),
         seg(_InboxTab.tips, t('inbox.tab_tips')),
+        if (widget.offline != null) _chatButton(context),
       ]),
+    );
+  }
+
+  /// The Chats button, sitting beside the All/Alerts/Tips pills. Opens the
+  /// offline messenger (nearby phones, hotspot, Meshtastic LoRa, satellite).
+  Widget _chatButton(BuildContext context) {
+    final t = widget.i18n.t;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => OfflineScreen(mesh: widget.offline!, i18n: widget.i18n),
+      )),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        margin: const EdgeInsets.all(3),
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+        decoration: BoxDecoration(color: Brand.indigo.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.forum_outlined, size: 15, color: Brand.indigo),
+          const SizedBox(width: 5),
+          Text(t('offline.chats'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Brand.indigo)),
+        ]),
+      ),
     );
   }
 

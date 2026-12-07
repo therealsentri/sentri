@@ -1,4 +1,4 @@
-# Offline messaging in Sentri (v81–v83)
+# Offline messaging in Sentri (v81–v84)
 
 ## What is real and what is not
 
@@ -7,6 +7,7 @@
 | **Nearby Connections** (Bluetooth + Wi-Fi Direct) | Yes | ~30–100 m | **Implemented.** Real device-to-device messaging. The platform picks Bluetooth or Wi-Fi Direct and switches on its own. |
 | **Bluetooth advertise mesh** (BitChat-style) | Yes, no pairing | ~30 m | **Implemented in v83** (`ble_mesh_transport.dart`). Messages ride BLE advertisements in chunks (no connection, no pairing, like BitChat); `flutter_blue_plus` scans, `flutter_ble_peripheral` announces; reassembly + dedup by id. |
 | **Wi-Fi broadcast** (shared LAN or one phone's hotspot) | Yes | hotspot range + the LAN | **Implemented in v83** (`udp_lan_transport.dart`). UDP broadcasts on every interface: two phones sharing ONE Wi-Fi (even the phone's own hotspot) chat instantly with no data, like Briar's LAN channel. One manual step: turn the hotspot on (Settings → Hotspot); the app hints it. |
+| **Meshtastic LoRa** (paired node) | Yes, no internet, no SIM | **kilometres per hop** | **Implemented in v84** (`meshtastic_transport.dart`). The phone talks to a paired Meshtastic node over Bluetooth (official client API: `toradio`/`fromradio` GATT characteristics) and the node carries the text over its long-range mesh. Hand-rolled proto3 codec (no generated protobuf library). Broadcast text on port `TEXT_MESSAGE_APP` with `hop_limit` 3. With no node paired the rail stays honestly unavailable and messages stay queued. Hardware: any Meshtastic node (~₦40–70k), `meshtastic/firmware` on GitHub. |
 | **SMS** (emergency alert only) | Yes, mobile network | anywhere with mobile coverage | **Implemented in v80.** One text per emergency contact with the last location, refreshed after 500 m of movement while the outage lasts. Never used for a duress PIN. |
 | **Satellite** (paired gateway) | Yes, with hardware | beyond horizon | **Mode implemented in v82, honestly gated; gateway chain documented in v83.** The app hands wire JSON over the local network to the paired node and queues everything until a pass; nothing is claimed until the gateway accepts it. |
 | **Server / push inbox** | No | global | Existing app inbox and FCM push, used as soon as data returns. |
