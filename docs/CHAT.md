@@ -1,6 +1,19 @@
-# Chat in Sentri (v85)
+# Chat in Sentri (v85–v86)
 
 Conversations with your **accepted emergency contacts** — a real messenger, not a status board.
+
+## v86: chat is PEOPLE, not devices
+
+- The chat list is one thread per ACCEPTED emergency contact, built from the
+  phone's cached contact list (works with no network at all).
+- Nearby mesh messages are ROUTED to the right contact: every outgoing mesh
+  message carries a hash of the sender's phone number (FNV-1a over the
+  normalised E.164 digits, 16 hex chars — deterministic across phones, no raw
+  number on the radio). The receiver matches that hash against its contact list
+  and the message lands inside that person's chat — `Ada`, never `Sentri d4f2`.
+- Messages from an UNKNOWN nearby phone are kept safe and notified, but they do
+  not appear in the Chats list (they stay visible on the offline status screen) —
+  honouring "chat with people, not gadgets".
 
 ## How a message travels (all of it real, nothing claimed that didn't happen)
 

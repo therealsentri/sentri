@@ -57,7 +57,7 @@ class ChatMessage {
 /// One conversation. [key] is the contact entry id for server-backed chats, or
 /// the nearby phone's device name for mesh-only chats.
 class ChatThread {
-  ChatThread({required this.key, required this.title, this.contactId, this.nearbyOnly = false, this.unread = 0});
+  ChatThread({required this.key, required this.title, this.contactId, this.phone = '', this.nearbyOnly = false, this.unread = 0});
 
   final String key;
 
@@ -65,9 +65,16 @@ class ChatThread {
   /// (null for a phone we only know through the nearby mesh).
   final String? contactId;
 
+  /// The contact's phone number (E.164) when known from the contact list.
+  final String phone;
+
   /// Mutable: the server refresh may learn the real name after creation.
   String title;
   final List<ChatMessage> messages = <ChatMessage>[];
+
+  /// v86: a thread keyed by a nearby DEVICE we could not yet tie to a contact.
+  /// Such threads never pollute the chat list — they surface only on the
+  /// offline status screen, honouring "chat with people, not gadgets".
   final bool nearbyOnly;
   int unread;
 
@@ -89,7 +96,7 @@ class ChatThread {
 ///  3. Nothing invents a delivery. A message that could not leave shows
 ///     "waiting" and goes out on the next refresh or when a radio comes back.
 class ChatController extends ChangeNotifier {
-  ChatController({required this.api, required this.store, this.offline, this.selfName}) {
+  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = ''}) {
     // COMPOSE, never overwrite: the shell already hangs the lock-screen
     // notification on this callback. The chat adds the conversation routing
     // to the SAME hook so both keep working.
@@ -108,6 +115,10 @@ class ChatController extends ChangeNotifier {
   /// told apart from outbound ones (the mesh fills sender with deviceName).
   final String? selfName;
 
+  /// v86: hash of MY phone number, stamped on outgoing mesh messages so the
+  /// receiving phone routes them into MY contact's chat on their side.
+  final String selfPhoneHash;
+
   static const _storeKey = 'chat.threads.v1';
   static const _themeKey = 'chat.themes.v1';
 
@@ -118,8 +129,10 @@ class ChatController extends ChangeNotifier {
 
   bool get loading => _loading;
 
+  /// v86: the chat list is PEOPLE only — accepted emergency contacts from the
+  /// phone's own cached contact list, so it works even with no network.
   List<ChatThread> get threadList {
-    final list = threads.values.toList()
+    final list = threads.values.where((t) => !t.nearbyOnly).toList()
       ..sort((a, b) {
         final at = a.messages.isEmpty ? DateTime.fromMillisecondsSinceEpoch(0) : a.messages.last.at;
         final bt = b.messages.isEmpty ? DateTime.fromMillisecondsSinceEpoch(0) : b.messages.last.at;
@@ -130,15 +143,12 @@ class ChatController extends ChangeNotifier {
 
   ChatThread? thread(String key) => threads[key];
 
-  /// Threads discovered only through the nearby mesh, so the conversation list
-  /// shows the phones around you even before any contact syncs.
-  void includeNearbyPeers() {
-    final mesh = offline;
-    if (mesh == null) return;
-    for (final peer in mesh.peers) {
-      threads.putIfAbsent(peer, () => ChatThread(key: peer, title: peer, nearbyOnly: true));
-    }
-  }
+  /// Mesh messages that could NOT be tied to a contact yet (their phone hash
+  /// matches nobody in the contact list). Hidden from the chat list; the lock
+  /// screen notification still announces them, and the offline status screen
+  /// still lists them — nothing is lost, Chats just stays about PEOPLE.
+  List<ChatThread> get strayNearbyThreads =>
+      [for (final t in threads.values) if (t.nearbyOnly && t.messages.isNotEmpty) t];
 
   // ------------------------------------------------------------- themes
 
@@ -170,6 +180,7 @@ class ChatController extends ChangeNotifier {
   Future<void> start() async {
     await _loadLocal();
     await _loadThemes();
+    await _syncContactThreads();
     _ticker?.cancel();
     // The chat refreshes while the app lives. 15 s is messenger-gentle on
     // data and battery; a push wakes it sooner.
@@ -196,6 +207,7 @@ class ChatController extends ChangeNotifier {
           key: e.key,
           title: '${v['title'] ?? e.key}',
           contactId: v['contactId'] is String ? v['contactId'] as String : null,
+          phone: v['phone'] is String ? v['phone'] as String : '',
           nearbyOnly: v['nearbyOnly'] == true,
         );
         for (final m in (v['messages'] as List? ?? const [])) {
@@ -218,6 +230,7 @@ class ChatController extends ChangeNotifier {
               t.key: {
                 'title': t.value.title,
                 'contactId': t.value.contactId,
+                'phone': t.value.phone,
                 'nearbyOnly': t.value.nearbyOnly,
                 'messages': [for (final m in t.value.messages) m.toJson()],
               },
@@ -225,6 +238,74 @@ class ChatController extends ChangeNotifier {
         }),
       );
     } catch (_) {}
+  }
+
+  // ------------------------------------------------------------- contacts
+
+  static const _contactsCacheKey = 'contacts.server.cache.v1';
+  static const _peopleKey = 'people.v1';
+
+  /// Builds one thread per ACCEPTED emergency contact from the phone's cached
+  /// contact list — names from the contacts tab, ids for the server, and the
+  /// phone hash that ties incoming mesh messages to the right person.
+  Future<void> _syncContactThreads() async {
+    try {
+      final raw = await store.read(_contactsCacheKey);
+      if (raw == null) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      final names = await _peopleNames();
+      for (final c in decoded) {
+        if (c is! Map<String, dynamic>) continue;
+        if (c['consent'] != 'accepted') continue; // chat only with people who said yes
+        final phone = normalizePhone('${c['phone'] ?? ''}') ?? '${c['phone'] ?? ''}';
+        if (phone.isEmpty) continue;
+        final contactId = '${c['id'] ?? ''}';
+        final key = contactId.isNotEmpty ? contactId : 'p$phone';
+        final title = names[phone] ?? _prettyPhone(phone);
+        final t = threads.putIfAbsent(key, () => ChatThread(key: key, title: title, contactId: contactId.isNotEmpty ? contactId : null, phone: phone));
+        // The contacts-tab nickname is the user's truth for the title.
+        if (names[phone] != null) {
+          t.title = names[phone]!;
+        } else if (t.title == t.phone || t.title.isEmpty) {
+          t.title = title;
+        }
+        _phoneHashThread[phoneHash(phone)] = t;
+      }
+    } catch (_) {
+      // No cached contacts: the chat list simply waits for the first sync.
+    }
+    // The server refresh may also have added contact threads; index their
+    // phone hashes the same way (server threads know their peer only by id,
+    // so the hash index comes from the local cache alone).
+    notifyListeners();
+  }
+
+  final Map<String, ChatThread> _phoneHashThread = {};
+
+  Future<Map<String, String>> _peopleNames() async {
+    try {
+      final raw = await store.read(_peopleKey);
+      if (raw == null) return const {};
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const {};
+      final out = <String, String>{};
+      for (final p in decoded) {
+        if (p is! Map<String, dynamic>) continue;
+        final phone = normalizePhone('${p['p'] ?? ''}') ?? '${p['p'] ?? ''}';
+        final name = '${p['n'] ?? ''}'.trim();
+        if (phone.isNotEmpty && name.isNotEmpty) out[phone] = name;
+      }
+      return out;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  static String _prettyPhone(String phone) {
+    if (phone.length < 10) return phone;
+    final tail = phone.substring(phone.length - 10);
+    return '+${phone.substring(0, phone.length - 10)} ${tail.substring(0, 3)} ${tail.substring(3, 6)} ${tail.substring(6)}';
   }
 
   // ------------------------------------------------------------- sending
@@ -298,27 +379,39 @@ class ChatController extends ChangeNotifier {
 
   /// A nearby phone handed us a chat message over the mesh. [message] is the
   /// OfflineMessage; duck-typed so chat tests run without the mesh compiled in.
+  ///
+  /// Routing is by the SENDER'S PHONE HASH: the message lands inside the
+  /// contact's chat when the hash matches someone in the contact list. An
+  /// unmatched sender stays in a `nearbyOnly` thread that the chat list hides
+  /// (it still notifies, and the offline status screen still lists it).
   void _meshIncoming(dynamic message) {
     try {
       final sender = '${(message as dynamic).sender}';
       final body = '${(message as dynamic).body}';
       final kind = '${(message as dynamic).kind}';
+      final hash = '${(message as dynamic).senderPhoneHash ?? ''}';
       if (body.trim().isEmpty || kind == 'sos' || kind == 'ack') return;
       final meshName = offline?.deviceName ?? selfName ?? '';
       final isMine = sender == meshName && meshName.isNotEmpty;
-      final peerKey = isMine ? '${(message as dynamic).recipient}' : sender;
-      if (peerKey.isEmpty || peerKey == meshName) return;
-      final t = threads.putIfAbsent(peerKey, () => ChatThread(key: peerKey, title: peerKey, nearbyOnly: true));
+      if (isMine) return; // my own relay echo: already in the thread as mine
+      // 1. The happy path: they are one of MY accepted contacts.
+      ChatThread? t;
+      if (hash.isNotEmpty) t = _phoneHashThread[hash];
+      // 2. No hash or no match: keep it safe in a hidden nearbyOnly thread.
+      t ??= threads.putIfAbsent(
+        'nearby-$sender',
+        () => ChatThread(key: 'nearby-$sender', title: sender, nearbyOnly: true),
+      );
       final serverId = '${(message as dynamic).id}';
       t.messages.add(ChatMessage(
         id: serverId.startsWith('me-') ? serverId : 'mesh-$serverId',
         body: body.trim(),
         at: DateTime.now(),
-        mine: isMine,
+        mine: false,
         delivered: true, // the mesh handed it over directly — that IS a receipt
         nearby: true,
       ));
-      if (!isMine) t.unread++;
+      t.unread++;
       notifyListeners();
       unawaited(_persistLocal());
     } catch (_) {
@@ -333,6 +426,10 @@ class ChatController extends ChangeNotifier {
     unawaited(_persistLocal());
   }
 
+  /// Test hook: runs a raw mesh-shaped message through the exact route an
+  /// incoming radio transmission takes.
+  void injectMeshMessageForTest(dynamic message) => _meshIncoming(message);
+
   // ------------------------------------------------------------- sync
 
   /// Pulls the truth from the server: threads, message bodies, and which of MY
@@ -341,6 +438,8 @@ class ChatController extends ChangeNotifier {
     if (_loading) return;
     _loading = true;
     try {
+      // 0. The contact list first: the threads are PEOPLE (works offline).
+      await _syncContactThreads();
       // 1. Which of my messages the other side's phone took.
       try {
         final delivered = await api.chatDeliveredSince(0);

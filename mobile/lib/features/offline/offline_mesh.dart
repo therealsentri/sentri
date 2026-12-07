@@ -17,6 +17,7 @@ class OfflineMesh extends ChangeNotifier {
   OfflineMesh({
     required this.store,
     required this.deviceName,
+    this.selfPhoneHash = '',
     List<OfflineTransport>? transports,
     this.maxHops = 7,
     this.onIncomingMessage,
@@ -24,6 +25,10 @@ class OfflineMesh extends ChangeNotifier {
 
   final OfflineMessageStore store;
   final String deviceName;
+
+  /// v86: hash of this phone's number, stamped on every outgoing mesh message
+  /// so the receiving phone can route it into the right CONTACT's chat.
+  final String selfPhoneHash;
   final int maxHops;
 
   /// Called with every message that arrives over any transport, so the shell can
@@ -152,6 +157,7 @@ class OfflineMesh extends ChangeNotifier {
       sender: deviceName,
       recipient: recipient,
       thread: thread,
+      senderPhoneHash: selfPhoneHash.isEmpty ? null : selfPhoneHash,
     );
     messages.insert(0, m);
     _seen.add(m.id);
@@ -192,6 +198,7 @@ class OfflineMesh extends ChangeNotifier {
       sender: this.deviceName, // receivers see MY name and route it into my thread
       recipient: deviceName,
       thread: deviceName,
+      senderPhoneHash: selfPhoneHash.isEmpty ? null : selfPhoneHash,
     );
     bool ok = false;
     for (final t in _transports) {

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'core/config.dart';
 import 'core/i18n/i18n.dart';
 import 'core/net/api.dart';
+import 'core/phone.dart';
 import 'core/platform/native_bridge.dart';
 import 'core/profile.dart';
 import 'core/settings.dart';
@@ -116,8 +117,18 @@ class AppServices {
   late final PushService _push = PushService(api, onAlert: () => unawaited(inbox.refresh()));
 
   /// v85: chats with emergency contacts — server store-and-forward plus the
-  /// nearby mesh, with honest delivery ticks.
-  late final ChatController chat = ChatController(api: api, store: store, offline: offline, selfName: offline.deviceName);
+  /// nearby mesh, with honest delivery ticks. v86: mesh messages are routed to
+  /// the right CONTACT via this phone's own number hash.
+  late final ChatController chat = ChatController(
+    api: api,
+    store: store,
+    offline: offline,
+    selfName: offline.deviceName,
+    selfPhoneHash: () {
+      final p = normalizePhone(settings.lastPhone);
+      return p == null ? '' : phoneHash(p);
+    }(),
+  );
 
   static Future<AppServices> create() async {
     final store = SecureKeyValueStore();

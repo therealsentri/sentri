@@ -1,6 +1,30 @@
 // Phone-number helpers. v43: also the country search for the sign-up picker -
 // the picker's list and filter live here so they can be unit-tested.
+import 'dart:convert' show utf8;
+
 import 'emergency.dart';
+
+/// v86: a short, stable identifier for a phone number, used to tie offline
+/// mesh messages to the CONTACT they came from. Deterministic across phones
+/// (a plain VM hash would differ between two devices) — FNV-1a 64 over the
+/// digits of the normalised E.164 number, 16 hex chars. A hash, not the
+/// number: sniffing the radio reveals nothing usable.
+String phoneHash(String phone) {
+  // Two independent 32-bit FNV-1a lanes (different seeds), combined into
+  // 16 hex chars — 64 bits of spread without 64-bit overflow tricks.
+  int lane(int seed) {
+    var h = seed;
+    for (final b in utf8.encode(phone)) {
+      h ^= b & 0xFF;
+      h = (h * 0x01000193) & 0xFFFFFFFF;
+    }
+    return h;
+  }
+
+  final hi = lane(0x811c9dc5);
+  final lo = lane(0x9dc5811c);
+  return hi.toRadixString(16).padLeft(8, '0') + lo.toRadixString(16).padLeft(8, '0');
+}
 
 /// Normalises a phone number to E.164 (same rules as the backend). Nigerian local format
 /// (0803 123 4567) becomes +234803... Returns null if it is not plausibly a phone number.

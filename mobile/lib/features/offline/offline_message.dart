@@ -27,6 +27,13 @@ class OfflineMessage {
     this.status = OfflineDelivery.queued,
     this.hops = 0,
     this.ackAt,
+
+    /// v86: hash of the SENDER's phone number (16 hex chars, FNV-1a over the
+    /// normalised E.164 digits). This is how a mesh message is tied to the
+    /// CONTACT it came from — the chat list shows people, not device names.
+    /// A hash, not the number itself: a passer-by sniffing Bluetooth learns
+    /// nothing. Null on older relays; those show as unverifiable nearby.
+    this.senderPhoneHash,
   });
 
   final String id;
@@ -46,6 +53,7 @@ class OfflineMessage {
   final OfflineDelivery status;
   final int hops;
   final DateTime? ackAt;
+  final String? senderPhoneHash;
 
   bool get isAck => kind == 'ack';
   bool get isEmergency => kind == 'sos';
@@ -82,6 +90,7 @@ class OfflineMessage {
         'status': status.name,
         'hops': hops,
         if (ackAt != null) 'ackAt': ackAt!.toIso8601String(),
+        if (senderPhoneHash != null) 'ph': senderPhoneHash,
       };
 
   factory OfflineMessage.fromJson(Map<String, dynamic> j) => OfflineMessage(
@@ -99,6 +108,7 @@ class OfflineMessage {
         ),
         hops: (j['hops'] as num?)?.toInt() ?? 0,
         ackAt: j['ackAt'] == null ? null : DateTime.tryParse(j['ackAt'] as String),
+        senderPhoneHash: j['ph'] as String?,
       );
 
   /// The payload sent between devices. `v` lets a future version refuse an

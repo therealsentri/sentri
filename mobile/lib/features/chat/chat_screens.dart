@@ -33,7 +33,8 @@ class _ChatHomeScreenState extends State<ChatHomeScreen> {
   @override
   void initState() {
     super.initState();
-    widget.chat.includeNearbyPeers();
+    // v86: threads come from the CONTACT list (people, not device names);
+    // refresh() builds them from the cached contacts and pulls server truth.
     unawaited(widget.chat.refresh());
   }
 

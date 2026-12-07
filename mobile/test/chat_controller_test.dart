@@ -4,7 +4,9 @@ import 'package:flutter/material.dart' show Color;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentri/core/storage/key_value_store.dart';
 import 'package:sentri/features/chat/chat_controller.dart';
+import 'package:sentri/core/phone.dart';
 import 'package:sentri/features/chat/chat_themes.dart';
+import 'package:sentri/features/offline/offline_message.dart';
 
 import 'helpers.dart';
 
@@ -89,6 +91,68 @@ void main() {
     expect(state, 'waiting');
     expect(t.messages.single.delivered, isFalse);
     expect(t.messages.single.nearby, isFalse);
+  });
+
+  test('the chat list is PEOPLE: threads come from the cached accepted contacts, even offline', () async {
+    final store = MemoryKeyValueStore();
+    await store.write('contacts.server.cache.v1', jsonEncode([
+      {'id': 'contact-1', 'phone': '+2348030000001', 'consent': 'accepted', 'reachable': true, 'locale': 'en'},
+      {'id': 'contact-2', 'phone': '+2348030000002', 'consent': 'pending', 'reachable': false, 'locale': 'en'},
+    ]));
+    await store.write('people.v1', jsonEncode([{'p': '+2348030000001', 'n': 'Ada Obi', 'b': 'commander_f'}]));
+    final chat = ChatController(api: FakeChatApi(), store: store);
+    await chat.start();
+    chat.stop();
+    // The accepted contact is a chat; the pending one is NOT (nobody chats with
+    // someone who has not said yes).
+    expect(chat.threadList.map((t) => t.title), contains('Ada Obi'));
+    expect(chat.threadList.any((t) => t.title.contains('0000002')), isFalse);
+    expect(chat.threadList.single.key, 'contact-1');
+  });
+
+  test('a nearby mesh message lands in the CONTACT thread via the sender phone hash', () async {
+    final store = MemoryKeyValueStore();
+    await store.write('contacts.server.cache.v1', jsonEncode([
+      {'id': 'contact-1', 'phone': '+2348030000001', 'consent': 'accepted', 'reachable': true, 'locale': 'en'},
+    ]));
+    final chat = ChatController(api: FakeChatApi(), store: store);
+    await chat.start();
+    chat.stop();
+    final adaHash = phoneHash('+2348030000001');
+    chat.injectMeshMessageForTest(OfflineMessage(
+      id: 'mesh-1',
+      body: 'coming now',
+      createdAt: DateTime.now(),
+      kind: 'text',
+      sender: 'Sentri b7aa',
+      thread: 'Sentri b7aa',
+      senderPhoneHash: adaHash,
+    ));
+    // The message lives in ADA's chat, titled by her name — not 'Sentri b7aa'.
+    final thread = chat.thread('contact-1')!;
+    expect(thread.title, 'Ada Obi');
+    expect(thread.messages.single.body, 'coming now');
+    expect(thread.messages.single.nearby, isTrue);
+    expect(thread.messages.single.delivered, isTrue);
+    // No stray device thread was created for a matched contact.
+    expect(chat.strayNearbyThreads, isEmpty);
+  });
+
+  test('a mesh message from an UNKNOWN phone is kept safe but NOT shown as a contact thread', () async {
+    final chat = ChatController(api: FakeChatApi(), store: MemoryKeyValueStore());
+    await chat.start();
+    chat.stop();
+    chat.injectMeshMessageForTest(OfflineMessage(
+      id: 'mesh-2',
+      body: 'help me',
+      createdAt: DateTime.now(),
+      kind: 'text',
+      sender: 'Sentri unknown',
+      thread: 'Sentri unknown',
+      senderPhoneHash: phoneHash('+2349999999999'),
+    ));
+    expect(chat.threadList, isEmpty); // people only
+    expect(chat.strayNearbyThreads.single.messages.single.body, 'help me'); // nothing lost
   });
 
   test('an inbound server message merges in and this phone acks the ids it holds', () async {
