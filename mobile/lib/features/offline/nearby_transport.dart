@@ -56,18 +56,20 @@ class NearbyTransport implements OfflineTransport {
       // A previous session may never have been closed. Starting must still work.
     }
     // v85 FIX: Nearby Connections on Android 12+ fails SILENTLY when the
-    // Nearby Devices runtime permission is never asked — discovery never ran
-    // and the screen showed 'Nearby devices: 0' with nothing actually started.
-    // The app must ask for it here, before advertising, at every start.
+    // Bluetooth runtime permissions are never asked — discovery never ran and
+    // the screen showed 'Nearby devices: 0' with nothing actually started.
+    // The app asks for the exact permissions it runs on here, every start.
     _note = 'Asking for permissions…';
     try {
-      final nearby = await Permission.nearbyDevices.request();
-      if (nearby.isDenied) {
+      final scan = await Permission.bluetoothScan.request();
+      final adv = await Permission.bluetoothAdvertise.request();
+      final conn = await Permission.bluetoothConnect.request();
+      if (scan.isDenied || adv.isDenied || conn.isDenied) {
         _note = 'Nearby Devices permission denied — allow it in Settings → Apps → Sentri → Permissions';
         return;
       }
     } catch (_) {
-      // Older plugin support: never block the start on this one request.
+      // Older plugin/OS support: never block the start on this one request.
     }
     try {
       final loc = await Permission.locationWhenInUse.request();
