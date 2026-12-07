@@ -98,14 +98,13 @@ jobs:
           # where the gates check the server's entitlement. Each keeps its own
           # name so the two can never be confused again.
           flutter build apk --release --obfuscate --split-debug-info=build/symbols-free --target-platform android-arm,android-arm64 $DEFINE --dart-define=SENTRI_FREE_BUILD=true 2>&1 | tee "$GITHUB_WORKSPACE/build-free.log"
-          FREE_APK=$(ls mobile/build/app/outputs/flutter-apk/*release*.apk | head -1)
+          FREE_APK=$(ls build/app/outputs/flutter-apk/*release*.apk | head -1)
           cp "$FREE_APK" /tmp/sentri-v84-VIC-FREE.apk
-          rm -f mobile/build/app/outputs/flutter-apk/*release*.apk
+          rm -f build/app/outputs/flutter-apk/*release*.apk
           flutter build apk --release --obfuscate --split-debug-info=build/symbols-paid --target-platform android-arm,android-arm64 $DEFINE 2>&1 | tee "$GITHUB_WORKSPACE/build-paid.log"
-          PAID_APK=$(ls mobile/build/app/outputs/flutter-apk/*release*.apk | head -1)
+          PAID_APK=$(ls build/app/outputs/flutter-apk/*release*.apk | head -1)
           cp "$PAID_APK" /tmp/sentri-v84-VIC-PAID.apk
-          mkdir -p mobile/build/app/outputs/flutter-apk
-          cp /tmp/sentri-v84-VIC-FREE.apk /tmp/sentri-v84-VIC-PAID.apk mobile/build/app/outputs/flutter-apk/
+          cp /tmp/sentri-v84-VIC-FREE.apk /tmp/sentri-v84-VIC-PAID.apk build/app/outputs/flutter-apk/
 
       - name: Upload APK
         if: success()
