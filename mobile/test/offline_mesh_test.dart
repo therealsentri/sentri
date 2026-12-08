@@ -285,13 +285,28 @@ void main() {
     expect(mesh.messages.every((x) => x.status != OfflineDelivery.delivered), isTrue);
     await mesh.stop();
   });
+}
+
+class _CapturingSatellite implements SatelliteProvider {
+  final List<OfflineMessage> transmitted = [];
+  @override
+  String get name => 'Fake satellite';
+  @override
+  bool get isAvailable => true;
+  @override
+  Future<bool> transmit(OfflineMessage message) async {
+    transmitted.add(message);
+    return true;
+  }
+  @override
+  Stream<OfflineMessage> get incoming => const Stream.empty();
 
   test('v89 social relay: the message crosses a stranger silently; only the destined phone opens it and the ack walks back', () async {
     final hub = MeshHub();
     final ada = await _device('Ada', hub, phoneHash: 'hashada000000000');
     final mid = await _device('Mid', hub);
     final chidi = await _device('Chidi', hub, phoneHash: 'hashchidi0000000');
-    // Ada hears Mid, Mid hears Chidi — Ada and Chidi cannot see each other.
+    // Ada hears Mid, Mid hears Chidi - Ada and Chidi cannot see each other.
     hub.canHear = (from, to) {
       final pair = {from, to};
       return pair.contains('Mid');
@@ -307,12 +322,12 @@ void main() {
     expect(ok, isTrue);
     await _settle();
 
-    // The phone in the middle: silent — no notification, no open, no ack.
+    // The phone in the middle: silent - no notification, no open, no ack.
     expect(midNotifications, isEmpty);
     // The destined phone: opened it like a normal incoming chat.
     expect(chidiNotifications.single.body, 'hi from Ada');
-    // And the honest ✓✓ crossed the whole chain back to Ada, with the
-    // CHAT's own id (not the relay hop's transport id).
+    // An honest check has ~1 small gap left: the ack crossed the whole chain
+    // back to Ada with the CHAT's id (the relay hop's transport id is noise).
     expect(deliveredIds, contains('chat-1'));
     await ada.stop();
     await mid.stop();
@@ -325,7 +340,7 @@ void main() {
       sender: 'Ada', recipient: 'Chidi', thread: 'Chidi',
       senderPhoneHash: 'hashada000000000', recipientPhoneHash: 'hashchidi0000000',
     );
-    // Status updates (sent → delivered) must never lose the routing hashes.
+    // Status updates (sent to delivered) must never lose the routing hashes.
     final updated = m.copyWith(status: OfflineDelivery.delivered);
     expect(updated.senderPhoneHash, 'hashada000000000');
     expect(updated.recipientPhoneHash, 'hashchidi0000000');
@@ -344,6 +359,6 @@ void main() {
     final ok = await a.sendDirect('B', body: 'not for you', messageId: 'chat-9', recipientPhoneHash: 'hashnobody000000');
     expect(ok, isTrue);
     await _settle();
-    expect(notes, isEmpty); // B did not open it and did not ack it
+    expect(notes, isEmpty); // B did not open it, did not ack it - just carried it
   });
 }
