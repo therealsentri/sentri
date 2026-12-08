@@ -284,7 +284,8 @@ void main() {
     expect(mesh.messages.firstWhere((x) => x.id == m.id).status, isNot(OfflineDelivery.delivered));
     expect(mesh.messages.every((x) => x.status != OfflineDelivery.delivered), isTrue);
     await mesh.stop();
-  
+  });
+
   test('v89 social relay: the message crosses a stranger silently; only the destined phone opens it and the ack walks back', () async {
     final hub = MeshHub();
     final ada = await _device('Ada', hub, phoneHash: 'hashada000000000');
