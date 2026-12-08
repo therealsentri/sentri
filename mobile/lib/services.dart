@@ -128,6 +128,9 @@ class AppServices {
       final p = normalizePhone(settings.lastPhone);
       return p == null ? '' : phoneHash(p);
     }(),
+    // v88: when the server cannot be reached, a text message goes out as a
+    // plain SMS through the SIM — the real no-data rail, short or international.
+    sendSms: (numbers, body) => bridge.sendSms(numbers, body),
   );
 
   static Future<AppServices> create() async {

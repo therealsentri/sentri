@@ -464,7 +464,18 @@
   "chat.you": "Ìwọ:",
   "chat.sending": "Ó ń dúró…",
   "chat.themes": "Àwọn ìrírí",
-  "chat.free_note": "Bí Free Mode: kò ní data nínú fọ́nràn wọn — ó dé nígbà tí wọ́n bá dapọ̀ mọ́, tàbí lẹ́sẹ̀kẹsẹ̀ nípa Bluetooth súnmọ́.",
+  "chat.free_note": "Irú ìṣẹ̀-ọ̀fẹ́: fón wọn kò nílò data. Bí data bá wà, ó dé lẹ́sẹ̀kẹsẹ̀; tí kò sí, ó lọ gẹ́gẹ́ bí SMS àṣà — pàápàá ti òkèère.",
   "chat.nearby_only": "Ìjírórò Bluetooth/Wi-Fi: kò ní data nínú fọ́nràn méjì tí ó bá súnmọ́.",
-  "offline.fix": "Tun se atun bere"
+  "offline.fix": "Tun se atun bere",
+  "chat.edited": "Ti ṣètúnṣe",
+  "chat.edit": "Ṣatunṣe ifiranṣẹ",
+  "chat.attach": "Àwòrán",
+  "chat.attach_gallery": "Àwòrán láti inú gallery",
+  "chat.attach_camera": "Ya àwòrán",
+  "chat.record": "Ohun ifiranṣẹ",
+  "chat.recording": "Ẹ ń gbasilẹ… tẹ mìírò mọlẹ̀ láti firánṣẹ́",
+  "chat.record_stop": "Dùró, firánṣẹ́",
+  "chat.no_mic": "A nilo ìwé ẹ̀yẹ mìírò fún ohun ifiranṣẹ́",
+  "chat.save": "Fipamọ",
+  "chat.cancel": "Fagilé"
 }

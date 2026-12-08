@@ -464,7 +464,18 @@
   "chat.you": "나:",
   "chat.sending": "대기 중…",
   "chat.themes": "테마",
-  "chat.free_note": "무료 모드처럼: 상대 전화기에 데이터가 필요 없습니다 — 연결되면 도착하거나, 근처 블루투스로 즉시 전달됩니다.",
+  "chat.free_note": "무료 모드처럼: 상대 전화기는 데이터가 필요 없어요. 데이터가 있으면 바로 도착하고, 없으면 일반 SMS로 전송됩니다 — 국제도 가능해요.",
   "chat.nearby_only": "블루투스/Wi-Fi 채팅: 가까이 있으면 어느 전화기에도 데이터가 필요 없습니다.",
-  "offline.fix": "수정 후 다시 시작"
+  "offline.fix": "수정 후 다시 시작",
+  "chat.edited": "수정됨",
+  "chat.edit": "메시지 수정",
+  "chat.attach": "사진",
+  "chat.attach_gallery": "갤러리에서 사진",
+  "chat.attach_camera": "사진 찍기",
+  "chat.record": "음성 메시지",
+  "chat.recording": "녹음 중… 마이크를 다시 눌러 보내기",
+  "chat.record_stop": "중지하고 보내기",
+  "chat.no_mic": "음성 메시지에는 마이크 권한이 필요합니다",
+  "chat.save": "저장",
+  "chat.cancel": "취소"
 }

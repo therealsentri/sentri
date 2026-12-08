@@ -464,7 +464,18 @@
   "chat.you": "You:",
   "chat.sending": "E dey wait…",
   "chat.themes": "Di dem themes",
-  "chat.free_note": "Like Free Mode: dem fone no need data — e go land when dem connect, or quick-quick by nearba Bluetooth.",
+  "chat.free_note": "Like Free Mode: dia fone no need data. If data dey, e go land sharp sharp; if no data, e go go as normal SMS — even international.",
   "chat.nearby_only": "Bluetooth/Wi-Fi chat: no fone need data if una near unaself.",
-  "offline.fix": "Fix am & start again"
+  "offline.fix": "Fix am & start again",
+  "chat.edited": "Dem don edit am",
+  "chat.edit": "Fix di mesaj",
+  "chat.attach": "Pix",
+  "chat.attach_gallery": "Pix from gallery",
+  "chat.attach_camera": "Kap pix",
+  "chat.record": "Voice note",
+  "chat.recording": "We dey record… press mic again to send",
+  "chat.record_stop": "Stop make e go",
+  "chat.no_mic": "Mic permission dey needed for voice note",
+  "chat.save": "Keep am",
+  "chat.cancel": "Comot"
 }

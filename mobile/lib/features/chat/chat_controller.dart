@@ -9,6 +9,12 @@ import '../../core/storage/key_value_store.dart';
 import '../offline/offline_mesh.dart';
 
 /// One chat bubble.
+///
+/// v88 ticks, WhatsApp-style and honest:
+///  ⏱  waiting — nothing has taken it yet
+///  ✓  sent — the server (or the SMS gateway / carrier) has it
+///  ✓✓ delivered — their phone genuinely received it
+///  ✓✓ in green — they READ it (the other side's app said so)
 class ChatMessage {
   ChatMessage({
     required this.id,
@@ -17,6 +23,11 @@ class ChatMessage {
     required this.mine,
     this.delivered = false,
     this.nearby = false,
+    this.read = false,
+    this.edited = false,
+    this.mediaMime,
+    this.viaSms = false,
+    this.pendingEdit,
   });
 
   final String id;
@@ -27,14 +38,43 @@ class ChatMessage {
   final bool mine;
 
   /// HONESTY: true only when the other side's phone actually took the message —
-  /// a server ack, or a nearby phone receiving it over the mesh. A message that
-  /// was merely handed to the server is delivered = false: one tick ("sent"),
-  /// not two.
+  /// a server ack, or an SMS the carrier took. A message that was merely
+  /// handed over shows one tick, not two.
   bool delivered;
 
-  /// Delivered over the device-to-device mesh (Bluetooth/Wi-Fi Direct) with no
-  /// data on either phone.
+  /// Delivered device-to-device with no data on either phone.
   bool nearby;
+
+  /// v88: the other side opened the thread — the GREEN tick.
+  bool read;
+
+  /// v88: the sender corrected this message ("Edited" tag).
+  bool edited;
+
+  /// v88: a photo / voice-note rides this message when set.
+  String? mediaMime;
+
+  /// v88: handed to the SMS gateway because the server was unreachable. One
+  /// tick only — the carrier does not tell the app when it lands.
+  bool viaSms;
+
+  /// v88: an edit written while offline, to push to the server on refresh.
+  String? pendingEdit;
+
+  /// Copy with a fresh id (used when the server rebinds the outbox id).
+  ChatMessage copyWith({String? id}) => ChatMessage(
+        id: id ?? this.id,
+        body: body,
+        at: at,
+        mine: mine,
+        delivered: delivered,
+        nearby: nearby,
+        read: read,
+        edited: edited,
+        mediaMime: mediaMime,
+        viaSms: viaSms,
+        pendingEdit: pendingEdit,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -43,6 +83,11 @@ class ChatMessage {
         'mine': mine,
         'delivered': delivered,
         'nearby': nearby,
+        'read': read,
+        'edited': edited,
+        'mediaMime': mediaMime,
+        'viaSms': viaSms,
+        'pendingEdit': pendingEdit,
       };
 
   static ChatMessage fromJson(Map<String, dynamic> j) => ChatMessage(
@@ -52,6 +97,11 @@ class ChatMessage {
         mine: j['mine'] == true,
         delivered: j['delivered'] == true,
         nearby: j['nearby'] == true,
+        read: j['read'] == true,
+        edited: j['edited'] == true,
+        mediaMime: j['mediaMime'] is String ? j['mediaMime'] as String : null,
+        viaSms: j['viaSms'] == true,
+        pendingEdit: j['pendingEdit'] is String ? j['pendingEdit'] as String : null,
       );
 }
 
@@ -79,6 +129,10 @@ class ChatThread {
   final bool nearbyOnly;
   int unread;
 
+  /// v88: the character this person wears on the Emergency contacts screen,
+  /// so the SAME picture shows in chat (badge id from people.v1).
+  String badge = '';
+
   bool get hasPending => messages.any((m) => m.mine && !m.delivered);
 }
 
@@ -97,7 +151,7 @@ class ChatThread {
 ///  3. Nothing invents a delivery. A message that could not leave shows
 ///     "waiting" and goes out on the next refresh or when a radio comes back.
 class ChatController extends ChangeNotifier {
-  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = ''}) {
+  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = '', this.sendSms}) {
     // COMPOSE, never overwrite: the shell already hangs the lock-screen
     // notification on this callback. The chat adds the conversation routing
     // to the SAME hook so both keep working.
@@ -111,6 +165,12 @@ class ChatController extends ChangeNotifier {
   final SentriApi api;
   final KeyValueStore store;
   final OfflineMesh? offline;
+
+  /// v88: the honest no-data rail. When the server cannot be reached, a text
+  /// message goes out as a plain SMS through the phone's own SIM — that is the
+  /// only mechanism that truly needs no data on either phone (and it works
+  /// across countries). Injected so tests can stub it.
+  final Future<int> Function(List<String> numbers, String body)? sendSms;
 
   /// This phone's own sender display name, so inbound mesh messages can be
   /// told apart from outbound ones (the mesh fills sender with deviceName).
@@ -256,6 +316,7 @@ class ChatController extends ChangeNotifier {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return;
       final names = await _peopleNames();
+      final badges = await _peopleBadges();
       for (final c in decoded) {
         if (c is! Map<String, dynamic>) continue;
         if (c['consent'] != 'accepted') continue; // chat only with people who said yes
@@ -271,6 +332,7 @@ class ChatController extends ChangeNotifier {
         } else if (t.title == t.phone || t.title.isEmpty) {
           t.title = title;
         }
+        t.badge = badges[phone] ?? t.badge;
         _phoneHashThread[phoneHash(phone)] = t;
       }
     } catch (_) {
@@ -296,6 +358,29 @@ class ChatController extends ChangeNotifier {
         final phone = normalizePhone('${p['p'] ?? ''}') ?? '${p['p'] ?? ''}';
         final name = '${p['n'] ?? ''}'.trim();
         if (phone.isNotEmpty && name.isNotEmpty) out[phone] = name;
+      }
+      return out;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// v88: the avatar badge id each person wears on the Emergency contacts
+  /// screen — chats show the SAME picture.
+  Future<Map<String, String>> _peopleBadges() async => _peopleField('b');
+
+  Future<Map<String, String>> _peopleField(String field) async {
+    try {
+      final raw = await store.read(_peopleKey);
+      if (raw == null) return const {};
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const {};
+      final out = <String, String>{};
+      for (final p in decoded) {
+        if (p is! Map<String, dynamic>) continue;
+        final phone = normalizePhone('${p['p'] ?? ''}') ?? '${p['p'] ?? ''}';
+        final v = '${p[field] ?? ''}'.trim();
+        if (phone.isNotEmpty && v.isNotEmpty) out[phone] = v;
       }
       return out;
     } catch (_) {
@@ -331,8 +416,72 @@ class ChatController extends ChangeNotifier {
     return _deliver(thread, m);
   }
 
+  /// v88: a photo or a voice note. Media needs the server (SMS cannot carry
+  /// photos honestly, and the mesh carries text only), so until the handover
+  /// lands the bubble says "waiting" — never a fake tick.
+  Future<String> sendMedia(ChatThread thread, {required List<int> bytes, required String mime, String caption = ''}) async {
+    if (thread.key.isEmpty || thread.contactId == null || thread.contactId!.isEmpty) return 'waiting';
+    final m = ChatMessage(
+      id: 'me-${DateTime.now().millisecondsSinceEpoch}-${thread.key.hashCode.abs()}',
+      body: caption.trim(),
+      at: DateTime.now(),
+      mine: true,
+      mediaMime: mime,
+    );
+    if (m.body.isEmpty) {
+      m.body = (mime.startsWith('audio/') ? '\u{1F3A4} Voice note' : '\u{1F4F7} Photo');
+    }
+    thread.messages.add(m);
+    notifyListeners();
+    unawaited(_persistLocal());
+    try {
+      final id = await api.sendChat(thread.contactId!, m.body, mediaMime: mime, mediaBytes: bytes);
+      if (id != null && id.isNotEmpty) {
+        _rebindLocalId(thread, m, id);
+        notifyListeners();
+        unawaited(_persistLocal());
+        return 'sent';
+      }
+      return 'waiting';
+    } catch (_) {
+      return 'waiting'; // retries from the outbox on the next refresh
+    }
+  }
+
+  /// v88: WhatsApp-style correction of a message already sent. Works offline:
+  /// the change is applied locally at once and pushed to the server, and if
+  /// the server cannot be reached the edit rides the next refresh.
+  Future<bool> edit(ChatThread thread, ChatMessage m, String newText) async {
+    final text = newText.trim();
+    if (text.isEmpty || !m.mine || text == m.body) return false;
+    m.body = text;
+    m.edited = true;
+    notifyListeners();
+    unawaited(_persistLocal());
+    if (!m.id.startsWith('me-')) {
+      try {
+        final stored = await api.editChat(m.id, text);
+        if (stored != null) {
+          m.pendingEdit = null;
+          unawaited(_persistLocal());
+          notifyListeners();
+          return true;
+        }
+      } catch (_) {
+        // fall through to the pending queue
+      }
+      // Keep it honest: marked edited here, queued for the server.
+      if (m.pendingEdit == null) {
+        m.pendingEdit = text;
+        unawaited(_persistLocal());
+      }
+    }
+    return true;
+  }
+
   Future<String> _deliver(ChatThread thread, ChatMessage m) async {
-    // Rail 1: the server (works without data on THEIR phone).
+    // Rail 1: the server (works without data on THEIR phone). Also carries
+    // photos and voice notes — the only rail media can ride.
     final contactId = thread.contactId;
     if (contactId != null && contactId.isNotEmpty) {
       try {
@@ -344,11 +493,31 @@ class ChatController extends ChangeNotifier {
           return 'sent';
         }
       } catch (_) {
-        // Offline or refused: fall through to the nearby rail.
+        // Offline or refused: fall to the next rail.
       }
     }
 
-    // Rail 2: the nearby mesh (no data on EITHER phone, when you are close).
+    // Rail 2, v88: SMS through this phone's own SIM — the REAL no-data rail.
+    // No Bluetooth, no SIM data on their side either: the carrier delivers it,
+    // short or international. Text only, one tick (the carrier never tells the
+    // app when the message lands).
+    final sms = sendSms;
+    if (sms != null && thread.phone.isNotEmpty && m.mediaMime == null && !m.viaSms) {
+      try {
+        final from = selfName?.isNotEmpty == true ? selfName! : 'a Sentri contact';
+        final sent = await sms([thread.phone], 'Sentri — $from: ${m.body}');
+        if (sent > 0) {
+          m.viaSms = true;
+          notifyListeners();
+          unawaited(_persistLocal());
+          return 'sent';
+        }
+      } catch (_) {
+        // No SIM credit or no SMS app: fall through, stay honest.
+      }
+    }
+
+    // Rail 3: the nearby direct radio (both phones with NO data at all).
     final mesh = offline;
     if (mesh != null && mesh.hasTransport) {
       final ok = await mesh.sendDirect(thread.nearbyOnly ? thread.key : thread.title, m.body);
@@ -362,7 +531,7 @@ class ChatController extends ChangeNotifier {
     }
 
     // Nothing could take it. It stays honestly in the thread marked waiting,
-    // and goes out on the next refresh / when a radio comes up.
+    // and goes out on the next refresh.
     return 'waiting';
   }
 
@@ -370,14 +539,7 @@ class ChatController extends ChangeNotifier {
   void _rebindLocalId(ChatThread thread, ChatMessage m, String serverId) {
     final i = thread.messages.indexOf(m);
     if (i < 0) return;
-    thread.messages[i] = ChatMessage(
-      id: serverId,
-      body: m.body,
-      at: m.at,
-      mine: true,
-      delivered: m.delivered,
-      nearby: m.nearby,
-    );
+    thread.messages[i] = m.copyWith(id: serverId);
   }
 
   /// A nearby phone handed us a chat message over the mesh. [message] is the
@@ -422,11 +584,29 @@ class ChatController extends ChangeNotifier {
     }
   }
 
-  /// Marks a thread read when the user opens it.
+  /// Marks a thread read when the user opens it — locally, AND on the server:
+  /// the other side's ticks turn the honest green only when the user really
+  /// opened this conversation.
   void openThread(ChatThread t) {
     t.unread = 0;
     notifyListeners();
     unawaited(_persistLocal());
+    final seen = <String>[
+      for (final m in t.messages)
+        if (!m.mine && !m.read && !m.id.startsWith('me-')) m.id,
+    ];
+    if (seen.isNotEmpty) {
+      unawaited(() async {
+        try {
+          await api.ackChat(seen, read: true);
+          for (final m in t.messages) {
+            if (!m.mine && seen.contains(m.id)) m.read = true; // read locally
+          }
+          unawaited(_persistLocal());
+          notifyListeners();
+        } catch (_) {}
+      }());
+    }
   }
 
   /// Test hook: runs a raw mesh-shaped message through the exact route an
@@ -451,7 +631,13 @@ class ChatController extends ChangeNotifier {
           if (id.isEmpty) continue;
           for (final t in threads.values) {
             for (final m in t.messages) {
-              if (m.id == id && m.mine && !m.delivered) m.delivered = true;
+              if (m.id != id || !m.mine) continue;
+              if ((d['readAt'] as num?) != null) {
+                m.read = true;
+                m.delivered = true; // read implies delivered
+              } else if (!m.delivered) {
+                m.delivered = true;
+              }
             }
           }
         }
@@ -482,11 +668,22 @@ class ChatController extends ChangeNotifier {
         }
       }
 
-      // 4. Retry everything still waiting (server, then nearby mesh).
+      // 4. Retry everything still waiting (server, then SMS, then the direct radio).
       for (final t in threads.values) {
         final waiting = t.messages.where((m) => m.mine && !m.delivered && m.id.startsWith('me-')).toList();
         for (final m in waiting) {
           await _deliver(t, m);
+        }
+        // Queued edits: push once the server answers again.
+        for (final m in t.messages.where((x) => x.pendingEdit != null && !x.id.startsWith('me-'))) {
+          try {
+            final stored = await api.editChat(m.id, m.pendingEdit!);
+            if (stored != null) {
+              m.body = stored;
+              m.edited = true;
+              m.pendingEdit = null;
+            }
+          } catch (_) {}
         }
       }
 
@@ -530,6 +727,19 @@ class ChatController extends ChangeNotifier {
           );
       // The server is the truth for delivered ticks on my own messages.
       if (mine && (j['deliveredAt'] as num?) != null) m.delivered = true;
+      if (mine && (j['readAt'] as num?) != null) {
+        m.read = true; // v88: the GREEN tick — they read it
+        m.delivered = true;
+      }
+      // v88: edits and attachments come from the server truth.
+      if ((j['editedAt'] as num?) != null) {
+        m.edited = true;
+        m.pendingEdit = null; // the server now holds the new body
+        m.body = body; // and the body IS the edited one
+      }
+      if (j['mediaMime'] is String && (j['mediaMime'] as String).isNotEmpty) {
+        m.mediaMime = j['mediaMime'] as String;
+      }
       merged.add(m);
     }
     // Keep locally-written messages that are not on the server yet (outbox).

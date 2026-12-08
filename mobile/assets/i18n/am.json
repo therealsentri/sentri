@@ -464,7 +464,18 @@
   "chat.you": "እርስዎ፦",
   "chat.sending": "በመጠበቅ ላይ…",
   "chat.themes": "ገጽታዎች",
-  "chat.free_note": "እንደ ነጻ ሁነታ፦ በስልካቸው ዳታ አያስፈልግም — ሲገናኙ ይደርሳል፣ ወይም በቅርብ ብሉቱዝ ወዲያውኑ።",
+  "chat.free_note": "እንደ ነጻ ሁነታ: ስልካቸው ዳታ አያስፈልገውም። ዳታ ካለ ወዲያውኑ ይደርሣል፤ ዳታ ባለበት በተለመደው SMS ይላካል — አለም አቀፍ እንኳ።",
   "chat.nearby_only": "የብሉቱዝ/Wi-Fi ውይይት፦ እርስ ወደ ቅርብ ሆነው ሁለቱም ስልኮች ዳታ አያስፈልጋቸውም።",
-  "offline.fix": "አስተካክል & እንደገና ጀምር"
+  "offline.fix": "አስተካክል & እንደገና ጀምር",
+  "chat.edited": "ተቀይሯል",
+  "chat.edit": "መልእክቱን ቀይር",
+  "chat.attach": "ፎቶ",
+  "chat.attach_gallery": "ከጋለሪው ፎቶ",
+  "chat.attach_camera": "ፎቶ አንሳ",
+  "chat.record": "የድምፅ መልእክት",
+  "chat.recording": "በመቅረጽ ላይ… እንደገና ተጫን ለመላክ",
+  "chat.record_stop": "አቁም እና ላክ",
+  "chat.no_mic": "ለድምፅ መልእክት ማይክሮፎን ፍቃድ ያስፈልጋል",
+  "chat.save": "አስቀምጥ",
+  "chat.cancel": "ሰርዝ"
 }

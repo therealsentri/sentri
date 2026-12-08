@@ -464,7 +464,18 @@
   "chat.you": "Sen:",
   "chat.sending": "Bekliyor…",
   "chat.themes": "Temalar",
-  "chat.free_note": "Ücretsiz mod gibi: onların telefonunda veri gerekmez — bağlandıklarında ulaşır ya da yakındaki Bluetooth ile anında gelir.",
+  "chat.free_note": "Ücretsiz mod gibi: onların telefonuna veri gerekmez. Veri varsa hemen gelir; veri yoksa normal SMS olarak gider — hatta uluslararası.",
   "chat.nearby_only": "Bluetooth/Wi-Fi sohbeti: yakınken hiçbir telefonda veri gerekmez.",
-  "offline.fix": "Düzelt ve yeniden başlat"
+  "offline.fix": "Düzelt ve yeniden başlat",
+  "chat.edited": "Düzenlendi",
+  "chat.edit": "Mesajı düzenle",
+  "chat.attach": "Fotoğraf",
+  "chat.attach_gallery": "Galeriden fotoğraf",
+  "chat.attach_camera": "Fotoğraf çek",
+  "chat.record": "Sesli mesaj",
+  "chat.recording": "Kaydediliyor… göndermek için mikrofona tekrar dokun",
+  "chat.record_stop": "Durdur ve gönder",
+  "chat.no_mic": "Sesli mesajlar için mikrofon izni gerekiyor",
+  "chat.save": "Kaydet",
+  "chat.cancel": "İptal"
 }

@@ -464,7 +464,18 @@
   "chat.you": "あなた:",
   "chat.sending": "待機中…",
   "chat.themes": "テーマ",
-  "chat.free_note": "無料モードのように：先方の電話にデータは不要 — 接続したときに届くか、近くのBluetoothですぐ届きます。",
+  "chat.free_note": "無料モードのように: 相手のスマホにデータは不要。データがあればすぐ届き、なければ普通のSMSとして届きます — 国際でも。",
   "chat.nearby_only": "Bluetooth/Wi-Fiチャット：近くにいればどちらの電話にもデータは不要です。",
-  "offline.fix": "修正して再起動"
+  "offline.fix": "修正して再起動",
+  "chat.edited": "編集済み",
+  "chat.edit": "メッセージを編集",
+  "chat.attach": "写真",
+  "chat.attach_gallery": "写真を選ぶ",
+  "chat.attach_camera": "写真を撮る",
+  "chat.record": "ボイスメッセージ",
+  "chat.recording": "録音中…もう一度マイクをタップして送信",
+  "chat.record_stop": "停止して送信",
+  "chat.no_mic": "ボイスメッセージにはマイクの許可が必要です",
+  "chat.save": "保存",
+  "chat.cancel": "キャンセル"
 }

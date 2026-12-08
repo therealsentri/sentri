@@ -19,8 +19,47 @@ export class MemoryChat implements ChatStore {
     return this.links.get(ownerId)?.get(contactId) ?? null;
   }
 
-  async insert(m: ChatMessage) {
+  async insert(m: ChatMessage & { mediaB64?: string }) {
     this.messages.push(m);
+  }
+
+  async editMessage(userId: string, id: string, body: string, at: number) {
+    const m = this.messages.find((x) => x.id === id);
+    if (!m || m.senderId !== userId) return null;
+    if (at - m.createdAt > 86_400_000) return null; // 24h window
+    m.body = body;
+    m.editedAt = at;
+    return { ...m };
+  }
+
+  async saveMedia(id: string, senderId: string, recipientId: string, mime: string, _dataB64: string, at: number) {
+    let m = this.messages.find((x) => x.id === id);
+    if (!m) {
+      m = { id, senderId, recipientId, body: '', createdAt: at };
+      this.messages.push(m);
+    }
+    m.mediaMime = mime;
+    m.hasMedia = true;
+  }
+
+  async readMedia(userId: string, id: string) {
+    // The memory store (tests/dev) keeps no bytes; shape still holds.
+    const m = this.messages.find((x) => x.id === id && (x.senderId === userId || x.recipientId === userId));
+    if (!m || !m.hasMedia) return null;
+    return { mime: m.mediaMime ?? 'application/octet-stream', bytes: Buffer.from('') };
+  }
+
+  async markRead(user: string, ids: string[], at: number) {
+    let n = 0;
+    for (const m of this.messages) {
+      if (m.recipientId !== user || !ids.includes(m.id)) continue;
+      m.deliveredAt ??= at;
+      if (m.readAt == null) {
+        m.readAt = at;
+        n++;
+      }
+    }
+    return n;
   }
 
   async between(a: string, b: string, limit: number) {
@@ -44,7 +83,7 @@ export class MemoryChat implements ChatStore {
   async deliveredFor(user: string, since: number) {
     return this.messages
       .filter((m) => m.senderId === user && m.deliveredAt != null && m.deliveredAt > since)
-      .map((m) => ({ id: m.id, peerId: m.recipientId, deliveredAt: m.deliveredAt! }));
+      .map((m) => ({ id: m.id, peerId: m.recipientId, deliveredAt: m.deliveredAt!, readAt: m.readAt }));
   }
 
   async chatContacts(ownerId: string) {

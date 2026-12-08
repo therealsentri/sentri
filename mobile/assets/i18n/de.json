@@ -464,7 +464,18 @@
   "chat.you": "Du:",
   "chat.sending": "Warte…",
   "chat.themes": "Designs",
-  "chat.free_note": "Wie der Gratis-Modus: kein Datenvolumen auf ihrem Handy nötig — die Nachricht kommt an, sobald sie sich verbinden, oder sofort über nahes Bluetooth.",
+  "chat.free_note": "Wie der Gratis-Modus: ihr Handy braucht keine Daten. Mit Daten kommt es sofort an; ohne Daten geht es als normale SMS — auch international.",
   "chat.nearby_only": "Bluetooth/Wi-Fi-Chat: kein Datenvolumen auf irgendeinem Handy nötig, solange ihr nah beieinander seid.",
-  "offline.fix": "Beheben & neu starten"
+  "offline.fix": "Beheben & neu starten",
+  "chat.edited": "Bearbeitet",
+  "chat.edit": "Nachricht bearbeiten",
+  "chat.attach": "Foto",
+  "chat.attach_gallery": "Foto aus der Galerie",
+  "chat.attach_camera": "Foto aufnehmen",
+  "chat.record": "Sprachnachricht",
+  "chat.recording": "Aufnahme… Mikrofon erneut tippen zum Senden",
+  "chat.record_stop": "Stoppen und senden",
+  "chat.no_mic": "Für Sprachnachrichten wird Mikrofonzugriff benötigt",
+  "chat.save": "Speichern",
+  "chat.cancel": "Abbrechen"
 }

@@ -3,7 +3,12 @@ import type { FixedWindowLimiter } from '../../lib/rate-limit.js';
 import type { PushSender } from '../notify/contact-notifier.js';
 import type { ChatMessage, ChatStore, ChatThread } from './types.js';
 
-export type ChatSendResult = { ok: true; message: ChatMessage; pushOk: boolean } | { ok: false; reason: 'not_a_contact' | 'no_app' | 'empty' };
+export type ChatSendResult = { ok: true; message: ChatMessage; pushOk: boolean } | { ok: false; reason: 'not_a_contact' | 'no_app' | 'empty' | 'bad_media' };
+
+/** The preview the push shows for a media message with no caption. */
+export function mediaPreview(mime: string | undefined): string {
+  return (mime ?? '').startsWith('audio/') ? '\u{1F3A4} Voice note' : '\u{1F4F7} Photo';
+}
 
 /**
  * Chat between accepted contacts. Sending stores the message first — the
@@ -27,30 +32,49 @@ export class ChatService {
     return this.o.log ?? noopLogger;
   }
 
-  async send(senderId: string, contactId: string, body: string): Promise<ChatSendResult> {
+  async send(senderId: string, contactId: string, body: string, media?: { mime: string; dataB64: string }): Promise<ChatSendResult> {
     const text = body.trim().slice(0, 2000);
-    if (!text) return { ok: false, reason: 'empty' };
+    if (!text && !media) return { ok: false, reason: 'empty' };
     const peer = await this.store.peerFor(contactId, senderId);
     if (!peer) return { ok: false, reason: 'not_a_contact' };
-    const message: ChatMessage = {
+    const message: ChatMessage & { mediaB64?: string } = {
       id: this.o.newId(),
       senderId,
       recipientId: peer,
       body: text,
       createdAt: this.o.clock(),
     };
+    if (media) {
+      if (!/^image\/(png|jpe?g|webp)$|^audio\/(mp4|m4a|aac|ogg|mpeg)$/.test(media.mime)) return { ok: false, reason: 'bad_media' };
+      message.mediaMime = media.mime;
+      message.hasMedia = true;
+      message.mediaB64 = media.dataB64;
+    }
     await this.store.insert(message);
     const from = (await this.store.displayName(senderId)) ?? 'Sentri contact';
     // A failed push is fine — the message is stored and will arrive on the
     // recipient's next connect. We still report pushOk so the app can say
     // "sent (waiting for their phone)" honestly.
+    const pushText = text || mediaPreview(media?.mime);
     const pushOk = await this.push
-      .sendToUser(peer, { kind: 'chat', text, inboxId: message.id, chatFrom: from })
+      .sendToUser(peer, { kind: 'chat', text: pushText, inboxId: message.id, chatFrom: from })
       .catch((err) => {
         this.log.warn({ err: err instanceof Error ? err.message : 'unknown' }, 'chat push failed');
         return false;
       });
     return { ok: true, message, pushOk };
+  }
+
+  /** v88: the sender corrects what they said. Only their own rows, 24h window. */
+  async edit(userId: string, id: string, body: string): Promise<ChatMessage | null> {
+    const text = body.trim().slice(0, 2000);
+    if (!text) return null;
+    return this.store.editMessage(userId, id, text, this.o.clock());
+  }
+
+  /** v88: the recipient READ the thread — the green tick in the sender's app. */
+  async read(userId: string, ids: string[]): Promise<number> {
+    return this.store.markRead(userId, ids.filter((i) => typeof i === 'string' && i.length > 0).slice(0, 200), this.o.clock());
   }
 
   async threads(userId: string): Promise<ChatThread[]> {
@@ -65,7 +89,7 @@ export class ChatService {
         contactId: c.contactId,
         peerId: c.peerId,
         peerName: (await this.store.displayName(c.peerId)) ?? undefined,
-        lastBody: last?.body,
+        lastBody: last ? (last.body || (last.hasMedia ? mediaPreview(last.mediaMime) : '')) : undefined,
         lastAt: last?.createdAt,
         lastFromMe: last != null && last.senderId === userId,
         pendingIds,
@@ -94,5 +118,10 @@ export class ChatService {
   /** Ids of MY messages the other side has taken since `since` — for the ticks. */
   async deliveredSince(userId: string, since: number) {
     return this.store.deliveredFor(userId, since);
+  }
+
+  /** v88: the decrypted media bytes — participants only, nobody else. */
+  async media(userId: string, id: string) {
+    return this.store.readMedia(userId, id);
   }
 }

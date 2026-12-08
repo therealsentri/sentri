@@ -112,4 +112,65 @@ describe('chat between accepted contacts', () => {
     const { svc } = serviceWith(chat, push(true));
     expect((await svc.send('me', 'c1', '   ')).ok).toBe(false);
   });
+
+  it('v88 edit: the sender can correct their own message, nobody else can', async () => {
+    const chat = new MemoryChat();
+    chat.addChatLink('me', 'c1', 'ada');
+    chat.addChatLink('ada', 'c2', 'me');
+    const { svc } = serviceWith(chat, push(true));
+    const r = await svc.send('me', 'c1', 'I wil be late');
+    if (!r.ok) throw new Error('send failed');
+    // Stranger edit: refused.
+    expect(await svc.edit('ada', r.message.id, 'hacked')).toBeNull();
+    // The sender edits within the window: both sides read the new body.
+    const m = await svc.edit('me', r.message.id, 'I will be late');
+    expect(m?.body).toBe('I will be late');
+    expect(m?.editedAt).toBeTypeOf('number');
+    await chat.addChatLink('ada', 'c2', 'me');
+    expect((await svc.messages('ada', 'c2'))?.find((x) => x.id === r.message.id)?.body).toBe('I will be late');
+  });
+
+  it('v88 media: a photo rides the message; only the two participants can fetch the bytes', async () => {
+    const chat = new MemoryChat();
+    chat.addChatLink('me', 'c1', 'ada');
+    chat.addChatLink('ada', 'c2', 'me');
+    const { svc } = serviceWith(chat, push(true));
+    const r = await svc.send('me', 'c1', 'look', { mime: 'image/jpeg', dataB64: 'aGVsbG8=' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) throw new Error('send failed');
+    expect(r.message.hasMedia).toBe(true);
+    expect(r.message.mediaMime).toBe('image/jpeg');
+    const list = await svc.messages('ada', 'c2');
+    const onAda = list?.find((x) => x.id === r.message.id);
+    expect(onAda?.hasMedia).toBe(true);
+    expect((await svc.media('ada', r.message.id))?.mime).toBe('image/jpeg');
+    expect((await svc.media('me', r.message.id))?.mime).toBe('image/jpeg');
+    // A stranger gets nothing, not even a 200.
+    expect(await svc.media('intruder', r.message.id)).toBeNull();
+    expect((await svc.media('ada', 'no-such-id'))).toBeNull();
+  });
+
+  it('v88 read receipt: only the recipient flipping read turns the sender green', async () => {
+    const chat = new MemoryChat();
+    chat.addChatLink('me', 'c1', 'ada');
+    chat.addChatLink('ada', 'c2', 'me');
+    const { svc } = serviceWith(chat, push(true));
+    const r = await svc.send('me', 'c1', 'seen?');
+    if (!r.ok) throw new Error('send failed');
+    expect((await svc.deliveredSince('me', 0)).find((d) => d.id === r.message.id)?.readAt).toBeUndefined();
+    await svc.read('ada', [r.message.id]);
+    const d = (await svc.deliveredSince('me', 0)).find((x) => x.id === r.message.id);
+    expect(d?.deliveredAt).toBeTypeOf('number');
+    expect(d?.readAt).toBeTypeOf('number');
+    // Re-reading is not a new event.
+    expect(await svc.read('ada', [r.message.id])).toBe(0);
+  });
+
+  it('v88 threads preview a photo / voice note with no caption', async () => {
+    const chat = new MemoryChat();
+    chat.addChatLink('me', 'c1', 'ada');
+    const { svc } = serviceWith(chat, push(true));
+    await svc.send('me', 'c1', '', { mime: 'audio/mp4', dataB64: 'aGVsbG8=' });
+    expect((await svc.threads('me'))[0].lastBody).toMatch(/Voice note/);
+  });
 });

@@ -464,7 +464,18 @@
   "chat.you": "Wewe:",
   "chat.sending": "Inasubiri…",
   "chat.themes": "Mandhari",
-  "chat.free_note": "Kama Free Mode: hakuna data inayohitajika kwenye simu yao — inafika wanapounganisha, au papo hapo kwa Bluetooth ya karibu.",
+  "chat.free_note": "Kama hali ya bure: simu yao haihitaji data. Ikiwa na data inafika mara moja; bila data inatumwa kama SMS ya kawaida — hata kimataifa.",
   "chat.nearby_only": "Mazungumzo ya Bluetooth/Wi-Fi: hakuna data inayohitajika kwenye simu zote mbili mkiwa karibu.",
-  "offline.fix": "Sahihisha na uanzishe upya"
+  "offline.fix": "Sahihisha na uanzishe upya",
+  "chat.edited": "Imehaririwa",
+  "chat.edit": "Hariri ujumbe",
+  "chat.attach": "Picha",
+  "chat.attach_gallery": "Picha kutoka galari",
+  "chat.attach_camera": "Piga picha",
+  "chat.record": "Ujumbe wa sauti",
+  "chat.recording": "Inarekodi… bonyeza maikrofoni tena kutuma",
+  "chat.record_stop": "Simamisha na utume",
+  "chat.no_mic": "Ruhusa ya maikrofoni inahitajika kwa ujumbe wa sauti",
+  "chat.save": "Hifadhi",
+  "chat.cancel": "Ghairi"
 }

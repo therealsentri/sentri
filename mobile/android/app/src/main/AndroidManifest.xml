@@ -56,6 +56,8 @@
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- The app's own pulse reading: fingertip over the rear lens, torch on. Optional hardware. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- v88: voice notes in chat -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 

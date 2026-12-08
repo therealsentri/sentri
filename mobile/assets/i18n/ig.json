@@ -464,7 +464,18 @@
   "chat.you": "Gị:",
   "chat.sending": "Na-eche…",
   "chat.themes": "Ọdịdị",
-  "chat.free_note": "Dị ka Free Mode: enweghị data achọrọ na ekwentị ha — ọ na-abata mgbe ha jikọtọ, ma ọ bụ ozugbo site na Bluetooth dị nso.",
+  "chat.free_note": "Dika ụdị efu: ekwentị ha anachọ data. Na data ọ na-abịa ozugbo; enweghị data ọ na-aga dị SMS nkịtị — ọbụna mba ọzọ.",
   "chat.nearby_only": "Nkwurịta Bluetooth/Wi-Fi: enweghị data achọrọ na ekwentị ọ bụla mgbe ị dị nso.",
-  "offline.fix": "Dozie & kwado"
+  "offline.fix": "Dozie & kwado",
+  "chat.edited": "Edozighị",
+  "chat.edit": "Dezie ozi",
+  "chat.attach": "Foto",
+  "chat.attach_gallery": "Foto na gallery",
+  "chat.attach_camera": "Se foto",
+  "chat.record": "Ozi olu",
+  "chat.recording": "Na-edekọ… tapịa mikrofonu ọzọ izipu",
+  "chat.record_stop": "Kwụọ zipu",
+  "chat.no_mic": "Ikwe maka ndekọ olu dị mkpa",
+  "chat.save": "Zọpụta",
+  "chat.cancel": "Kagbuo"
 }

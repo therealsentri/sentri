@@ -1,6 +1,26 @@
-# Chat in Sentri (v85–v86)
+# Chat in Sentri (v85–v88)
 
 Conversations with your **accepted emergency contacts** — a real messenger, not a status board.
+
+## v88: the no-data rail is SMS, ticks, edits, photos and voice notes
+
+- **Ticks are WhatsApp-honest:** ⏱ waiting → ✓ sent (the server or the carrier
+  took it) → ✓✓ delivered (their phone really received it) → **green ✓✓ read**
+  (they opened the thread — the other side's app confirms, nobody fakes it).
+- **SMS is the real "no data" rail.** When the server cannot be reached, a text
+  message leaves as a plain SMS through the sender's own SIM. The carrier
+  delivers it with no data on either phone — short or international. SMS stays
+  at one tick: the carrier never confirms the landing. Photos/voice notes do
+  not ride SMS (they wait for the server, and the bubble says so).
+- **Editing:** the sender can correct a sent message (24 h window server-side;
+  works offline — the edit queues and pushes on the next refresh). Bubbles show
+  an `Edited` tag like WhatsApp.
+- **Photos & voice notes** ride the same encrypted server handover (≤ ~5 MB,
+  media bytes live encrypted on the message row and are served only to the two
+  participants). Photos come from gallery or camera; voice notes are recorded
+  in-cloud-free on-device (m4a) and play right in the bubble.
+- **Avatars:** the chat shows the SAME character the person wears on the
+  Emergency contacts screen.
 
 ## v86: chat is PEOPLE, not devices
 

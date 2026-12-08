@@ -23,6 +23,9 @@ export class PgChat implements ChatStore {
       createdAt: Number(r.created_at),
       deliveredAt: r.delivered_at == null ? undefined : Number(r.delivered_at),
       readAt: r.read_at == null ? undefined : Number(r.read_at),
+      editedAt: r.edited_at == null ? undefined : Number(r.edited_at),
+      mediaMime: r.media_mime == null ? undefined : String(r.media_mime),
+      hasMedia: r.media_data != null,
     };
   }
 
@@ -39,11 +42,53 @@ export class PgChat implements ChatStore {
     return (r.rows[0]?.id as string | undefined) ?? null;
   }
 
-  async insert(m: ChatMessage) {
+  async insert(m: ChatMessage & { mediaB64?: string }) {
+    // Media rides on the message row, encrypted like the body. The sender hands
+    // over base64 bytes; we encrypt them once and never store plaintext.
+    const mediaData = m.mediaB64 != null && m.mediaMime != null ? this.fc.encrypt(m.mediaB64) : null;
     await this.pool.query(
-      'INSERT INTO chat_messages (id, sender_id, recipient_id, body_enc, created_at, delivered_at, purge_after) VALUES ($1,$2,$3,$4,$5,$6,$7)',
-      [m.id, m.senderId, m.recipientId, this.fc.encrypt(m.body), m.createdAt, m.deliveredAt ?? null, m.createdAt + 90 * 24 * 3_600_000],
+      `INSERT INTO chat_messages (id, sender_id, recipient_id, body_enc, created_at, delivered_at, purge_after, media_mime, media_data)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [m.id, m.senderId, m.recipientId, this.fc.encrypt(m.body), m.createdAt, m.deliveredAt ?? null, m.createdAt + 90 * 24 * 3_600_000, m.mediaMime ?? null, mediaData],
     );
+  }
+
+  async editMessage(userId: string, id: string, body: string, at: number) {
+    // Only the sender's own rows change, and only inside the 24h window.
+    // before(created_at) since at is ms and created_at is BIGINT ms too.
+    const r = await this.pool.query(
+      `UPDATE chat_messages SET body_enc = $3, edited_at = $4
+        WHERE id = $1 AND sender_id = $2 AND created_at > $4 - 86_400_000
+        RETURNING *`,
+      [id, userId, this.fc.encrypt(body), at],
+    );
+    return r.rows[0] ? this.toMessage(r.rows[0]) : null;
+  }
+
+  async saveMedia(id: string, senderId: string, recipientId: string, mime: string, dataB64: string, at: number) {
+    // Standalone media attach (used when a message is sent in two steps by
+    // callers that already uploaded the bytes): upsert the bytes onto a row.
+    await this.pool.query(
+      `INSERT INTO chat_messages (id, sender_id, recipient_id, body_enc, created_at, purge_after, media_mime, media_data)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (id) DO UPDATE SET media_mime = $7, media_data = $8`,
+      [id, senderId, recipientId, this.fc.encrypt(''), at, at + 90 * 24 * 3_600_000, mime, this.fc.encrypt(dataB64)],
+    );
+  }
+
+  async readMedia(userId: string, id: string) {
+    const r = await this.pool.query(
+      'SELECT media_mime, media_data FROM chat_messages WHERE id = $1 AND ($2 = sender_id OR $2 = recipient_id)',
+      [id, userId],
+    );
+    const row = r.rows[0];
+    if (!row || row.media_data == null) return null;
+    try {
+      const b64 = this.fc.decrypt(row.media_data);
+      return { mime: String(row.media_mime ?? 'application/octet-stream'), bytes: Buffer.from(b64, 'base64') };
+    } catch {
+      return null;
+    }
   }
 
   async between(a: string, b: string, limit: number) {
@@ -67,13 +112,29 @@ export class PgChat implements ChatStore {
     return r.rowCount ?? 0;
   }
 
+  async markRead(user: string, ids: string[], at: number) {
+    if (ids.length === 0) return 0;
+    // Read implies delivered: both ticks flip at once for honest timelines.
+    const r = await this.pool.query(
+      `UPDATE chat_messages SET delivered_at = COALESCE(delivered_at, $3), read_at = $3
+        WHERE id = ANY($2::uuid[]) AND recipient_id = $1`,
+      [user, ids, at],
+    );
+    return r.rowCount ?? 0;
+  }
+
   async deliveredFor(user: string, since: number) {
     const r = await this.pool.query(
-      `SELECT id, recipient_id, delivered_at FROM chat_messages
+      `SELECT id, recipient_id, delivered_at, read_at FROM chat_messages
         WHERE sender_id = $1 AND delivered_at IS NOT NULL AND delivered_at > $2`,
       [user, since],
     );
-    return r.rows.map((x) => ({ id: x.id as string, peerId: x.recipient_id as string, deliveredAt: Number(x.delivered_at) }));
+    return r.rows.map((x) => ({
+      id: x.id as string,
+      peerId: x.recipient_id as string,
+      deliveredAt: Number(x.delivered_at),
+      readAt: x.read_at == null ? undefined : Number(x.read_at),
+    }));
   }
 
   async chatContacts(ownerId: string) {

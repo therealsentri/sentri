@@ -464,7 +464,18 @@
   "chat.you": "You:",
   "chat.sending": "Waiting…",
   "chat.themes": "Themes",
-  "chat.free_note": "Like Free Mode: no data needed on their phone — it arrives when they connect, or straight away over nearby Bluetooth.",
+  "chat.free_note": "Like Free Mode: their phone needs no data. With data it arrives at once; without data it goes as a normal SMS — even international.",
   "chat.nearby_only": "Bluetooth/Wi-Fi chat: no data needed on either phone while you are close.",
-  "offline.fix": "Fix & restart"
+  "offline.fix": "Fix & restart",
+  "chat.edited": "Edited",
+  "chat.edit": "Edit message",
+  "chat.attach": "Photo",
+  "chat.attach_gallery": "Photo from gallery",
+  "chat.attach_camera": "Take a photo",
+  "chat.record": "Voice note",
+  "chat.recording": "Recording… tap the mic again to send",
+  "chat.record_stop": "Stop and send",
+  "chat.no_mic": "Microphone access is needed for voice notes",
+  "chat.save": "Save",
+  "chat.cancel": "Cancel"
 }

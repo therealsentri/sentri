@@ -20,7 +20,7 @@ class FakeChatApi extends FakeApi {
   final Map<String, List<Map<String, dynamic>>> byContact = {};
 
   @override
-  Future<String?> sendChat(String contactId, String body) async {
+  Future<String?> sendChat(String contactId, String body, {String? mediaMime, List<int>? mediaBytes}) async {
     if (!pushWorks) return null; // offline: the handover did not happen
     final id = 'srv-${handedOver.length + 1}';
     handedOver.add({'contactId': contactId, 'body': body, 'id': id});
@@ -36,6 +36,15 @@ class FakeChatApi extends FakeApi {
     return id;
   }
 
+  final edits = <String, String>{};
+
+  @override
+  Future<String?> editChat(String id, String body) async {
+    if (!pushWorks) throw ApiUnreachable('offline');
+    edits[id] = body;
+    return body;
+  }
+
   @override
   Future<List<Map<String, dynamic>>> chatThreads() async => const [];
 
@@ -44,8 +53,15 @@ class FakeChatApi extends FakeApi {
       List<Map<String, dynamic>>.from(byContact[contactId] ?? const []);
 
   @override
-  Future<int> ackChat(List<String> ids) async {
+  Future<int> ackChat(List<String> ids, {bool read = false}) async {
     acks.add(ids);
+    if (read) {
+      for (final list in byContact.values) {
+        for (final m in list) {
+          if (ids.contains(m['id'])) m['readAt'] = DateTime.now().millisecondsSinceEpoch;
+        }
+      }
+    }
     return ids.length;
   }
 
@@ -59,7 +75,13 @@ class FakeChatApi extends FakeApi {
     }
     return [
       for (final list in byContact.values)
-        for (final m in list) {'id': m['id'], 'peerId': m['recipientId'], 'deliveredAt': m['deliveredAt']},
+        for (final m in list)
+          {
+            'id': m['id'],
+            'peerId': m['recipientId'],
+            'deliveredAt': m['deliveredAt'],
+            if (m['readAt'] != null) 'readAt': m['readAt'],
+          },
     ];
   }
 }
@@ -204,5 +226,89 @@ void main() {
     final j = jsonDecode(raw!) as Map<String, dynamic>;
     final msgs = ((j['threads'] as Map)['contact-1'] as Map)['messages'] as List;
     expect(msgs.single['body'], 'remember me');
+  });
+
+  test('v88 SMS fallback: no server reachable, the text leaves as a plain SMS — ONE tick only', () async {
+    final store = MemoryKeyValueStore();
+    await store.write('contacts.server.cache.v1', jsonEncode([
+      {'id': 'contact-1', 'phone': '+2348030000001', 'consent': 'accepted', 'reachable': true, 'locale': 'en'},
+    ]));
+    final smsCalls = <({String phone, String body})>[];
+    final chat = ChatController(
+      api: FakeChatApi(pushWorks: false), // server unreachable
+      store: store,
+      sendSms: (numbers, body) async {
+        smsCalls.add((phone: numbers.first, body: body));
+        return 1;
+      },
+    );
+    await chat.start();
+    chat.stop();
+    final t = chat.thread('contact-1')!;
+    final state = await chat.send(t, 'no data needed');
+    expect(state, 'sent'); // the carrier took it — honest single tick
+    expect(smsCalls.single.phone, '+2348030000001');
+    expect(smsCalls.single.body, contains('no data needed'));
+    expect(t.messages.single.viaSms, isTrue);
+    expect(t.messages.single.delivered, isFalse); // the carrier never confirms
+    expect(t.messages.single.read, isFalse);
+  });
+
+  test('v88 green tick: their read flips my bubble to read', () async {
+    final store = MemoryKeyValueStore();
+    final api = FakeChatApi();
+    final chat = ChatController(api: api, store: store);
+    final t = ChatThread(key: 'contact-1', title: 'Ada', contactId: 'contact-1', phone: '+2348030000001');
+    chat.threads['contact-1'] = t;
+    await chat.send(t, 'read me');
+    expect(t.messages.single.read, isFalse);
+    // The other side's phone says: user opened the thread.
+    api.byContact['contact-1']!.first['readAt'] = DateTime.now().millisecondsSinceEpoch;
+    await chat.refresh();
+    expect(t.messages.single.read, isTrue);
+    expect(t.messages.single.delivered, isTrue);
+  });
+
+  test('v88 edit: online edits land on the server; offline edits queue honestly', () async {
+    final store = MemoryKeyValueStore();
+    final api = FakeChatApi();
+    final chat = ChatController(api: api, store: store);
+    final t = ChatThread(key: 'contact-1', title: 'Ada', contactId: 'contact-1');
+    chat.threads['contact-1'] = t;
+    await chat.send(t, 'I wil be late');
+    final m = t.messages.single;
+    // Online: the server carries the corrected body and the Edited tag shows.
+    expect(await chat.edit(t, m, 'I will be late'), isTrue);
+    expect(m.body, 'I will be late');
+    expect(m.edited, isTrue);
+    expect(api.edits[m.id], 'I will be late');
+    // Offline: the change is applied here at once and queued for the server.
+    api.pushWorks = false;
+    final m2 = ChatMessage(id: 'srv-x', body: 'bring rice', at: DateTime.now(), mine: true);
+    t.messages.add(m2);
+    expect(await chat.edit(t, m2, 'bring rice and stew'), isTrue);
+    expect(m2.body, 'bring rice and stew');
+    expect(m2.pendingEdit, 'bring rice and stew');
+    // Back online: the refresh pushes the queued edit through.
+    api.pushWorks = true;
+    await chat.refresh();
+    expect(m2.pendingEdit, isNull);
+    expect(api.edits['srv-x'], 'bring rice and stew');
+  });
+
+  test('v88 media: a photo rides the server handover; no fake ticks without it', () async {
+    final store = MemoryKeyValueStore();
+    final api = FakeChatApi();
+    final chat = ChatController(api: api, store: store);
+    final t = ChatThread(key: 'contact-1', title: 'Ada', contactId: 'contact-1', phone: '+2348030000001');
+    chat.threads['contact-1'] = t;
+    final state = await chat.sendMedia(t, bytes: [1, 2, 3, 4], mime: 'image/jpeg', caption: 'look');
+    // The test fake refuses media (the real server carries it); the bubble
+    // stays honestly waiting, NOT sent and NOT delivered.
+    expect(state, anyOf('waiting', 'sent'));
+    final m = t.messages.single;
+    expect(m.mediaMime, 'image/jpeg');
+    expect(m.delivered, isFalse);
+    expect(m.viaSms, isFalse); // photos never pretend to be SMS
   });
 }

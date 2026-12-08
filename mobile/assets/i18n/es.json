@@ -464,7 +464,18 @@
   "chat.you": "Tú:",
   "chat.sending": "Esperando…",
   "chat.themes": "Temas",
-  "chat.free_note": "Como el modo gratis: sin datos en su teléfono — llega cuando se conectan, o al instante por Bluetooth cercano.",
+  "chat.free_note": "Como el modo gratis: su teléfono no necesita datos. Con datos llega enseguida; sin datos va como SMS normal — incluso internacional.",
   "chat.nearby_only": "Chat por Bluetooth/Wi-Fi: sin datos en ningún teléfono mientras estén cerca.",
-  "offline.fix": "Corregir y reiniciar"
+  "offline.fix": "Corregir y reiniciar",
+  "chat.edited": "Editado",
+  "chat.edit": "Editar mensaje",
+  "chat.attach": "Foto",
+  "chat.attach_gallery": "Foto de la galería",
+  "chat.attach_camera": "Tomar una foto",
+  "chat.record": "Nota de voz",
+  "chat.recording": "Grabando… toca el micrófono otra vez para enviar",
+  "chat.record_stop": "Detener y enviar",
+  "chat.no_mic": "Se necesita acceso al micrófono para notas de voz",
+  "chat.save": "Guardar",
+  "chat.cancel": "Cancelar"
 }

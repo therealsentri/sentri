@@ -204,7 +204,21 @@ abstract class SentriApi {
   // phone takes it when it next connects — they never need data at send time.
   /// Returns the message id, or null when the handover did not happen
   /// (offline, signed out, refused). Nothing is claimed delivered here.
-  Future<String?> sendChat(String contactId, String body) async => null;
+  /// v88: an optional photo / voice note rides the same handover.
+  Future<String?> sendChat(String contactId, String body, {String? mediaMime, List<int>? mediaBytes}) async => null;
+
+  /// v88: the sender corrects what they said (WhatsApp-style). Returns the
+  /// server's stored body, or null when the edit was refused.
+  Future<String?> editChat(String id, String body) async => null;
+
+  /// v88: the bytes of a photo / voice note attached to a message.
+  /// Null when the server could not (yet) serve it.
+  Future<List<int>?> fetchChatMedia(String id) async => null;
+
+  /// v88: where a chat photo / voice note lives, and the headers to fetch it
+  /// with (the chat screen streams images/audio itself). Empty url = unsupported.
+  String chatMediaUrl(String id) => '';
+  Map<String, String> chatMediaHeaders() => const {};
 
   /// Conversations: last message, who wrote it, unread counts, pending-out ids.
   Future<List<Map<String, dynamic>>> chatThreads() async => const [];
@@ -213,7 +227,8 @@ abstract class SentriApi {
   Future<List<Map<String, dynamic>>> chatMessages(String contactId) async => const [];
 
   /// The recipient side: this phone confirms which messages it has taken.
-  Future<int> ackChat(List<String> ids) async => 0;
+  /// `read` = the user actually opened the thread (the sender's green tick).
+  Future<int> ackChat(List<String> ids, {bool read = false}) async => 0;
 
   /// Which of MY messages the other side has taken since `since` (for ticks).
   Future<List<Map<String, dynamic>>> chatDeliveredSince(int since) async => const [];
@@ -766,10 +781,45 @@ class HttpSentriApi implements SentriApi {
   // ----- v85: chat -----
 
   @override
-  Future<String?> sendChat(String contactId, String body) async {
-    final j = _json(await _call('POST', '/v1/chat', body: {'contactId': contactId, 'body': body}, patient: false));
+  Future<String?> sendChat(String contactId, String body, {String? mediaMime, List<int>? mediaBytes}) async {
+    final m = mediaMime != null && mediaBytes != null
+        ? {'mime': mediaMime, 'data': base64Encode(mediaBytes)}
+        : null;
+    final j = _json(await _call('POST', '/v1/chat', body: {
+      'contactId': contactId,
+      'body': body,
+      if (m != null) 'media': m,
+    }, patient: false));
     return j['id'] is String ? j['id'] as String : null;
   }
+
+  @override
+  Future<String?> editChat(String id, String body) async {
+    try {
+      final j = _json(await _call('PATCH', '/v1/chat/$id', body: {'body': body}, patient: false));
+      return j['body'] is String ? j['body'] as String : null;
+    } on ApiHttpError catch (e) {
+      if (e.status == 404) return null; // not editable (too old / not mine)
+      rethrow;
+    }
+  }
+
+  @override
+  Future<List<int>?> fetchChatMedia(String id) async {
+    try {
+      final res = await _call('GET', '/v1/chat/media/$id');
+      return res.statusCode >= 400 ? null : res.bodyBytes;
+    } on ApiUnreachable {
+      return null;
+    }
+  }
+
+  @override
+  String chatMediaUrl(String id) => '$baseUrl/v1/chat/media/$id';
+
+  @override
+  Map<String, String> chatMediaHeaders() =>
+      session.accessToken == null ? const {} : {'authorization': 'Bearer ${session.accessToken}'};
 
   @override
   Future<List<Map<String, dynamic>>> chatThreads() async => [
@@ -784,9 +834,9 @@ class HttpSentriApi implements SentriApi {
       ];
 
   @override
-  Future<int> ackChat(List<String> ids) async {
+  Future<int> ackChat(List<String> ids, {bool read = false}) async {
     if (ids.isEmpty) return 0;
-    final j = _json(await _call('POST', '/v1/chat/ack', body: {'ids': ids}, patient: false));
+    final j = _json(await _call('POST', '/v1/chat/ack', body: {'ids': ids, 'read': read}, patient: false));
     return j['acked'] is num ? (j['acked'] as num).toInt() : 0;
   }
 

@@ -464,7 +464,18 @@
   "chat.you": "Kai:",
   "chat.sending": "Ana jira…",
   "chat.themes": "Kamannai",
-  "chat.free_note": "Kamar Free Mode: ba a buƙatar data a wayarsu — yana isa idan sun haɗa, ko nan take ta Bluetooth kusa.",
+  "chat.free_note": "Kamar yanayin kyauta: wayarsu ba ta buƙatar data ba. Da data yana zuwa nan take; ba tare da data ba yana tafiya a matsayin SMS na yau da kullum — har ma ƙasashe daban.",
   "chat.nearby_only": "Taɗi da Bluetooth/Wi-Fi: ba a buƙatar data a ko wane waya idan kusa ne.",
-  "offline.fix": "Gyara ka sake farawa"
+  "offline.fix": "Gyara ka sake farawa",
+  "chat.edited": "An gyara shi",
+  "chat.edit": "Gyara saƙon",
+  "chat.attach": "Hoto",
+  "chat.attach_gallery": "Hoto daga gallery",
+  "chat.attach_camera": "Ɗaukar hoto",
+  "chat.record": "Saƙon murya",
+  "chat.recording": "Ana yin rikodin… danna mahoo sake don aika",
+  "chat.record_stop": "Tsaya ka aika",
+  "chat.no_mic": "Ana buƙatar izinin mahoo don saƙon murya",
+  "chat.save": "Ajiye",
+  "chat.cancel": "Soke"
 }

@@ -464,7 +464,18 @@
   "chat.you": "Kamu:",
   "chat.sending": "Menunggu…",
   "chat.themes": "Tema",
-  "chat.free_note": "Seperti Mode Gratis: tidak butuh data di ponsel mereka — sampai saat mereka terhubung, atau langsung lewat Bluetooth dekat.",
+  "chat.free_note": "Seperti Mode Gratis: ponsel mereka tak butuh data. Dengan data langsung tiba; tanpa data terkirim sebagai SMS biasa — bahkan internasional.",
   "chat.nearby_only": "Obrolan Bluetooth/Wi-Fi: tanpa data di kedua ponsel selama kalian berdekatan.",
-  "offline.fix": "Perbaiki & mulai ulang"
+  "offline.fix": "Perbaiki & mulai ulang",
+  "chat.edited": "Diedit",
+  "chat.edit": "Edit pesan",
+  "chat.attach": "Foto",
+  "chat.attach_gallery": "Foto dari galeri",
+  "chat.attach_camera": "Ambil foto",
+  "chat.record": "Pesan suara",
+  "chat.recording": "Merekam… ketuk mikrofon lagi untuk mengirim",
+  "chat.record_stop": "Berhenti dan kirim",
+  "chat.no_mic": "Akses mikrofon diperlukan untuk pesan suara",
+  "chat.save": "Simpan",
+  "chat.cancel": "Batal"
 }

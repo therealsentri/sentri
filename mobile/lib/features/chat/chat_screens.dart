@@ -1,29 +1,36 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../core/i18n/i18n.dart';
 import '../../core/widgets/flat.dart';
-import '../offline/offline_mesh.dart';
-import '../offline/offline_screen.dart';
+import '../sos/guardian_badges.dart';
 import 'chat_controller.dart';
 import 'chat_themes.dart';
 
-/// v85: chats, the way a messenger looks and works — one screen of
-/// conversations with your emergency contacts (and any phone nearby), bubbles
-/// and themes like Messenger, and delivery ticks that only ever tell the truth.
+/// v85–v88: chats, the way a messenger looks and works — one screen of
+/// conversations with your emergency contacts, bubbles and themes, WhatsApp
+/// ticks (sent / delivered / read), edits, photos and voice notes.
 ///
-/// How messages travel without data (the honest version of Free Mode):
-///  - the message is handed to the Sentri server once, and their phone takes
-///    it the moment it next connects — they never need data when you write;
-///  - nearby, BOTH phones can be fully offline: the message rides
-///    Bluetooth/Wi-Fi Direct and is marked delivered on real receipt.
+/// How messages travel without data (the honest version):
+///  - normally the message is handed to the Sentri server once, and their
+///    phone takes it the moment it next connects — they never need data when
+///    you write;
+///  - when the server cannot be reached, the message goes out as a PLAIN SMS
+///    through the phone's own SIM: no data needed on either phone, short or
+///    international. That is what "Free Mode" really is, done honestly;
+///  - nothing invents a delivery. Ticks are earned only.
 class ChatHomeScreen extends StatefulWidget {
   const ChatHomeScreen({super.key, required this.chat, required this.i18n, this.mesh});
 
   final ChatController chat;
   final I18n i18n;
-  final OfflineMesh? mesh;
+  final dynamic mesh;
 
   @override
   State<ChatHomeScreen> createState() => _ChatHomeScreenState();
@@ -33,7 +40,7 @@ class _ChatHomeScreenState extends State<ChatHomeScreen> {
   @override
   void initState() {
     super.initState();
-    // v86: threads come from the CONTACT list (people, not device names);
+    // Threads come from the CONTACT list (people, not device names);
     // refresh() builds them from the cached contacts and pulls server truth.
     unawaited(widget.chat.refresh());
   }
@@ -50,17 +57,6 @@ class _ChatHomeScreenState extends State<ChatHomeScreen> {
           subtitle: t('chat.free_note'),
           onRefresh: widget.chat.refresh,
           children: [
-            if (widget.mesh != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => OfflineScreen(mesh: widget.mesh!, i18n: widget.i18n),
-                  )),
-                  icon: const Icon(Icons.bluetooth_searching, size: 18),
-                  label: Text(t('chat.nearby'), style: const TextStyle(fontSize: 13)),
-                ),
-              ),
             const SizedBox(height: 6),
             if (threads.isEmpty)
               Padding(
@@ -79,7 +75,6 @@ class _ChatHomeScreenState extends State<ChatHomeScreen> {
               for (final thread in threads)
                 _ThreadTile(
                   thread: thread,
-                  theme: chatThemeById(widget.chat.themeFor(thread.key)),
                   i18n: widget.i18n,
                   onTap: () => _open(thread),
                 ),
@@ -98,12 +93,27 @@ class _ChatHomeScreenState extends State<ChatHomeScreen> {
   }
 }
 
-/// One conversation row: theme-coloured avatar, last message, honest state.
+/// The contact's profile picture: the SAME character they wear on the
+/// Emergency contacts screen (v88). Falls back to the initial circle.
+Widget _chatAvatar(ChatThread thread, {double radius = 22}) {
+  final badge = thread.badge.isEmpty ? null : badgeById(thread.badge);
+  if (badge == null) {
+    return CircleAvatar(
+      radius: radius,
+      child: Text(
+        thread.title.isEmpty ? '?' : thread.title.characters.first.toUpperCase(),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+  return CircleAvatar(radius: radius, child: GuardianAvatar(badge: badge, size: radius * 1.6));
+}
+
+/// One conversation row: their contact avatar, last message, honest state.
 class _ThreadTile extends StatelessWidget {
-  const _ThreadTile({required this.thread, required this.theme, required this.i18n, required this.onTap});
+  const _ThreadTile({required this.thread, required this.i18n, required this.onTap});
 
   final ChatThread thread;
-  final ChatThemeOption theme;
   final I18n i18n;
   final VoidCallback onTap;
 
@@ -116,14 +126,7 @@ class _ThreadTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         onTap: onTap,
-        leading: CircleAvatar(
-          radius: 22,
-          backgroundColor: theme.accent,
-          child: Text(
-            thread.title.isEmpty ? '?' : thread.title.characters.first.toUpperCase(),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-          ),
-        ),
+        leading: _chatAvatar(thread),
         title: Text(
           thread.title.isEmpty ? t('chat.nearby') : thread.title,
           maxLines: 1,
@@ -131,10 +134,8 @@ class _ThreadTile extends StatelessWidget {
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         subtitle: Row(children: [
-          if (last != null && last.mine && last.delivered) ...[
-            Icon(last.nearby ? Icons.bluetooth_connected : Icons.done_all, size: 14, color: theme.accent),
-            const SizedBox(width: 4),
-          ],
+          if (last != null && last.mine) _Ticks(last, size: 14),
+          if (last != null && last.mine) const SizedBox(width: 4),
           Expanded(
             child: Text(
               last == null
@@ -149,7 +150,7 @@ class _ThreadTile extends StatelessWidget {
         trailing: thread.unread > 0
             ? Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: theme.accent, borderRadius: BorderRadius.circular(99)),
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(99)),
                 child: Text('${thread.unread}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
               )
             : (pending
@@ -157,6 +158,23 @@ class _ThreadTile extends StatelessWidget {
                 : (last == null ? null : Text(_clock(last.at), style: TextStyle(fontSize: 11, color: Flat.muted(context))))),
       ),
     );
+  }
+}
+
+/// v88: the honest tick marks. ⏱ waiting → ✓ sent → ✓✓ delivered → green ✓✓ read.
+/// SMS messages stay at one tick: the carrier never confirms the landing.
+class _Ticks extends StatelessWidget {
+  const _Ticks(this.m, {this.size = 13});
+  final ChatMessage m;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!m.delivered && !m.viaSms) return Icon(Icons.schedule, size: size, color: Flat.muted(context));
+    if (m.read) {
+      return Icon(Icons.done_all, size: size, color: const Color(0xFF34C759)); // green: they read it
+    }
+    return Icon(m.delivered ? Icons.done_all : Icons.done, size: size, color: Flat.muted(context));
   }
 }
 
@@ -181,11 +199,15 @@ class ChatConversationScreen extends StatefulWidget {
 class _ChatConversationScreenState extends State<ChatConversationScreen> {
   final _input = TextEditingController();
   final _focus = FocusNode();
+  final _recorder = AudioRecorder();
+  bool _recording = false;
+  String? _recordingPath;
 
   @override
   void dispose() {
     _input.dispose();
     _focus.dispose();
+    unawaited(_recorder.dispose());
     super.dispose();
   }
 
@@ -199,14 +221,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       builder: (context, _) => Scaffold(
         appBar: AppBar(
           title: Row(children: [
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: _theme.accent,
-              child: Text(
-                widget.thread.title.isEmpty ? '?' : widget.thread.title.characters.first.toUpperCase(),
-                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
-              ),
-            ),
+            _chatAvatar(widget.thread, radius: 16),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -245,15 +260,32 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     itemBuilder: (context, i) {
                       // reversed list: newest at index 0
                       final m = widget.thread.messages[widget.thread.messages.length - 1 - i];
-                      return _Bubble(message: m, theme: _theme, i18n: widget.i18n);
+                      return GestureDetector(
+                        onLongPress: m.mine && m.mediaMime == null ? () => _editMessage(m) : null,
+                        child: _Bubble(message: m, chat: widget.chat, i18n: widget.i18n),
+                      );
                     },
                   ),
           ),
+          if (_recording)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Icon(Icons.fiber_manual_record, size: 12, color: Colors.red),
+                const SizedBox(width: 6),
+                Text(t('chat.recording'), style: TextStyle(fontSize: 12, color: Flat.muted(context))),
+              ]),
+            ),
           SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
               child: Row(children: [
+                IconButton(
+                  tooltip: t('chat.attach'),
+                  onPressed: _attach,
+                  icon: const Icon(Icons.photo_outlined),
+                ),
                 Expanded(
                   child: TextField(
                     controller: _input,
@@ -267,14 +299,28 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                     ),
+                    onChanged: (v) => setState(() {}),
                     onSubmitted: (_) => _send(),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 4),
+                if (_input.text.trim().isEmpty && !_recording)
+                  IconButton(
+                    tooltip: t('chat.record'),
+                    onPressed: _toggleRecord,
+                    icon: const Icon(Icons.mic_none),
+                  )
+                else
+                  IconButton(
+                    tooltip: _recording ? t('chat.record_stop') : t('chat.record'),
+                    onPressed: _toggleRecord,
+                    icon: Icon(_recording ? Icons.stop_circle : Icons.mic, color: _recording ? Colors.red : null),
+                  ),
+                const SizedBox(width: 4),
                 GestureDetector(
                   onTap: _send,
                   child: CircleAvatar(
-                    radius: 22,
+                    radius: 21,
                     backgroundColor: _theme.accent,
                     child: const Icon(Icons.send, size: 19, color: Colors.white),
                   ),
@@ -292,7 +338,90 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     if (text.isEmpty) return;
     _input.clear();
     _focus.unfocus();
-    await widget.chat.send(widget.thread, text);
+    setState(() {});
+    unawaited(widget.chat.send(widget.thread, text));
+  }
+
+  /// v88: attach a photo — gallery first, camera second in the sheet.
+  Future<void> _attach() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: Text(widget.i18n.t('chat.attach_gallery')),
+            onTap: () => Navigator.of(sheetContext).pop('gallery'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: Text(widget.i18n.t('chat.attach_camera')),
+            onTap: () => Navigator.of(sheetContext).pop('camera'),
+          ),
+        ]),
+      ),
+    );
+    if (choice == null) return;
+    final x = await ImagePicker().pickImage(
+      source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+      maxWidth: 1440,
+      imageQuality: 72,
+    );
+    if (x == null) return;
+    final bytes = await x.readAsBytes();
+    if (bytes.isEmpty) return;
+    unawaited(widget.chat.sendMedia(widget.thread, bytes: bytes, mime: 'image/jpeg'));
+  }
+
+  /// v88: voice notes. One tap starts, the next tap stops and sends. The audio
+  /// lands as an m4a file in the cache directory and rides the server rail.
+  Future<void> _toggleRecord() async {
+    if (_recording) {
+      _recording = false;
+      setState(() {});
+      final path = await _recorder.stop();
+      if (path == null) return;
+      final f = File(path);
+      if (!await f.exists()) return;
+      final bytes = await f.readAsBytes();
+      if (bytes.isEmpty) return;
+      await f.delete();
+      unawaited(widget.chat.sendMedia(widget.thread, bytes: bytes, mime: 'audio/mp4'));
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.i18n.t('chat.no_mic'))));
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      _recordingPath = '${dir.path}/sentri-voice-${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, sampleRate: 44100, numChannels: 1, bitRate: 64000), path: _recordingPath!);
+      _recording = true;
+      if (mounted) setState(() {});
+    } catch (_) {
+      _recording = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _editMessage(ChatMessage m) async {
+    final t = widget.i18n.t;
+    final field = TextEditingController(text: m.body);
+    final newText = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t('chat.edit')),
+        content: TextField(controller: field, autofocus: true, maxLines: 4),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(t('cancel'))),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(field.text), child: Text(t('save'))),
+        ],
+      ),
+    );
+    if (newText == null) return;
+    await widget.chat.edit(widget.thread, m, newText);
   }
 
   void _pickTheme() {
@@ -343,18 +472,46 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 }
 
 /// One bubble. Mine wears the conversation theme's gradient; theirs is the
-/// calm surface colour. The tick under my bubbles is earned, never assumed.
+/// calm surface colour. The ticks under my bubbles are earned, never assumed.
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.theme, required this.i18n});
+  const _Bubble({required this.message, required this.chat, required this.i18n});
 
   final ChatMessage message;
-  final ChatThemeOption theme;
+  final ChatController chat;
   final I18n i18n;
 
   @override
   Widget build(BuildContext context) {
     final t = i18n.t;
     final mine = message.mine;
+    final content = <Widget>[
+      if (message.mediaMime != null) ...[
+        if ((message.mediaMime ?? '').startsWith('image/'))
+          _PhotoBubble(m: message, chat: chat)
+        else
+          _VoiceBubble(m: message, chat: chat, accent: mine ? Colors.white : Theme.of(context).colorScheme.primary),
+      ],
+      if (message.body.isNotEmpty)
+        Text(
+          message.body,
+          style: const TextStyle(fontSize: 14.5, height: 1.35, color: Colors.white),
+        ),
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        if (message.edited) ...[
+          Text(t('chat.edited'), style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: Colors.white.withValues(alpha: 0.7))),
+          const SizedBox(width: 4),
+        ],
+        Text(_clock(message.at), style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.75))),
+        if (mine) ...[
+          const SizedBox(width: 4),
+          _Ticks(message, size: 13),
+          if (message.viaSms) ...[
+            const SizedBox(width: 3),
+            Icon(Icons.sms_outlined, size: 11, color: Colors.white.withValues(alpha: 0.75)),
+          ],
+        ],
+      ]),
+    ];
     final bubble = Container(
       constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -365,41 +522,143 @@ class _Bubble extends StatelessWidget {
           bottomLeft: Radius.circular(mine ? 18 : 5),
           bottomRight: Radius.circular(mine ? 5 : 18),
         ),
-        gradient: mine ? LinearGradient(colors: theme.mine) : LinearGradient(colors: theme.theirs),
+        gradient: mine ? LinearGradient(colors: [_theme.mine.first, darken(_theme.mine.last)]) : LinearGradient(colors: _theme.theirs),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(
-          message.body,
-          style: const TextStyle(fontSize: 14.5, height: 1.35, color: Colors.white),
-        ),
-        if (mine) ...[
-          const SizedBox(height: 3),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(_clock(message.at), style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.75))),
-            const SizedBox(width: 4),
-            Icon(
-              message.delivered ? (message.nearby ? Icons.bluetooth_connected : Icons.done_all) : Icons.schedule,
-              size: 13,
-              color: message.delivered ? Colors.white : Colors.white.withValues(alpha: 0.7),
-            ),
-          ]),
-        ],
-      ]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: content),
     );
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: message.nearby && !mine
-            ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                bubble,
-                Padding(
-                  padding: const EdgeInsets.only(left: 6, top: 2),
-                  child: Text(t('chat.nearby'), style: TextStyle(fontSize: 10, color: Flat.muted(context))),
-                ),
-              ])
-            : bubble,
+        child: bubble,
       ),
+    );
+  }
+}
+
+Color darken(Color c, [double amount = 0.35]) {
+  return Color.fromRGBO(
+    (c.r * 255 * (1 - amount)).round(),
+    (c.g * 255 * (1 - amount)).round(),
+    (c.b * 255 * (1 - amount)).round(),
+    1,
+  );
+}
+
+/// v88: a photo attached to the message. Streams straight from the server with
+/// the same auth header the app uses everywhere; a failed download keeps the
+/// chat intact with a patient placeholder.
+class _PhotoBubble extends StatelessWidget {
+  const _PhotoBubble({required this.m, required this.chat});
+
+  final ChatMessage m;
+  final ChatController chat;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = chat.api.chatMediaUrl(m.id);
+    if (url.isEmpty) return const Icon(Icons.image_outlined, color: Colors.white, size: 26);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.network(
+          url,
+          headers: chat.api.chatMediaHeaders(),
+          fit: BoxFit.cover,
+          width: 220,
+          height: 170,
+          errorBuilder: (_, __, ___) => Container(
+            width: 220,
+            height: 120,
+            color: Colors.black26,
+            child: const Icon(Icons.image_not_supported_outlined, color: Colors.white70, size: 30),
+          ),
+          loadingBuilder: (context, child, progress) => progress == null
+              ? child
+              : Container(
+                  width: 220,
+                  height: 170,
+                  color: Colors.black26,
+                  alignment: Alignment.center,
+                  child: const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// v88: a voice note. Plays straight from the server (video_player handles
+/// plain audio files too), so no download-to-disk dance is needed.
+class _VoiceBubble extends StatefulWidget {
+  const _VoiceBubble({required this.m, required this.chat, required this.accent});
+
+  final ChatMessage m;
+  final ChatController chat;
+  final Color accent;
+
+  @override
+  State<_VoiceBubble> createState() => _VoiceBubbleState();
+}
+
+class _VoiceBubbleState extends State<_VoiceBubble> {
+  VideoPlayerController? _player;
+
+  @override
+  void dispose() {
+    unawaited(_disposePlayer());
+    super.dispose();
+  }
+
+  Future<void> _disposePlayer() async {
+    final p = _player;
+    _player = null;
+    try {
+      await p?.dispose();
+    } catch (_) {}
+  }
+
+  Future<void> _toggle() async {
+    if (_player != null) {
+      await _disposePlayer();
+      if (mounted) setState(() {});
+      return;
+    }
+    final url = widget.chat.api.chatMediaUrl(widget.m.id);
+    if (url.isEmpty) return;
+    try {
+      final p = VideoPlayerController.networkUrl(Uri.parse(url), httpHeaders: widget.chat.api.chatMediaHeaders());
+      await p.initialize();
+      _player = p;
+      await p.play();
+      p.addListener(() {
+        if (mounted && !(p.value.isInitialized)) setState(() {});
+        if (mounted && p.value.position >= p.value.duration && !p.value.isPlaying) {
+          unawaited(_disposePlayer());
+        }
+        if (mounted) setState(() {});
+      });
+      if (mounted) setState(() {});
+    } catch (_) {
+      // A note that will not play right now stays a patient bubble.
+      if (mounted) setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final playing = _player?.value.isInitialized == true && _player!.value.isPlaying;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        GestureDetector(
+          onTap: _toggle,
+          child: Icon(playing ? Icons.pause_circle_outline : Icons.play_circle_fill, size: 30, color: widget.accent),
+        ),
+        const SizedBox(width: 8),
+        Icon(Icons.graphic_eq, size: 18, color: widget.accent.withValues(alpha: 0.75)),
+      ]),
     );
   }
 }

@@ -23,6 +23,12 @@ export interface ChatMessage {
   createdAt: number;
   deliveredAt?: number;
   readAt?: number;
+  /** v88: WhatsApp-style edit. `editedAt` is set only when the sender edited. */
+  editedAt?: number;
+  /** v88: attached photo / voice note. The bytes live encrypted on this row
+   *  (media_data) and are fetched separately via GET /v1/chat/media/:id. */
+  mediaMime?: string;
+  hasMedia?: boolean;
 }
 
 export interface ChatThread {
@@ -47,8 +53,17 @@ export interface ChatStore {
   between(a: string, b: string, limit: number): Promise<ChatMessage[]>;
   /** Messages addressed TO `user` delivered on take (ack). */
   markDelivered(user: string, ids: string[], at: number): Promise<number>;
+  /** v88: the recipient READ the thread — the green tick in the sender's app. */
+  markRead(user: string, ids: string[], at: number): Promise<number>;
+  /** v88: the sender corrects a message already sent. WhatsApp-style 24h window
+   *  is enforced here; only the sender's own rows ever change. */
+  editMessage(userId: string, id: string, body: string, at: number): Promise<ChatMessage | null>;
+  /** v88: store the media bytes on a message row (encrypted, 90-day purge with it). */
+  saveMedia(id: string, senderId: string, recipientId: string, mime: string, dataB64: string, at: number): Promise<void>;
+  /** v88: the decrypted media bytes, but ONLY for one of the two participants. */
+  readMedia(userId: string, id: string): Promise<{ mime: string; bytes: Buffer } | null>;
   /** Messages sent BY `user` that the other side has taken (for ticks). */
-  deliveredFor(user: string, since: number): Promise<{ id: string; peerId: string; deliveredAt: number }[]>;
+  deliveredFor(user: string, since: number): Promise<{ id: string; peerId: string; deliveredAt: number; readAt?: number }[]>;
   /** People I can chat with: my accepted contact entries that resolved to app users. */
   chatContacts(ownerId: string): Promise<{ contactId: string; peerId: string }[]>;
   displayName(userId: string): Promise<string | null>;

@@ -76,17 +76,66 @@ class FakeApi implements SentriApi {
   Future<String> billingCheckout(String rail, String plan, {String? email}) async => 'https://example.com/pay';
   @override
   Future<bool> ringMyPhone() async => false;
-  // v85: chat — test doubles keep the defaults (the shared fake stays simple).
+  // v85/v88: chat. `chatServer` can be flipped on per-test to act like the
+  // real server; edits and reads are recorded for assertions.
+  bool chatServer = false;
+  int chatServerSeq = 0;
+  final List<Map<String, dynamic>> chatSent = [];
+  final List<({List<String> ids, bool read})> chatAcks = [];
+  final Map<String, String> chatEdits = {};
+  String? chatFailure;
+
   @override
-  Future<String?> sendChat(String contactId, String body) async => null;
+  Future<String?> sendChat(String contactId, String body, {String? mediaMime, List<int>? mediaBytes}) async {
+    _check();
+    if (chatFailure != null) throw ApiUnreachable(chatFailure!);
+    if (!chatServer || mediaBytes != null) return null; // media never faked here
+    chatSent.add({'contactId': contactId, 'body': body, 'id': 'srv-${++chatServerSeq}'});
+    return 'srv-$chatServerSeq';
+  }
+
   @override
-  Future<List<Map<String, dynamic>>> chatThreads() async => const [];
+  Future<String?> editChat(String id, String body) async {
+    _check();
+    if (chatFailure != null) throw ApiUnreachable(chatFailure!);
+    chatEdits[id] = body;
+    return body;
+  }
+
   @override
-  Future<List<Map<String, dynamic>>> chatMessages(String contactId) async => const [];
+  Future<List<int>?> fetchChatMedia(String id) async => null;
+
   @override
-  Future<int> ackChat(List<String> ids) async => 0;
+  String chatMediaUrl(String id) => 'https://test.local/v1/chat/media/$id';
+
   @override
-  Future<List<Map<String, dynamic>>> chatDeliveredSince(int since) async => const [];
+  Map<String, String> chatMediaHeaders() => const {'authorization': 'Bearer test'};
+
+  @override
+  Future<List<Map<String, dynamic>>> chatThreads() async {
+    _check();
+    return const [];
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> chatMessages(String contactId) async {
+    _check();
+    if (chatFailure != null) throw ApiUnreachable(chatFailure!);
+    return const [];
+  }
+
+  @override
+  Future<int> ackChat(List<String> ids, {bool read = false}) async {
+    _check();
+    chatAcks.add((ids: ids, read: read));
+    return ids.length;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> chatDeliveredSince(int since) async {
+    _check();
+    return const [];
+  }
   @override
   Future<List<Map<String, dynamic>>> familyMembers() async => const [];
   @override
