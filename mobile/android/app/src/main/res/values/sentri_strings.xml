@@ -6,4 +6,6 @@
     <string name="protection_on">Sentri protection is on</string>
     <string name="alert_channel">Alert screen</string>
     <string name="alert_open">Sentri</string>
+    <string name="countdown_title">Emergency alert in 5 seconds - tap CANCEL if accidental</string>
+    <string name="countdown_cancel">CANCEL</string>
 </resources>

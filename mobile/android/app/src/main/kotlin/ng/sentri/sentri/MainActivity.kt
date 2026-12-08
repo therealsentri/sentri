@@ -88,6 +88,8 @@ class MainActivity : FlutterFragmentActivity() {
                     // v88: chat voice notes — MediaRecorder straight to the cache
                     // dir as an m4a/AAC file. Start returns the path (null when the
                     // mic is busy); stop returns the path of the finished file.
+                    // v90: the in-app emergency-countdown cancel (the card's CANCEL is native already).
+                    "cancelSos" -> { TriggerDispatcher.cancelPending(applicationContext); result.success(null) }
                     "startVoiceNote" -> result.success(try { startVoiceRecorder() } catch (_: Throwable) { null })
                     "stopVoiceNote" -> result.success(try { stopVoiceRecorder() } catch (_: Throwable) { null })
                     // Why the process died last time — this is the one record that
@@ -120,8 +122,8 @@ class MainActivity : FlutterFragmentActivity() {
         r.setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
         r.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
         r.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
-        r.setAudioSamplingRate(44100)
-        r.setAudioEncodingBitRate(64000)
+        r.setAudioSamplingRate(48000)
+        r.setAudioEncodingBitRate(96000)
         r.setOutputFile(f.absolutePath)
         r.prepare()
         r.start()

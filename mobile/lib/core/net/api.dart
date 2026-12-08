@@ -796,7 +796,7 @@ class HttpSentriApi implements SentriApi {
   @override
   Future<String?> editChat(String id, String body) async {
     try {
-      final j = _json(await _call('PATCH', '/v1/chat/$id', body: {'body': body}, patient: false));
+      final j = _json(await _call('PATCH', '/v1/chat/$id', body: {'body': body}));
       return j['body'] is String ? j['body'] as String : null;
     } on ApiHttpError catch (e) {
       if (e.status == 404) return null; // not editable (too old / not mine)
@@ -836,7 +836,7 @@ class HttpSentriApi implements SentriApi {
   @override
   Future<int> ackChat(List<String> ids, {bool read = false}) async {
     if (ids.isEmpty) return 0;
-    final j = _json(await _call('POST', '/v1/chat/ack', body: {'ids': ids, 'read': read}, patient: false));
+    final j = _json(await _call('POST', '/v1/chat/ack', body: {'ids': ids, 'read': read}));
     return j['acked'] is num ? (j['acked'] as num).toInt() : 0;
   }
 

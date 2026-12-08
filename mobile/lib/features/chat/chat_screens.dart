@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/i18n/i18n.dart';
@@ -367,9 +368,10 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     unawaited(widget.chat.sendMedia(widget.thread, bytes: bytes, mime: 'image/jpeg'));
   }
 
-  /// v88: voice notes. One tap records through the phone's own microphone
-  /// (MediaRecorder on the native side); the next tap stops and sends. If the
-  /// mic cannot start, the user is told — nothing pretends to record.
+  /// v88/v90: voice notes. One tap records through the phone's own microphone
+  /// (MediaRecorder on the native side); the next tap stops and sends. The mic
+  /// RUNTIME permission is requested here — the manifest entry alone does
+  /// nothing on modern Android, which is why recording used to fail silently.
   Future<void> _toggleRecord() async {
     if (_recording) {
       _recording = false;
@@ -380,6 +382,13 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         return;
       }
       unawaited(widget.chat.sendMedia(widget.thread, bytes: bytes, mime: 'audio/mp4'));
+      return;
+    }
+    // Android 6+: the microphone needs the RUNTIME grant before MediaRecorder
+    // can open it. Ask plainly; a refusal keeps the chat intact with a note.
+    final mic = await Permission.microphone.request();
+    if (!mic.isGranted) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.i18n.t('chat.no_mic'))));
       return;
     }
     final ok = await widget.chat.startVoice();
@@ -497,6 +506,15 @@ class _Bubble extends StatelessWidget {
           ],
         ],
       ]),
+      if (mine && !message.delivered && (message.note ?? '').isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.info_outline, size: 11, color: Colors.white.withValues(alpha: 0.85)),
+            const SizedBox(width: 4),
+            Flexible(child: Text(message.note!, style: const TextStyle(fontSize: 10, color: Colors.white, fontStyle: FontStyle.italic))),
+          ]),
+        ),
     ];
     final bubble = Container(
       constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),

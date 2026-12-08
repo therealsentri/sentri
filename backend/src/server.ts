@@ -246,7 +246,20 @@ const app = buildApp({
     return null;
   },
   startLimiter: new FixedWindowLimiter(10, 3_600_000, clock),
-  ring: async (uid) => push.sendToUser(uid, { kind: 'sos', text: 'Find my phone — your Sentri alarm is ringing.' }),
+  // v90: Find my phone must be STUBBORN, not a single ping: three alarm rounds
+  // about 25 s apart give a phone in another room a fair chance to be heard, and
+  // each round re-rings the alarm channel on the device. The first round answers
+  // honestly (pushOk); the repeats ride the same push path.
+  ring: async (uid) => {
+    const pushRing = () => push
+      .sendToUser(uid, { kind: 'sos', text: 'Find my phone — your Sentri alarm is ringing.' })
+      .catch(() => false);
+    const first = await pushRing();
+    for (const delay of [25_000, 50_000]) {
+      setTimeout(() => void pushRing(), delay);
+    }
+    return first;
+  },
   ringLimiter: new FixedWindowLimiter(3, 60_000, clock),
   ackLimiter: new FixedWindowLimiter(60, 60_000, clock),
   logger: false,

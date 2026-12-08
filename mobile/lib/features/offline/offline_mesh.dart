@@ -266,6 +266,45 @@ class OfflineMesh extends ChangeNotifier {
     _seen.add(key);
     _seen.add(wire.id);
 
+    // ---- acks resolve by the OUTBOX first (legacy broadcast acks carry no
+    // routing hash at all — equality against MY outbox ids is the only truth).
+    if (wire.isAck) {
+      final i = messages.indexWhere((m) => m.id == wire.recipient);
+      if (i >= 0) {
+        final m = messages[i];
+        messages[i] = m.copyWith(status: OfflineDelivery.delivered, ackAt: DateTime.now());
+        notifyListeners();
+        unawaited(_persist());
+      }
+      final rh = wire.recipientPhoneHash;
+      final mine = rh == null || rh.isEmpty || rh == selfPhoneHash;
+      if (mine && wire.recipient.isNotEmpty) {
+        // v89: the chat learns the honest ✓✓ — bubble flips to delivered.
+        onDelivered?.call(wire.recipient);
+      } else if (rh != null && rh.isNotEmpty && rh != selfPhoneHash && wire.hops < maxHops) {
+        // A routable ack for someone else on the chain: pass it on SILENTLY.
+        final relay = OfflineMessage(
+          id: '${wire.id}-h${wire.hops + 1}',
+          body: wire.body,
+          createdAt: wire.createdAt,
+          kind: wire.kind,
+          sender: wire.sender,
+          recipient: wire.recipient,
+          thread: wire.thread.isEmpty ? (wire.sender.isEmpty ? 'broadcast' : wire.sender) : wire.thread,
+          origin: key,
+          status: OfflineDelivery.relayed,
+          hops: wire.hops + 1,
+          senderPhoneHash: wire.senderPhoneHash,
+          recipientPhoneHash: wire.recipientPhoneHash,
+        );
+        messages.insert(0, relay);
+        _seen.add(relay.id);
+        unawaited(_persist());
+        unawaited(_trySend(relay));
+      }
+      return;
+    }
+
     final forMe = _isForMe(wire);
 
     // ---- transit: carry the chain silently ----
@@ -295,24 +334,35 @@ class OfflineMesh extends ChangeNotifier {
       return; // transit phones never notify and never ack
     }
 
-    // ---- addressed to me (or broadcast) ----
-    if (wire.isAck) {
-      final i = messages.indexWhere((m) => m.id == wire.recipient);
-      if (i >= 0) {
-        final m = messages[i];
-        messages[i] = m.copyWith(status: OfflineDelivery.delivered, ackAt: DateTime.now());
-        notifyListeners();
-        unawaited(_persist());
-      }
-      // v89: the chat learns the honest ✓✓ — bubble flips to delivered.
-      if (wire.recipient.isNotEmpty) onDelivered?.call(wire.recipient);
-      return;
-    }
+    // ---- addressed to me ----
     onIncomingMessage?.call(wire);
     // The FINAL recipient acknowledges — and the ack is ROUTED BACK to the
     // sender's own phone hash, so it can cross the same chain in reverse.
     // It names the ORIGINAL id (the relay hop's own id is transport noise).
     await send('', kind: 'ack', recipient: key, recipientPhoneHash: wire.senderPhoneHash ?? '');
+    // An emergency broadcast is EVERYONE'S business: it also fans onward so
+    // phones beyond direct range hear the alarm (legacy v81 behaviour).
+    if (wire.recipient.isEmpty && wire.hops < maxHops) {
+      final relay = OfflineMessage(
+        id: '${wire.id}-h${wire.hops + 1}',
+        body: wire.body,
+        createdAt: wire.createdAt,
+        kind: wire.kind,
+        sender: wire.sender,
+        recipient: wire.recipient,
+        thread: wire.thread.isEmpty ? (wire.sender.isEmpty ? 'broadcast' : wire.sender) : wire.thread,
+        origin: key,
+        status: OfflineDelivery.relayed,
+        hops: wire.hops + 1,
+        senderPhoneHash: wire.senderPhoneHash,
+        recipientPhoneHash: wire.recipientPhoneHash,
+      );
+      messages.insert(0, relay);
+      _seen.add(relay.id);
+      unawaited(_persist());
+      notifyListeners();
+      unawaited(_trySend(relay));
+    }
   }
 
   /// Retries everything still queued. Called on reconnect and when a device

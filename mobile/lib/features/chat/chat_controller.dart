@@ -29,6 +29,7 @@ class ChatMessage {
     this.mediaMime,
     this.viaSms = false,
     this.pendingEdit,
+    this.note,
   });
 
   final String id;
@@ -62,6 +63,10 @@ class ChatMessage {
   /// v88: an edit written while offline, to push to the server on refresh.
   String? pendingEdit;
 
+  /// v90: WHY a message is still waiting — shown on the bubble so a stuck
+  /// message is diagnosable instead of a mystery. Cleared on success.
+  String? note;
+
   /// Copy with a fresh id (used when the server rebinds the outbox id).
   ChatMessage copyWith({String? id}) => ChatMessage(
         id: id ?? this.id,
@@ -75,6 +80,7 @@ class ChatMessage {
         mediaMime: mediaMime,
         viaSms: viaSms,
         pendingEdit: pendingEdit,
+        note: note,
       );
 
   Map<String, dynamic> toJson() => {
@@ -89,6 +95,7 @@ class ChatMessage {
         'mediaMime': mediaMime,
         'viaSms': viaSms,
         'pendingEdit': pendingEdit,
+        if (note != null) 'note': note,
       };
 
   static ChatMessage fromJson(Map<String, dynamic> j) => ChatMessage(
@@ -103,6 +110,7 @@ class ChatMessage {
         mediaMime: j['mediaMime'] is String ? j['mediaMime'] as String : null,
         viaSms: j['viaSms'] == true,
         pendingEdit: j['pendingEdit'] is String ? j['pendingEdit'] as String : null,
+        note: j['note'] is String ? j['note'] as String : null,
       );
 }
 
@@ -476,7 +484,9 @@ class ChatController extends ChangeNotifier {
         return 'sent';
       }
       return 'waiting';
-    } catch (_) {
+    } catch (e) {
+      m.note = _reason(e); // honest, not a mystery clock
+      notifyListeners();
       return 'waiting'; // retries from the outbox on the next refresh
     }
   }
@@ -513,6 +523,7 @@ class ChatController extends ChangeNotifier {
   }
 
   Future<String> _deliver(ChatThread thread, ChatMessage m) async {
+    m.note = null; // a fresh attempt clears any old complaint
     // Rail 1: the server (works without data on THEIR phone). Also carries
     // photos and voice notes — the only rail media can ride.
     final contactId = thread.contactId;
@@ -525,8 +536,9 @@ class ChatController extends ChangeNotifier {
           unawaited(_persistLocal());
           return 'sent';
         }
-      } catch (_) {
-        // Offline or refused: fall to the next rail.
+      } catch (e) {
+        // v90: an honest reason beats a mystery tick.
+        m.note = _reason(e);
       }
     }
 
@@ -541,6 +553,7 @@ class ChatController extends ChangeNotifier {
         final sent = await sms([thread.phone], 'Sentri — $from: ${m.body}');
         if (sent > 0) {
           m.viaSms = true;
+          m.note = null; // the carrier took it: the complaint no longer applies
           notifyListeners();
           unawaited(_persistLocal());
           return 'sent';
@@ -561,6 +574,7 @@ class ChatController extends ChangeNotifier {
       final targetHash = thread.phone.isEmpty ? '' : phoneHash(thread.phone);
       final ok = await mesh.sendDirect(target, body: m.body, messageId: m.id, recipientPhoneHash: targetHash);
       if (ok) {
+        m.note = null; // a phone of the chain took it: one tick is earned
         notifyListeners();
         unawaited(_persistLocal());
         return 'sent';
@@ -570,6 +584,17 @@ class ChatController extends ChangeNotifier {
     // Nothing could take it. It stays honestly in the thread marked waiting,
     // and goes out on the next refresh.
     return 'waiting';
+  }
+
+  /// v90: a human sentence for why a handover failed (from the exception).
+  String _reason(Object e) {
+    if (e is ApiHttpError) {
+      if (e.status == 403) return 'chat needs the contact accepted on both phones';
+      if (e.status == 401) return 'signed out - open the app and sign in';
+      if (e.status == 422) return 'their phone has not joined Sentri yet';
+      return 'server refused (code ' + e.status + ')';
+    }
+    return 'no connection - trying again';
   }
 
   /// Swaps a local outbox id for the server's id, so delivered ticks track it.

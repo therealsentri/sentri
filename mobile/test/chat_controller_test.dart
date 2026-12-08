@@ -312,4 +312,17 @@ void main() {
     expect(m.delivered, isFalse);
     expect(m.viaSms, isFalse); // photos never pretend to be SMS
   });
+
+  test('v90 a stubborn one-tick waiting message carries an honest reason', () async {
+    final store = MemoryKeyValueStore();
+    final chat = ChatController(api: FakeChatApi(pushWorks: false), store: store);
+    final t = ChatThread(key: 'contact-1', title: 'Ada', contactId: 'contact-1');
+    chat.threads['contact-1'] = t;
+    final state = await chat.send(t, 'why stuck?');
+    expect(state, 'waiting');
+    expect(t.messages.single.note, isNotNull);
+    expect(t.messages.single.note, isNot(''));
+    // The note names a real cause, not gibberish.
+    expect(t.messages.single.note, contains('connection'));
+  });
 }

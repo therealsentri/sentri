@@ -158,6 +158,10 @@
         <receiver
             android:name=".WaterReminderReceiver"
             android:exported="false" />
+        <!-- v90: the emergency-gesture countdown card CANCEL can be tapped from the lock screen -->
+        <receiver
+            android:name=".CancelCountdownReceiver"
+            android:exported="true" />
         <!-- v46: the standing 15-minute alarm that keeps the emergency trigger listeners
              alive when the app has not been opened for days (see AlertKeepalive). -->
         <receiver
