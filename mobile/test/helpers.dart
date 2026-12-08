@@ -360,7 +360,7 @@ class Rig {
     bool dataSaver = false,
     MemoryKeyValueStore? pending,
     ContactStore? contacts,
-    Future<int> Function(List<String>, String)? sendSms,
+    Future<void> Function(String body)? onOfflineAlert,
   }) async {
     final api = FakeApi();
     pending ??= MemoryKeyValueStore();
@@ -379,7 +379,7 @@ class Rig {
       pending: pending,
       dataSaver: () => dataSaver,
       contacts: contacts,
-      sendSms: sendSms,
+      onOfflineAlert: onOfflineAlert,
     );
     return Rig._(api, timers, sos, vault, location, battery, pending);
   }
@@ -402,15 +402,6 @@ class FakeBridge implements NativeBridge {
   Future<String?> lastNativeCrash({bool clear = true}) async => null;
   @override
   Future<List<Map<String, dynamic>>> exitInfo() async => const [];
-
-  final List<(String, String)> sentSms = [];
-  @override
-  Future<int> sendSms(List<String> numbers, String body) async {
-    for (final n in numbers) {
-      sentSms.add((n, body));
-    }
-    return numbers.length;
-  }
 
   // v88 voice notes: the fake cannot record; null = honestly unsupported.
   @override

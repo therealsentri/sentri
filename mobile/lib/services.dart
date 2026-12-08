@@ -128,9 +128,6 @@ class AppServices {
       final p = normalizePhone(settings.lastPhone);
       return p == null ? '' : phoneHash(p);
     }(),
-    // v88: when the server cannot be reached, a text message goes out as a
-    // plain SMS through the SIM — the real no-data rail, short or international.
-    sendSms: (numbers, body) => bridge.sendSms(numbers, body),
     // v88: voice notes record through the phone's own mic (MediaRecorder).
     voiceStart: () => bridge.startVoiceNote(),
     voiceStop: () => bridge.stopVoiceNote(),
@@ -192,9 +189,6 @@ class AppServices {
       pending: store,
       dataSaver: () => settings.dataSaver,
       contacts: contacts,
-      // The offline rail: when the data network is down, the emergency goes to
-      // the contacts by SMS straight through the mobile network.
-      sendSms: (numbers, body) => bridge.sendSms(numbers, body),
       // v81: the same alert is also offered to nearby phones over Bluetooth /
       // Wi-Fi Direct. Nothing is claimed unless a device actually accepts it.
       onOfflineAlert: (body) async {

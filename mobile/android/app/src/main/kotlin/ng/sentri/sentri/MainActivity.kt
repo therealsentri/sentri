@@ -77,21 +77,10 @@ class MainActivity : FlutterFragmentActivity() {
                     // handed to Dart so the app can offer to share it. Read-and-clear,
                     // like the Dart-side crash log.
                     "lastNativeCrash" -> result.success(CrashGuardApp.read(applicationContext, clear = call.argument<Boolean>("clear") == true))
-                    // The offline SOS rail: text the emergency contacts through
-                    // the mobile network itself, no internet involved. Returns
-                    // how many numbers the SMS actually left this phone.
-                    "sendSms" -> {
-                        val numbers = (call.argument<List<String>>("numbers") ?: emptyList()).filter { it.isNotBlank() }.distinct()
-                        val body = call.argument<String>("body") ?: ""
-                        result.success(if (numbers.isEmpty() || body.isEmpty()) 0 else runCatching { sendSmsAll(numbers, body) }.getOrDefault(0))
-                    }
-                    // v88: chat voice notes — MediaRecorder straight to the cache
-                    // dir as an m4a/AAC file. Start returns the path (null when the
-                    // mic is busy); stop returns the path of the finished file.
-                    // v90: the in-app emergency-countdown cancel (the card's CANCEL is native already).
+                    // v90: the in-app emergency-countdown cancel. (Voice notes
+                    // and SMS moved — the voice recorder lives on the
+                    // ng.sentri/native channel now; SMS is retired.)
                     "cancelSos" -> { TriggerDispatcher.cancelPending(applicationContext); result.success(null) }
-                    "startVoiceNote" -> result.success(try { startVoiceRecorder() } catch (_: Throwable) { null })
-                    "stopVoiceNote" -> result.success(try { stopVoiceRecorder() } catch (_: Throwable) { null })
                     // Why the process died last time — this is the one record that
                     // survives even a SIGNAL crash (SIGSEGV/SIGABRT in native code),
                     // which no uncaught-exception handler can ever see.
@@ -106,68 +95,6 @@ class MainActivity : FlutterFragmentActivity() {
 
     /** The engine outlives the screen: it keeps the alert and the location share running. */
     override fun shouldDestroyEngineWithHost(): Boolean = false
-
-    // ----- v88: chat voice notes (one recording at a time, app-lifetime) -----
-    private var voiceRecorder: android.media.MediaRecorder? = null
-    private var voicePath: String? = null
-
-    private fun startVoiceRecorder(): String? {
-        if (voiceRecorder != null) return null
-        val f = java.io.File(applicationContext.cacheDir, "sentri-voice-${System.currentTimeMillis()}.m4a")
-        val r = if (Build.VERSION.SDK_INT >= 31) {
-            android.media.MediaRecorder(applicationContext)
-        } else {
-            @Suppress("DEPRECATION") android.media.MediaRecorder()
-        }
-        r.setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
-        r.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
-        r.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
-        r.setAudioSamplingRate(48000)
-        r.setAudioEncodingBitRate(96000)
-        r.setOutputFile(f.absolutePath)
-        r.prepare()
-        r.start()
-        voiceRecorder = r
-        voicePath = f.absolutePath
-        return f.absolutePath
-    }
-
-    private fun stopVoiceRecorder(): String? {
-        val path = voicePath
-        val r = voiceRecorder
-        voiceRecorder = null
-        voicePath = null
-        if (r == null || path == null) return null
-        return try {
-            r.stop()
-            path
-        } catch (_: Throwable) {
-            java.io.File(path).delete()
-            null
-        } finally {
-            try { r.release() } catch (_: Throwable) {}
-        }
-    }
-
-    /** Sends [body] to every number, splitting long texts as the network prefers. */
-    private fun sendSmsAll(numbers: List<String>, body: String): Int {
-        val sm = if (Build.VERSION.SDK_INT >= 31) {
-            applicationContext.getSystemService(android.telephony.SmsManager::class.java)
-        } else {
-            @Suppress("DEPRECATION") android.telephony.SmsManager.getDefault()
-        } ?: return 0
-        val parts = sm.divideMessage(body)
-        var sent = 0
-        for (n in numbers) {
-            try {
-                sm.sendMultipartTextMessage(n, null, parts, null, null)
-                sent++
-            } catch (t: Throwable) {
-                android.util.Log.e("Sentri", "sms to $n failed", t)
-            }
-        }
-        return sent
-    }
 
     /** The last few process exits, newest first, as readable maps for Dart. */
     private fun exitInfoReport(ctx: android.content.Context): List<Map<String, Any>> {

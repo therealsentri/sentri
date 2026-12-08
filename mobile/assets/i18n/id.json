@@ -27,7 +27,6 @@
   "perm.title": "Buat Sentri tetap bekerja saat ponsel terkunci",
   "perm.location": "Lokasi, sepanjang waktu",
   "perm.notifications": "Notifikasi",
-  "perm.sms": "SMS (peringatan luring)",
   "perm.overlay": "Tombol melayang",
   "perm.accessibility": "Pintasan tombol volume",
   "perm.battery": "Jangan biarkan ponsel menghentikan Sentri di latar belakang",
@@ -54,7 +53,6 @@
   "sos.countdown": "Kontak diberi tahu. Untuk batal: tersisa {seconds}.",
   "sos.enter_pin": "Masukkan PIN-mu untuk membatalkan",
   "sos.active": "Peringatan aktif. Lokasimu sedang dibagikan.",
-  "sos.offline": "Tidak ada internet. Sentri mengirim SMS ke kontak Anda berisi lokasi Anda — mereka juga akan menerima peringatan aplikasi begitu Anda kembali daring.",
   "sos.responding": "Ada kontak yang menanggapi. Tetaplah aman.",
   "sos.cancelled": "Peringatan dibatalkan.",
   "sos.wrong_pin": "PIN salah.",
@@ -464,7 +462,7 @@
   "chat.you": "Kamu:",
   "chat.sending": "Menunggu…",
   "chat.themes": "Tema",
-  "chat.free_note": "Seperti Mode Gratis: ponsel mereka tak butuh data. Dengan data langsung tiba; tanpa data terkirim sebagai SMS biasa — bahkan internasional.",
+  "chat.free_note": "Kirim pesan gratis ke kontak daruratmu — instan dengan data, lewat jaringan ponsel terdekat saat data mati.",
   "chat.nearby_only": "Obrolan Bluetooth/Wi-Fi: tanpa data di kedua ponsel selama kalian berdekatan.",
   "offline.fix": "Perbaiki & mulai ulang",
   "chat.edited": "Diedit",
@@ -477,5 +475,6 @@
   "chat.record_stop": "Berhenti dan kirim",
   "chat.no_mic": "Akses mikrofon diperlukan untuk pesan suara",
   "chat.save": "Simpan",
-  "chat.cancel": "Batal"
+  "chat.cancel": "Batal",
+  "sos.offline": "Tidak ada internet. Keadaan daruratmu diserahkan ke ponsel terdekat untuk diteruskan — notifikasi aplikasi keluar begitu daring kembali."
 }

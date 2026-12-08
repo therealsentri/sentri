@@ -27,7 +27,6 @@
   "perm.title": "Make Sentri work even when phone lock",
   "perm.location": "Location, all the time",
   "perm.notifications": "Notifications",
-  "perm.sms": "SMS (alert wey no need net)",
   "perm.overlay": "Floating button",
   "perm.accessibility": "Volume button shortcut",
   "perm.battery": "No let phone kill Sentri for background",
@@ -54,7 +53,6 @@
   "sos.countdown": "Alert don go. To cancel: {seconds} remain.",
   "sos.enter_pin": "Put your PIN to cancel",
   "sos.active": "Alert dey active. We dey share where you dey.",
-  "sos.offline": "No net. Sentri don send SMS give your contacts with where you dey — dem go still get the app alert once you back online.",
   "sos.responding": "Person dey come help you. Stay safe.",
   "sos.cancelled": "Alert don cancel.",
   "sos.wrong_pin": "Wrong PIN.",
@@ -464,7 +462,7 @@
   "chat.you": "You:",
   "chat.sending": "E dey wait…",
   "chat.themes": "Di dem themes",
-  "chat.free_note": "Like Free Mode: dia fone no need data. If data dey, e go land sharp sharp; if no data, e go go as normal SMS — even international.",
+  "chat.free_note": "Send message free to your emergency pipu — sharp sharp with data, or through nearby phones when data off.",
   "chat.nearby_only": "Bluetooth/Wi-Fi chat: no fone need data if una near unaself.",
   "offline.fix": "Fix am & start again",
   "chat.edited": "Dem don edit am",
@@ -477,5 +475,6 @@
   "chat.record_stop": "Stop make e go",
   "chat.no_mic": "Mic permission dey needed for voice note",
   "chat.save": "Keep am",
-  "chat.cancel": "Comot"
+  "chat.cancel": "Comot",
+  "sos.offline": "No internet. Emergency don give nearby phones to carry am go — app alert go land once internet back."
 }

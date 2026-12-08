@@ -43,7 +43,6 @@
   "perm.title": "Fanya Sentri ifanye kazi simu ikiwa imefungwa",
   "perm.location": "Mahali, kila wakati",
   "perm.notifications": "Taarifa",
-  "perm.sms": "SMS (arithi nje ya mtandao)",
   "perm.overlay": "Kitufe kinachoelea",
   "perm.accessibility": "Njia ya mikono ya sauti",
   "perm.battery": "Usiruhusi simu isimamishe Sentri nyuma ya pazia",
@@ -70,7 +69,6 @@
   "sos.countdown": "Wahudumu wametahadharishwa. Kufuta: {seconds} zimebaki.",
   "sos.enter_pin": "Weka PIN yako kufuta",
   "sos.active": "Tahadhari inaendelea. Mahali panashirikishwa.",
-  "sos.offline": "Hakuna intaneti. Sentri imemtumia wawasilianako wako SMS yenye eneo lako — pia watapata arithi ya app mara urudishapo mtandao.",
   "sos.responding": "Mwasilishi anajibu. Kaendeni kuwa salama.",
   "sos.cancelled": "Tahadhari imefutwa.",
   "sos.wrong_pin": "PIN si sahihi.",
@@ -464,7 +462,7 @@
   "chat.you": "Wewe:",
   "chat.sending": "Inasubiri…",
   "chat.themes": "Mandhari",
-  "chat.free_note": "Kama hali ya bure: simu yao haihitaji data. Ikiwa na data inafika mara moja; bila data inatumwa kama SMS ya kawaida — hata kimataifa.",
+  "chat.free_note": "Tuma ujumbe kwa waamuzi wa dharura bila malipo — papo hapo kwa data, ama kwa simu jirani pale data inapokatika.",
   "chat.nearby_only": "Mazungumzo ya Bluetooth/Wi-Fi: hakuna data inayohitajika kwenye simu zote mbili mkiwa karibu.",
   "offline.fix": "Sahihisha na uanzishe upya",
   "chat.edited": "Imehaririwa",
@@ -477,5 +475,6 @@
   "chat.record_stop": "Simamisha na utume",
   "chat.no_mic": "Ruhusa ya maikrofoni inahitajika kwa ujumbe wa sauti",
   "chat.save": "Hifadhi",
-  "chat.cancel": "Ghairi"
+  "chat.cancel": "Ghairi",
+  "sos.offline": "Hakuna intaneti. Dharura yako imetolewa kwa simu jirani iliyoendelea nayo — arifa huja unaporudi mtandaoni."
 }

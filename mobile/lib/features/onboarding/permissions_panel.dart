@@ -21,7 +21,7 @@ class PermissionsPanel extends StatefulWidget {
 
 class _PermissionsPanelState extends State<PermissionsPanel> with WidgetsBindingObserver {
   NativePermissions _native = const NativePermissions();
-  bool _location = false, _notifications = false, _sms = false;
+  bool _location = false, _notifications = false;
 
   @override
   void initState() {
@@ -45,22 +45,12 @@ class _PermissionsPanelState extends State<PermissionsPanel> with WidgetsBinding
     final native = await widget.bridge.permissions();
     final loc = await Permission.locationAlways.isGranted;
     final notif = await Permission.notification.isGranted;
-    final sms = Platform.isAndroid ? await Permission.sms.isGranted : true;
     if (!mounted) return;
     setState(() {
       _native = native;
       _location = loc;
       _notifications = notif;
-      _sms = sms;
     });
-  }
-
-  /// The offline SOS rail: with no data network, the alert reaches the
-  /// emergency contacts by SMS. Asked up front, so an emergency never has to
-  /// wait on a permission dialog.
-  Future<void> _askSms() async {
-    await Permission.sms.request();
-    await _refresh();
   }
 
   Future<void> _askLocation() async {
@@ -111,9 +101,6 @@ class _PermissionsPanelState extends State<PermissionsPanel> with WidgetsBinding
           await _refresh();
         }),
         if (android) ...[
-          // The offline SOS rail: with no data network, the alert reaches the
-          // emergency contacts by SMS.
-          _row('perm.sms', _sms, _askSms),
           _row('perm.overlay', _native.overlay, () => widget.bridge.openSettings('overlay')),
           _row('perm.accessibility', _native.accessibility, () => widget.bridge.openSettings('accessibility')),
           _row('perm.battery', _native.batteryUnrestricted, () => widget.bridge.openSettings('battery')),

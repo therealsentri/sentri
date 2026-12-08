@@ -130,6 +130,16 @@ object SentriEngine {
                     openSettings(app, call.arguments as? String ?: "app")
                     result.success(null)
                 }
+                // v90: chat voice notes + the SOS countdown cancel, on the
+                // channel Dart's NativeBridge actually calls (they used to
+                // live on the water channel, which nothing calls — so recording
+                // never started). Works with no activity on screen, too.
+                "cancelSos" -> {
+                    TriggerDispatcher.cancelPending(app)
+                    result.success(null)
+                }
+                "startVoiceNote" -> result.success(VoiceNotes.start(app))
+                "stopVoiceNote" -> result.success(VoiceNotes.stop())
                 else -> result.notImplemented()
             }
         }

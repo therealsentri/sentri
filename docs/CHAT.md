@@ -2,16 +2,16 @@
 
 Conversations with your **accepted emergency contacts** — a real messenger, not a status board.
 
-## v88: the no-data rail is SMS, ticks, edits, photos and voice notes
+## v88: ticks, edits, photos and voice notes; v90: the no-data rail is the offline mesh
 
 - **Ticks are WhatsApp-honest:** ⏱ waiting → ✓ sent (the server or the carrier
   took it) → ✓✓ delivered (their phone really received it) → **green ✓✓ read**
   (they opened the thread — the other side's app confirms, nobody fakes it).
-- **SMS is the real "no data" rail.** When the server cannot be reached, a text
-  message leaves as a plain SMS through the sender's own SIM. The carrier
-  delivers it with no data on either phone — short or international. SMS stays
-  at one tick: the carrier never confirms the landing. Photos/voice notes do
-  not ride SMS (they wait for the server, and the bubble says so).
+- **The no-data rail is the offline mesh (v90).** When the server cannot be reached, the
+  message hops phone-to-phone over Bluetooth/Wi-Fi Direct until it reaches the contact.
+  One tick is earned only when a phone of the chain truly takes it; ✓✓ only when their
+  ack travels back. SMS was retired — it never reached the native channel anyway, and
+  dropping SEND_SMS makes the Play Store listing straightforward.
 - **Editing:** the sender can correct a sent message (24 h window server-side;
   works offline — the edit queues and pushes on the next refresh). Bubbles show
   an `Edited` tag like WhatsApp.

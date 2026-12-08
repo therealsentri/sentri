@@ -27,7 +27,6 @@
   "perm.title": "Sa Sentri ya yi aiki ko da wayarka a kulle take",
   "perm.location": "Wuri, kullum",
   "perm.notifications": "Sanarwa",
-  "perm.sms": "SMS (gargadi ba tare da intanet ba)",
   "perm.overlay": "Maɓallin da ke shawagi",
   "perm.accessibility": "Gajeren hanyar maɓallin ƙara",
   "perm.battery": "Kada a bar waya ta rufe Sentri a bango",
@@ -54,7 +53,6 @@
   "sos.countdown": "An tura gargadi. Don soke: {seconds} sun rage.",
   "sos.enter_pin": "Shigar da PIN ɗinka don soke",
   "sos.active": "Gargaɗi yana aiki. Ana raba wurin da kake.",
-  "sos.offline": "Babu intanet. Sentri ya tura wa tuntube SMS tare da inda kake — sun kuma samu gargadin app idan ka dawo kan layi.",
   "sos.responding": "Wani yana zuwa taimakonka. Ka kula da kanka.",
   "sos.cancelled": "An soke gargaɗin.",
   "sos.wrong_pin": "PIN ba daidai ba ne.",
@@ -464,7 +462,7 @@
   "chat.you": "Kai:",
   "chat.sending": "Ana jira…",
   "chat.themes": "Kamannai",
-  "chat.free_note": "Kamar yanayin kyauta: wayarsu ba ta buƙatar data ba. Da data yana zuwa nan take; ba tare da data ba yana tafiya a matsayin SMS na yau da kullum — har ma ƙasashe daban.",
+  "chat.free_note": "Aika saƙo ga abokan gaggawa kyauta — da data nan take, idan data ya katse ta hanyar wayoyin da ke kusa.",
   "chat.nearby_only": "Taɗi da Bluetooth/Wi-Fi: ba a buƙatar data a ko wane waya idan kusa ne.",
   "offline.fix": "Gyara ka sake farawa",
   "chat.edited": "An gyara shi",
@@ -477,5 +475,6 @@
   "chat.record_stop": "Tsaya ka aika",
   "chat.no_mic": "Ana buƙatar izinin mahoo don saƙon murya",
   "chat.save": "Ajiye",
-  "chat.cancel": "Soke"
+  "chat.cancel": "Soke",
+  "sos.offline": "Babu intanet. An mika saƙon gaggawarka ga wayoyi masu kusa su kai gaba — gargadin app zai iso da zarar intanet ya dawo."
 }

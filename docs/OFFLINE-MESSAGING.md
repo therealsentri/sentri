@@ -17,7 +17,7 @@ paired), plus a **Fix & restart** button.
 | **Bluetooth advertise mesh** (BitChat-style) | Yes, no pairing | ~30 m | **Implemented in v83** (`ble_mesh_transport.dart`). Messages ride BLE advertisements in chunks (no connection, no pairing, like BitChat); `flutter_blue_plus` scans, `flutter_ble_peripheral` announces; reassembly + dedup by id. |
 | **Wi-Fi broadcast** (shared LAN or one phone's hotspot) | Yes | hotspot range + the LAN | **Implemented in v83** (`udp_lan_transport.dart`). UDP broadcasts on every interface: two phones sharing ONE Wi-Fi (even the phone's own hotspot) chat instantly with no data, like Briar's LAN channel. One manual step: turn the hotspot on (Settings → Hotspot); the app hints it. |
 | **Meshtastic LoRa** (paired node) | Yes, no internet, no SIM | **kilometres per hop** | **Implemented in v84** (`meshtastic_transport.dart`). The phone talks to a paired Meshtastic node over Bluetooth (official client API: `toradio`/`fromradio` GATT characteristics) and the node carries the text over its long-range mesh. Hand-rolled proto3 codec (no generated protobuf library). Broadcast text on port `TEXT_MESSAGE_APP` with `hop_limit` 3. With no node paired the rail stays honestly unavailable and messages stay queued. Hardware: any Meshtastic node (~₦40–70k), `meshtastic/firmware` on GitHub. |
-| **SMS** (emergency alert only) | Yes, mobile network | anywhere with mobile coverage | **Implemented in v80.** One text per emergency contact with the last location, refreshed after 500 m of movement while the outage lasts. Never used for a duress PIN. |
+| **Offline mesh broadcast** (emergency alert) | Yes, Bluetooth / Wi-Fi Direct | nearby phones chain it forward | **The rail in v90.** The SOS is offered to nearby phones, which relay it silently until an emergency contact's phone takes it. v90 removed carrier SMS (SEND_SMS) to keep the Play listing simple. |
 | **Satellite** (paired gateway) | Yes, with hardware | beyond horizon | **Mode implemented in v82, honestly gated; gateway chain documented in v83.** The app hands wire JSON over the local network to the paired node and queues everything until a pass; nothing is claimed until the gateway accepts it. |
 | **Server / push inbox** | No | global | Existing app inbox and FCM push, used as soon as data returns. |
 
@@ -56,7 +56,7 @@ How Sentri rides it end to end: a phone offline anywhere hands its queued messag
 - Every message leaves the phone only if a transport actually accepted it. A message with no device in range stays **Waiting** and is retried when a device comes back or data returns.
 - Receipts are real: the receiving phone sends an acknowledgement, and the sender only marks a message **Delivered** when that acknowledgement arrives.
 - A phone in the middle **relays** messages for two phones that cannot see each other, with a hop limit, so a chain of nearby people extends the reach.
-- The system keeps working if Nearby is denied, missing, or fails; SMS and the online inbox remain the safety net.
+- The system keeps working if Nearby is denied, missing, or fails; the online inbox remains the safety net.
 - TLS handshake failures (e.g. `HandshakeException: Connection terminated during handshake`) are treated as a network condition, never written to the crash notebook - and from v82 the app no longer offers or sends crash reports to people at all.
 
 ## Verification done here
@@ -74,7 +74,7 @@ Automatic Bluetooth ↔ Wi-Fi Direct switching, actual radio range, and real mul
 3. Send a text from phone A; confirm it appears on B and C with the notification, and that A changes from *Sent* to *Delivered*.
 4. Move C out of range so only B sits between A and C. Send from A and confirm C receives a relayed message with a hop count.
 5. Force-stop A, then reopen; confirm its queued messages survived and are retried.
-6. Trigger an emergency while offline: contacts must receive the SMS, and nearby phones must receive the SOS message.
+6. Trigger an emergency while offline: nearby phones must receive and relay the SOS message.
 7. Restore data: confirm the app inbox refreshes as usual.
 
 Satellite needs a paired gateway: build or obtain a MeshSat-style node (Iridium SBD), pair it, and confirm queued messages go out on the next pass.

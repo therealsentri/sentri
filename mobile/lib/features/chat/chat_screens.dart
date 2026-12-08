@@ -168,7 +168,7 @@ class _Ticks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!m.delivered && !m.viaSms) return Icon(Icons.schedule, size: size, color: Flat.muted(context));
+    if (!m.delivered) return Icon(Icons.schedule, size: size, color: Flat.muted(context));
     if (m.read) {
       return Icon(Icons.done_all, size: size, color: const Color(0xFF34C759)); // green: they read it
     }
@@ -500,10 +500,6 @@ class _Bubble extends StatelessWidget {
         if (mine) ...[
           const SizedBox(width: 4),
           _Ticks(message, size: 13),
-          if (message.viaSms) ...[
-            const SizedBox(width: 3),
-            Icon(Icons.sms_outlined, size: 11, color: Colors.white.withValues(alpha: 0.75)),
-          ],
         ],
       ]),
       if (mine && !message.delivered && (message.note ?? '').isNotEmpty)

@@ -43,7 +43,6 @@
   "perm.title": "Faça o Sentri funcionar com o telefone bloqueado",
   "perm.location": "Localização, o tempo todo",
   "perm.notifications": "Notificações",
-  "perm.sms": "SMS (alertas offline)",
   "perm.overlay": "Botão flutuante",
   "perm.accessibility": "Atalho dos botões de volume",
   "perm.battery": "Não deixe o telefone parar o Sentri em segundo plano",
@@ -70,7 +69,6 @@
   "sos.countdown": "Contatos alertados. Para cancelar: faltam {seconds}.",
   "sos.enter_pin": "Digite o seu PIN para cancelar",
   "sos.active": "Alerta ativo. A sua localização está sendo compartilhada.",
-  "sos.offline": "Sem internet. A Sentri avisou os seus contactos por SMS com a sua localização — também receberão o alerta da app assim que voltar a estar online.",
   "sos.responding": "Um contato está respondendo. Fique seguro.",
   "sos.cancelled": "Alerta cancelado.",
   "sos.wrong_pin": "PIN errado.",
@@ -464,7 +462,7 @@
   "chat.you": "Você:",
   "chat.sending": "À espera…",
   "chat.themes": "Temas",
-  "chat.free_note": "Como o modo grátis: o telefone deles não precisa de dados. Com dados chega na hora; sem dados vai como SMS normal — até internacional.",
+  "chat.free_note": "Mensagens grátis aos seus contatos de emergência — instantâneo com dados, pela malha de celulares próximos sem eles.",
   "chat.nearby_only": "Conversa por Bluetooth/Wi-Fi: sem dados em nenhum dos telefones enquanto estiverem perto.",
   "offline.fix": "Corrigir e reiniciar",
   "chat.edited": "Editado",
@@ -477,5 +475,6 @@
   "chat.record_stop": "Parar e enviar",
   "chat.no_mic": "O acesso ao microfone é necessário para mensagens de voz",
   "chat.save": "Salvar",
-  "chat.cancel": "Cancelar"
+  "chat.cancel": "Cancelar",
+  "sos.offline": "Sem internet. Sua emergência foi repassada aos celulares próximos para ser levada adiante — o alerta chega quando você voltar a ficar on-line."
 }

@@ -17,10 +17,9 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
-    <!-- The offline SOS path: when the data network is down, the alert goes to
-         the emergency contacts by SMS (one text per contact with the last
-         location), so an emergency is never silenced by bad coverage. -->
-    <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- v90: SEND_SMS is gone. Offline alerts ride the nearby mesh instead of
+         carrier texts, and dropping the SMS permission makes Play Store
+         approval straightforward. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

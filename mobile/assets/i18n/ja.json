@@ -27,7 +27,6 @@
   "perm.title": "電話がロックされていてもSentriを動かす",
   "perm.location": "位置情報、常時",
   "perm.notifications": "通知",
-  "perm.sms": "SMS（オフライン警報）",
   "perm.overlay": "フローティングボタン",
   "perm.accessibility": "音量ボタンのショートカット",
   "perm.battery": "バックグラウンドでSentriを止めさせない",
@@ -54,7 +53,6 @@
   "sos.countdown": "連絡先に警告しました。キャンセルまで:残り {seconds}。",
   "sos.enter_pin": "キャンセルするにはPINを入力",
   "sos.active": "警報が有効です。位置情報を共有しています。",
-  "sos.offline": "インターネット未接続。Sentriが位置情報付きSMSを緊急連絡先に送信しました — 再接続後、アプリの警報も届きます。",
   "sos.responding": "連絡先が対応しています。安全にお過ごしください。",
   "sos.cancelled": "警報をキャンセルしました。",
   "sos.wrong_pin": "PINが違います。",
@@ -464,7 +462,7 @@
   "chat.you": "あなた:",
   "chat.sending": "待機中…",
   "chat.themes": "テーマ",
-  "chat.free_note": "無料モードのように: 相手のスマホにデータは不要。データがあればすぐ届き、なければ普通のSMSとして届きます — 国際でも。",
+  "chat.free_note": "緊急連絡先に無料でメッセージ — データがあれば即座に、なければ近くのスマホのメッシュ経由で。",
   "chat.nearby_only": "Bluetooth/Wi-Fiチャット：近くにいればどちらの電話にもデータは不要です。",
   "offline.fix": "修正して再起動",
   "chat.edited": "編集済み",
@@ -477,5 +475,6 @@
   "chat.record_stop": "停止して送信",
   "chat.no_mic": "ボイスメッセージにはマイクの許可が必要です",
   "chat.save": "保存",
-  "chat.cancel": "キャンセル"
+  "chat.cancel": "キャンセル",
+  "sos.offline": "インターネットなし。緊急事態は近くのスマホへ引き渡され転送されます — 通信が戻ればアプリの警報も届きます。"
 }

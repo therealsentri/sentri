@@ -43,7 +43,6 @@
   "perm.title": "Sorg dafür, dass Sentri bei gesperrtem Telefon funktioniert",
   "perm.location": "Standort, die ganze Zeit",
   "perm.notifications": "Benachrichtigungen",
-  "perm.sms": "SMS (Offline-Alarme)",
   "perm.overlay": "Schwebende Taste",
   "perm.accessibility": "Lautstärketasten-Kurzbefehl",
   "perm.battery": "Lass das Telefon Sentri im Hintergrund nicht stoppen",
@@ -70,7 +69,6 @@
   "sos.countdown": "Kontakte alarmiert. Zum Abbrechen: noch {seconds}.",
   "sos.enter_pin": "Gib deinen PIN ein, um abzubrechen",
   "sos.active": "Alarm ist aktiv. Dein Standort wird geteilt.",
-  "sos.offline": "Kein Internet. Sentri hat deine Kontakte per SMS mit deinem Standort informiert — die App-Warnung kommt bei ihnen, sobald du wieder online bist.",
   "sos.responding": "Ein Kontakt reagiert. Bleib sicher.",
   "sos.cancelled": "Alarm abgebrochen.",
   "sos.wrong_pin": "Falscher PIN.",
@@ -464,7 +462,7 @@
   "chat.you": "Du:",
   "chat.sending": "Warte…",
   "chat.themes": "Designs",
-  "chat.free_note": "Wie der Gratis-Modus: ihr Handy braucht keine Daten. Mit Daten kommt es sofort an; ohne Daten geht es als normale SMS — auch international.",
+  "chat.free_note": "Nachricht an deine Notfallkontakte kostenlos — mit Daten sofort, ohne Daten über das Handy-Netz in der Nähe.",
   "chat.nearby_only": "Bluetooth/Wi-Fi-Chat: kein Datenvolumen auf irgendeinem Handy nötig, solange ihr nah beieinander seid.",
   "offline.fix": "Beheben & neu starten",
   "chat.edited": "Bearbeitet",
@@ -477,5 +475,6 @@
   "chat.record_stop": "Stoppen und senden",
   "chat.no_mic": "Für Sprachnachrichten wird Mikrofonzugriff benötigt",
   "chat.save": "Speichern",
-  "chat.cancel": "Abbrechen"
+  "chat.cancel": "Abbrechen",
+  "sos.offline": "Kein Internet. Dein Notruf wurde nahen Handys zur Weiterleitung übergeben — die App-Benachrichtigung geht raus, sobald du wieder online bist."
 }

@@ -13,7 +13,7 @@ import '../offline/offline_mesh.dart';
 ///
 /// v88 ticks, WhatsApp-style and honest:
 ///  ⏱  waiting — nothing has taken it yet
-///  ✓  sent — the server (or the SMS gateway / carrier) has it
+///  ✓  sent — the server has taken the message
 ///  ✓✓ delivered — their phone genuinely received it
 ///  ✓✓ in green — they READ it (the other side's app said so)
 class ChatMessage {
@@ -27,7 +27,6 @@ class ChatMessage {
     this.read = false,
     this.edited = false,
     this.mediaMime,
-    this.viaSms = false,
     this.pendingEdit,
     this.note,
   });
@@ -56,10 +55,6 @@ class ChatMessage {
   /// v88: a photo / voice-note rides this message when set.
   String? mediaMime;
 
-  /// v88: handed to the SMS gateway because the server was unreachable. One
-  /// tick only — the carrier does not tell the app when it lands.
-  bool viaSms;
-
   /// v88: an edit written while offline, to push to the server on refresh.
   String? pendingEdit;
 
@@ -78,7 +73,6 @@ class ChatMessage {
         read: read,
         edited: edited,
         mediaMime: mediaMime,
-        viaSms: viaSms,
         pendingEdit: pendingEdit,
         note: note,
       );
@@ -93,7 +87,6 @@ class ChatMessage {
         'read': read,
         'edited': edited,
         'mediaMime': mediaMime,
-        'viaSms': viaSms,
         'pendingEdit': pendingEdit,
         if (note != null) 'note': note,
       };
@@ -108,7 +101,6 @@ class ChatMessage {
         read: j['read'] == true,
         edited: j['edited'] == true,
         mediaMime: j['mediaMime'] is String ? j['mediaMime'] as String : null,
-        viaSms: j['viaSms'] == true,
         pendingEdit: j['pendingEdit'] is String ? j['pendingEdit'] as String : null,
         note: j['note'] is String ? j['note'] as String : null,
       );
@@ -160,7 +152,7 @@ class ChatThread {
 ///  3. Nothing invents a delivery. A message that could not leave shows
 ///     "waiting" and goes out on the next refresh or when a radio comes back.
 class ChatController extends ChangeNotifier {
-  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = '', this.sendSms, this.voiceStart, this.voiceStop}) {
+  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = '', this.voiceStart, this.voiceStop}) {
     // COMPOSE, never overwrite: the shell already hangs the lock-screen
     // notification on this callback. The chat adds the conversation routing
     // to the SAME hook so both keep working.
@@ -177,12 +169,6 @@ class ChatController extends ChangeNotifier {
   final SentriApi api;
   final KeyValueStore store;
   final OfflineMesh? offline;
-
-  /// v88: the honest no-data rail. When the server cannot be reached, a text
-  /// message goes out as a plain SMS through the phone's own SIM — that is the
-  /// only mechanism that truly needs no data on either phone (and it works
-  /// across countries). Injected so tests can stub it.
-  final Future<int> Function(List<String> numbers, String body)? sendSms;
 
   /// v88: voice notes through the phone's MIC (native MediaRecorder). Both
   /// return the recording file's path; null means "cannot right now".
@@ -543,28 +529,7 @@ class ChatController extends ChangeNotifier {
       }
     }
 
-    // Rail 2, v88: SMS through this phone's own SIM — the REAL no-data rail.
-    // No Bluetooth, no SIM data on their side either: the carrier delivers it,
-    // short or international. Text only, one tick (the carrier never tells the
-    // app when the message lands).
-    final sms = sendSms;
-    if (sms != null && thread.phone.isNotEmpty && m.mediaMime == null && !m.viaSms) {
-      try {
-        final from = selfName?.isNotEmpty == true ? selfName! : 'a Sentri contact';
-        final sent = await sms([thread.phone], 'Sentri — $from: ${m.body}');
-        if (sent > 0) {
-          m.viaSms = true;
-          m.note = null; // the carrier took it: the complaint no longer applies
-          notifyListeners();
-          unawaited(_persistLocal());
-          return 'sent';
-        }
-      } catch (_) {
-        // No SIM credit or no SMS app: fall through, stay honest.
-      }
-    }
-
-    // Rail 3: the nearby direct radio (both phones with NO data at all).
+    // Rail 2: the nearby direct radio (both phones with NO data at all).
     // v89: the message now carries the CONTACT's phone hash, so any chain of
     // phones between here and there can carry it SILENTLY until it reaches
     // that person. The first tick is earned when a phone takes the message;
@@ -749,7 +714,7 @@ class ChatController extends ChangeNotifier {
         }
       }
 
-      // 4. Retry everything still waiting (server, then SMS, then the direct radio).
+      // 4. Retry everything still waiting (server first, then the direct radio).
       for (final t in threads.values) {
         final waiting = t.messages.where((m) => m.mine && !m.delivered && m.id.startsWith('me-')).toList();
         for (final m in waiting) {

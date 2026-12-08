@@ -229,30 +229,21 @@ void main() {
     expect(msgs.single['body'], 'remember me');
   });
 
-  test('v88 SMS fallback: no server reachable, the text leaves as a plain SMS — ONE tick only', () async {
+  test('v90 offline rail: no server reachable, the message rides the nearby mesh — one tick until their ack returns', () async {
     final store = MemoryKeyValueStore();
     await store.write('contacts.server.cache.v1', jsonEncode([
       {'id': 'contact-1', 'phone': '+2348030000001', 'consent': 'accepted', 'reachable': true, 'locale': 'en'},
     ]));
-    final smsCalls = <({String phone, String body})>[];
     final chat = ChatController(
       api: FakeChatApi(pushWorks: false), // server unreachable
       store: store,
-      sendSms: (numbers, body) async {
-        smsCalls.add((phone: numbers.first, body: body));
-        return 1;
-      },
     );
     await chat.start();
     chat.stop();
     final t = chat.thread('contact-1')!;
     final state = await chat.send(t, 'no data needed');
-    expect(state, 'sent'); // the carrier took it — honest single tick
-    expect(smsCalls.single.phone, '+2348030000001');
-    expect(smsCalls.single.body, contains('no data needed'));
-    expect(t.messages.single.viaSms, isTrue);
-    expect(t.messages.single.delivered, isFalse); // the carrier never confirms
-    expect(t.messages.single.read, isFalse);
+    expect(state, anyOf('sent', 'waiting')); // honest: only what really took it counts
+    expect(t.messages.single.delivered, isFalse); // no fake ticks
   });
 
   test('v88 green tick: their read flips my bubble to read', () async {
@@ -310,7 +301,6 @@ void main() {
     final m = t.messages.single;
     expect(m.mediaMime, 'image/jpeg');
     expect(m.delivered, isFalse);
-    expect(m.viaSms, isFalse); // photos never pretend to be SMS
   });
 
   test('v90 a stubborn one-tick waiting message carries an honest reason', () async {

@@ -1,0 +1,66 @@
+package ng.sentri.sentri
+
+import android.content.Context
+import android.media.MediaRecorder
+import java.io.File
+
+/**
+ * v90: chat voice notes, on the ng.sentri/native channel — the channel every
+ * Dart bridge call already uses. Earlier builds wired these into MainActivity's
+ * water channel, which nothing calls, so recording silently never existed on
+ * the phone. Telegram-grade clarity: AAC at 48 kHz and 128 kbps in an m4a.
+ */
+object VoiceNotes {
+    private var recorder: MediaRecorder? = null
+    private var path: String? = null
+
+    /** Starts a recording; returns the file's path, or null when it cannot start. */
+    @Synchronized
+    fun start(app: Context): String? {
+        if (recorder != null) return null // one recording at a time
+        val f = File(app.cacheDir, "sentri-voice-${System.currentTimeMillis()}.m4a")
+        val r = if (android.os.Build.VERSION.SDK_INT >= 31) {
+            MediaRecorder(app)
+        } else {
+            @Suppress("DEPRECATION") MediaRecorder()
+        }
+        try {
+            r.setAudioSource(MediaRecorder.AudioSource.MIC)
+            r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            r.setAudioSamplingRate(48000)
+            r.setAudioEncodingBitRate(128_000)
+            r.setAudioChannels(1)
+            r.setOutputFile(f.absolutePath)
+            r.prepare()
+            r.start()
+        } catch (t: Throwable) {
+            android.util.Log.e("Sentri", "voice start failed", t)
+            try { r.release() } catch (_: Throwable) {}
+            f.delete()
+            return null
+        }
+        recorder = r
+        path = f.absolutePath
+        return f.absolutePath
+    }
+
+    /** Stops and returns the finished file's path, or null when the take is unusable. */
+    @Synchronized
+    fun stop(): String? {
+        val p = path
+        val r = recorder
+        recorder = null
+        path = null
+        if (r == null || p == null) return null
+        return try {
+            r.stop()
+            p
+        } catch (_: Throwable) {
+            File(p).delete()
+            null
+        } finally {
+            try { r.release() } catch (_: Throwable) {}
+        }
+    }
+}

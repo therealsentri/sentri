@@ -178,57 +178,39 @@ void main() {
       expect(r.sos.offlineQueued, isFalse);
     });
 
-    test('no data, no waiting: the alert reaches the emergency contacts by SMS at once, with the location', () async {
+    test('no data, no waiting: the alert is offered to the nearby mesh at once, with the location', () async {
       final cs = ContactStore(MemoryKeyValueStore());
       await cs.save(const [
         LocalContact(phone: '+2348031112222', locale: 'en'),
         LocalContact(phone: '+2348033334444', locale: 'en'),
       ]);
-      final texts = <String>[];
-      final r = await Rig.create(
-        contacts: cs,
-        sendSms: (numbers, body) async {
-          texts.addAll([for (final n in numbers) '$n|$body']);
-          return numbers.length;
-        },
-      );
+      final alerts = <String>[];
+      final r = await Rig.create(contacts: cs, onOfflineAlert: (body) async => alerts.add(body));
       r.api.unreachable = true;
       await r.sos.trigger('shake');
-      // The SMS waits for the cancel window to be over: a cancelled countdown
-      // must never text anyone.
+      // The mesh alert waits for the cancel window to be over: a cancelled
+      // countdown must never alert anyone.
       await settle();
-      expect(texts, isEmpty);
+      expect(alerts, isEmpty);
       await r.timers.advance(const Duration(seconds: 5));
       await settle();
-      expect(texts.length, 2);
-      expect(texts.first, startsWith('+2348031112222|'));
-      expect(texts.first, contains('SOS via Sentri'));
-      expect(texts.first, contains('maps.google.com'));
-
-      // The outage continues, but the person has not moved: no repeat text.
-      await r.timers.advance(const Duration(seconds: 30));
-      await settle();
-      expect(texts.length, 2);
+      expect(alerts.length, 1);
+      expect(alerts.single, contains('SOS via Sentri'));
+      expect(alerts.single, contains('maps.google.com'));
     });
 
-    test('a duress alert never sends SMS: the person may be watched', () async {
+    test('a duress alert stays silent on the mesh: the person may be watched', () async {
       final cs = ContactStore(MemoryKeyValueStore());
       await cs.save(const [LocalContact(phone: '+2348031112222', locale: 'en')]);
-      final texts = <String>[];
-      final r = await Rig.create(
-        contacts: cs,
-        sendSms: (numbers, body) async {
-          texts.addAll(numbers);
-          return numbers.length;
-        },
-      );
+      final alerts = <String>[];
+      final r = await Rig.create(contacts: cs, onOfflineAlert: (body) async => alerts.add(body));
       r.api.unreachable = true;
       await r.sos.trigger('shake');
       await r.timers.advance(const Duration(seconds: 1));
       expect(await r.sos.submitPin('4321'), PinUiResult.cancelled); // the duress PIN
       await r.timers.advance(const Duration(seconds: 10));
       await settle();
-      expect(texts, isEmpty);
+      expect(alerts, isEmpty);
     });
 
     test('if data drops DURING an alert, three failed location updates show the saved-offline notice', () async {

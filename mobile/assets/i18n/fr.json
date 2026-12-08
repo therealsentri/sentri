@@ -27,7 +27,6 @@
   "perm.title": "Fais fonctionner Sentri quand ton téléphone est verrouillé",
   "perm.location": "Localisation, en permanence",
   "perm.notifications": "Notifications",
-  "perm.sms": "SMS (alertes hors ligne)",
   "perm.overlay": "Bouton flottant",
   "perm.accessibility": "Raccourci boutons de volume",
   "perm.battery": "N'autorise pas le téléphone à arrêter Sentri en arrière-plan",
@@ -54,7 +53,6 @@
   "sos.countdown": "Contacts alertés. Pour annuler : {seconds} restantes.",
   "sos.enter_pin": "Saisis ton PIN pour annuler",
   "sos.active": "Alerte active. Ta position est partagée.",
-  "sos.offline": "Pas d'Internet. Sentri a envoyé à tes contacts un SMS avec ta position — ils recevront aussi l'alerte de l'application dès ton retour en ligne.",
   "sos.responding": "Un contact répond. Reste en sécurité.",
   "sos.cancelled": "Alerte annulée.",
   "sos.wrong_pin": "PIN incorrect.",
@@ -464,7 +462,7 @@
   "chat.you": "Vous :",
   "chat.sending": "En attente…",
   "chat.themes": "Thèmes",
-  "chat.free_note": "Comme le mode gratuit : leur téléphone n'a pas besoin de données. Avec des données il arrive tout de suite ; sans données il part en SMS normal — même à l'étranger.",
+  "chat.free_note": "Écrivez gratuitement à vos contacts d’urgence — instantané avec les données, par le réseau des téléphones proches sinon.",
   "chat.nearby_only": "Discussion Bluetooth/Wi-Fi : aucune data nécessaire sur les deux téléphones quand vous êtes proches.",
   "offline.fix": "Corriger et relancer",
   "chat.edited": "Modifié",
@@ -477,5 +475,6 @@
   "chat.record_stop": "Arrêter et envoyer",
   "chat.no_mic": "L'accès au micro est nécessaire pour les messages vocaux",
   "chat.save": "Enregistrer",
-  "chat.cancel": "Annuler"
+  "chat.cancel": "Annuler",
+  "sos.offline": "Pas d’Internet. Votre urgence a été confiée aux téléphones voisins pour être relayée — l’alerte part dès que vous revenez en ligne."
 }

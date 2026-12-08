@@ -116,6 +116,22 @@ class InboxScreen extends StatefulWidget {
 
 class _InboxScreenState extends State<InboxScreen> {
   _InboxTab _tab = _InboxTab.all;
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    // The Messages screen recovers itself: a sleeping server that failed one
+    // load wakes up and the list comes back on its own — no pull-to-refresh
+    // demanded from the person (v90).
+    _poll = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(widget.inbox.refresh()));
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -201,9 +217,10 @@ class _InboxScreenState extends State<InboxScreen> {
       decoration: BoxDecoration(color: Flat.hairline(context), borderRadius: BorderRadius.circular(999)),
       child: Row(children: [
         seg(_InboxTab.all, t('inbox.tab_all')),
+        // v90: Chats sits right beside All (the everyday tabs), first class.
+        if (widget.offline != null) _chatButton(context),
         seg(_InboxTab.alerts, t('inbox.tab_alerts'), badge: alertsCount),
         seg(_InboxTab.tips, t('inbox.tab_tips')),
-        if (widget.offline != null) _chatButton(context),
       ]),
     );
   }
@@ -223,11 +240,13 @@ class _InboxScreenState extends State<InboxScreen> {
         duration: const Duration(milliseconds: 180),
         margin: const EdgeInsets.all(3),
         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
-        decoration: BoxDecoration(color: Brand.indigo.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+        // Solid indigo with white content: readable on the dark pill bar in
+        // dark mode AND on the light one (v90 — the tinted chip washed out).
+        decoration: BoxDecoration(color: Brand.indigo, borderRadius: BorderRadius.circular(999)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.forum_outlined, size: 15, color: Brand.indigo),
+          const Icon(Icons.forum_outlined, size: 15, color: Colors.white),
           const SizedBox(width: 5),
-          Text(t('offline.chats'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Brand.indigo)),
+          Text(t('offline.chats'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
         ]),
       ),
     );

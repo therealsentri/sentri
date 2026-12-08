@@ -27,7 +27,6 @@
   "perm.title": "Jẹ́ kí Sentri ṣiṣẹ́ nígbà tí fóònù rẹ bá wà ní títì",
   "perm.location": "Ibi tí o wà, nígbà gbogbo",
   "perm.notifications": "Àwọn ìkìlọ̀",
-  "perm.sms": "SMS (ìkìlọ̀ láìsí ọ̀ǹ-ayélujára)",
   "perm.overlay": "Bọ́tìnì tó ń léfòó",
   "perm.accessibility": "Ọ̀nà àbùjá bọ́tìnì ìró",
   "perm.battery": "Má jẹ́ kí fóònù pa Sentri lẹ́yìn",
@@ -54,7 +53,6 @@
   "sos.countdown": "Ìkìlọ̀ ti ránṣẹ́. Láti fagilẹ́: {seconds} ni ó kù.",
   "sos.enter_pin": "Tẹ PIN rẹ láti fagilé",
   "sos.active": "Ìkìlọ̀ ń ṣiṣẹ́. À ń pín ibi tí o wà.",
-  "sos.offline": "Kò sí ọ̀ǹ-ayélujára. Sentri ti fi SMS fi tòọtọ́ fún àwọn olèbàmu rẹ pẹ̀lú ipò rẹ — wón yóò sì gbà ìkìlọ̀ app nígbà tí o bá padà wá báyìí.",
   "sos.responding": "Ẹnìkan ń bọ̀ wá ràn ọ́ lọ́wọ́. Ṣọ́ra.",
   "sos.cancelled": "A ti fagilé ìkìlọ̀.",
   "sos.wrong_pin": "PIN kò tọ̀nà.",
@@ -464,7 +462,7 @@
   "chat.you": "Ìwọ:",
   "chat.sending": "Ó ń dúró…",
   "chat.themes": "Àwọn ìrírí",
-  "chat.free_note": "Irú ìṣẹ̀-ọ̀fẹ́: fón wọn kò nílò data. Bí data bá wà, ó dé lẹ́sẹ̀kẹsẹ̀; tí kò sí, ó lọ gẹ́gẹ́ bí SMS àṣà — pàápàá ti òkèère.",
+  "chat.free_note": "Fi ọ̀rọ̀ ránṣẹ́ sí àwọn olùkàn sí pàjáwìrì fún ọ́ — pẹ̀lú dáàtà lẹ́sẹ̀kẹsẹ̀, nípasẹ̀ fóònù tí ó súnmọ́ nígbà tí dáàtà bá dẹ́kun.",
   "chat.nearby_only": "Ìjírórò Bluetooth/Wi-Fi: kò ní data nínú fọ́nràn méjì tí ó bá súnmọ́.",
   "offline.fix": "Tun se atun bere",
   "chat.edited": "Ti ṣètúnṣe",
@@ -477,5 +475,6 @@
   "chat.record_stop": "Dùró, firánṣẹ́",
   "chat.no_mic": "A nilo ìwé ẹ̀yẹ mìírò fún ohun ifiranṣẹ́",
   "chat.save": "Fipamọ",
-  "chat.cancel": "Fagilé"
+  "chat.cancel": "Fagilé",
+  "sos.offline": "Ayelujara kò sí. Wọ́n ti fi ìkìlọ̀ pàjáwìrì rẹ fún àwọn fóònù tí ó súnmọ́ kí wọ́n fi tó síwájú — ìkìlọ̀ app yóò dé ìgbà tí ayelujara bá padà."
 }

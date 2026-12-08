@@ -27,7 +27,6 @@
   "perm.title": "Mee ka Sentri rụọ ọrụ ọbụna mgbe ekwentị gị mechiri",
   "perm.location": "Ebe ị nọ, mgbe niile",
   "perm.notifications": "Ọkwa",
-  "perm.sms": "SMS (ọkụ na-enweghị ịntanetị)",
   "perm.overlay": "Bọtịnụ na-ese n'elu",
   "perm.accessibility": "Ụzọ mkpirisi bọtịnụ olu",
   "perm.battery": "Ekwela ka ekwentị gbuo Sentri n'azụ",
@@ -54,7 +53,6 @@
   "sos.countdown": "Ezitela ozi ahụ. Kagbuo: {seconds} fọdụrụ.",
   "sos.enter_pin": "Tinye PIN gị ka ịkagbu",
   "sos.active": "Ọkwa na-arụ ọrụ. Anyị na-ekekọrịta ebe ị nọ.",
-  "sos.offline": "Ọ nweghị ịntanetị. Sentri ezila ndị kọntaktị gị ozi SMS na ebe ị nọ — ha ga-anụkwa oku ngwa ngwa mgbe ị laghachi n'ịntanetị.",
   "sos.responding": "Onye na-abịa inyere gị aka. Echekwaa onwe gị.",
   "sos.cancelled": "Akagbuola ọkwa.",
   "sos.wrong_pin": "PIN adịghị mma.",
@@ -464,7 +462,7 @@
   "chat.you": "Gị:",
   "chat.sending": "Na-eche…",
   "chat.themes": "Ọdịdị",
-  "chat.free_note": "Dika ụdị efu: ekwentị ha anachọ data. Na data ọ na-abịa ozugbo; enweghị data ọ na-aga dị SMS nkịtị — ọbụna mba ọzọ.",
+  "chat.free_note": "Ziịa ndị ikpe mberede gị n’efu — ozugbo na data, mgbe data gbajiri site na ekwentị ndị dị nso.",
   "chat.nearby_only": "Nkwurịta Bluetooth/Wi-Fi: enweghị data achọrọ na ekwentị ọ bụla mgbe ị dị nso.",
   "offline.fix": "Dozie & kwado",
   "chat.edited": "Edozighị",
@@ -477,5 +475,6 @@
   "chat.record_stop": "Kwụọ zipu",
   "chat.no_mic": "Ikwe maka ndekọ olu dị mkpa",
   "chat.save": "Zọpụta",
-  "chat.cancel": "Kagbuo"
+  "chat.cancel": "Kagbuo",
+  "sos.offline": "Enweghị intanet. E nyela ihe mberede gị n’aka ekwentị ndị dị nso ka ha buru ya gaa n’ihu — ọkpụkpọ ahụ ga-apụ mgbe intanet laghachiri."
 }

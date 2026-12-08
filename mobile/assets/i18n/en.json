@@ -53,7 +53,6 @@
   "sos.countdown": "Contacts alerted. To cancel: {seconds} left.",
   "sos.enter_pin": "Enter your PIN to cancel",
   "sos.active": "Alert is active. Your location is being shared.",
-  "sos.offline": "No internet. Sentri texted your contacts by SMS with your location — they'll also get the app alert the moment you're back online.",
   "sos.responding": "A contact is responding. Stay safe.",
   "sos.cancelled": "Alert cancelled.",
   "sos.wrong_pin": "Wrong PIN.",
@@ -429,7 +428,6 @@
   "intro.2.body": "Your live location opens the moment you need help.",
   "intro.3.title": "Safety stays free",
   "intro.3.body": "SOS, alarms and hospital lookup never move behind a paywall.",
-  "perm.sms": "SMS (offline alerts)",
   "offline.card": "Offline messages",
   "offline.card_sub": "Send and receive with nearby phones - no data needed.",
   "offline.title": "Offline messages",
@@ -464,7 +462,7 @@
   "chat.you": "You:",
   "chat.sending": "Waiting…",
   "chat.themes": "Themes",
-  "chat.free_note": "Like Free Mode: their phone needs no data. With data it arrives at once; without data it goes as a normal SMS — even international.",
+  "chat.free_note": "Message your emergency contacts free — instant with data, and over the nearby mesh when the data is down.",
   "chat.nearby_only": "Bluetooth/Wi-Fi chat: no data needed on either phone while you are close.",
   "offline.fix": "Fix & restart",
   "chat.edited": "Edited",
@@ -477,5 +475,6 @@
   "chat.record_stop": "Stop and send",
   "chat.no_mic": "Microphone access is needed for voice notes",
   "chat.save": "Save",
-  "chat.cancel": "Cancel"
+  "chat.cancel": "Cancel",
+  "sos.offline": "No internet. Your emergency has been handed to nearby phones to carry forward — and the app alert goes out the moment you are back online."
 }
