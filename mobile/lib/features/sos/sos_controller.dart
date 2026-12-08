@@ -154,8 +154,6 @@ class SosController extends ChangeNotifier {
     _lastGeo = null;
     _windowEndsAt = timers.now().add(config.cancelWindow);
     _windowTimer = timers.once(config.cancelWindow, () => _onWindowEnd(epoch));
-    _smsSent = false;
-    _smsGeo = null;
     unawaited(_savePending());
     notifyListeners();
     _startFuture = _startServer(epoch);
