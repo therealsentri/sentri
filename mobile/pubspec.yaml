@@ -35,7 +35,7 @@ dependencies:
   image_picker: ^1.1.2
   # v88: photos and voice notes ride the chat messages
   path_provider: ^2.1.5
-  record: ^5.1.2
+  record: 5.1.2
   # v42: Add contact picks numbers from the phone's own saved contacts
   # (READ_CONTACTS asked in the sheet, one tap fills the phone field).
   # v42: 1.1.9 (exact) ships with a broken android namespace
