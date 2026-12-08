@@ -285,21 +285,6 @@ void main() {
     expect(mesh.messages.every((x) => x.status != OfflineDelivery.delivered), isTrue);
     await mesh.stop();
   });
-}
-
-class _CapturingSatellite implements SatelliteProvider {
-  final List<OfflineMessage> transmitted = [];
-  @override
-  String get name => 'Fake satellite';
-  @override
-  bool get isAvailable => true;
-  @override
-  Future<bool> transmit(OfflineMessage message) async {
-    transmitted.add(message);
-    return true;
-  }
-  @override
-  Stream<OfflineMessage> get incoming => const Stream.empty();
 
   test('v89 social relay: the message crosses a stranger silently; only the destined phone opens it and the ack walks back', () async {
     final hub = MeshHub();
@@ -326,8 +311,8 @@ class _CapturingSatellite implements SatelliteProvider {
     expect(midNotifications, isEmpty);
     // The destined phone: opened it like a normal incoming chat.
     expect(chidiNotifications.single.body, 'hi from Ada');
-    // An honest check has ~1 small gap left: the ack crossed the whole chain
-    // back to Ada with the CHAT's id (the relay hop's transport id is noise).
+    // The honest check: the ack crossed the whole chain back to Ada with the
+    // CHAT's own id (the relay hop's transport id is transport noise).
     expect(deliveredIds, contains('chat-1'));
     await ada.stop();
     await mid.stop();
@@ -361,4 +346,19 @@ class _CapturingSatellite implements SatelliteProvider {
     await _settle();
     expect(notes, isEmpty); // B did not open it, did not ack it - just carried it
   });
+}
+
+class _CapturingSatellite implements SatelliteProvider {
+  final List<OfflineMessage> transmitted = [];
+  @override
+  String get name => 'Fake satellite';
+  @override
+  bool get isAvailable => true;
+  @override
+  Future<bool> transmit(OfflineMessage message) async {
+    transmitted.add(message);
+    return true;
+  }
+  @override
+  Stream<OfflineMessage> get incoming => const Stream.empty();
 }
