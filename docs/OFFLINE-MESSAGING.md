@@ -78,3 +78,23 @@ Automatic Bluetooth ↔ Wi-Fi Direct switching, actual radio range, and real mul
 7. Restore data: confirm the app inbox refreshes as usual.
 
 Satellite needs a paired gateway: build or obtain a MeshSat-style node (Iridium SBD), pair it, and confirm queued messages go out on the next pass.
+
+## v89: the social relay - phones as a free human chain
+
+When a chat message cannot touch the server and SMS is not wanted or available,
+it crosses the social relay: nearby phones carry it hop by hop (up to 7, like
+the BitChat-style design) WHILE DENYING THEMSELVES. A phone in the middle:
+
+- notifies nobody, opens nothing, acknowledges nothing;
+- simply re-broadcasts the message onward, routing by recipient phone hash;
+- retries when the chain reconnects (a person walks into range later).
+
+Only the phone whose hash matches "the person this is for" opens it, shows it
+in the chat, and sends an ack that walks back across the same chain in reverse.
+Only then does the sender's bubble turn delivered (nearby). Emergency SOS
+broadcasts keep the older loud behaviour: every phone in range rings, every
+phone acks.
+
+The chain needs PEOPLE, not network signal - markets, campuses, estates,
+buses. Network signal is irrelevant to this layer; that is what makes it
+free everywhere.

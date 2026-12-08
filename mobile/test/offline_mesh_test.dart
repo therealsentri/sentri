@@ -64,10 +64,11 @@ class FakeRadio implements OfflineTransport {
   }
 }
 
-Future<OfflineMesh> _device(String name, MeshHub hub) async {
+Future<OfflineMesh> _device(String name, MeshHub hub, {String? phoneHash}) async {
   final mesh = OfflineMesh(
     store: OfflineMessageStore(MemoryKeyValueStore()),
     deviceName: name,
+    selfPhoneHash: phoneHash ?? '',
     transports: [FakeRadio(hub, name)],
   );
   await mesh.start();
@@ -283,20 +284,65 @@ void main() {
     expect(mesh.messages.firstWhere((x) => x.id == m.id).status, isNot(OfflineDelivery.delivered));
     expect(mesh.messages.every((x) => x.status != OfflineDelivery.delivered), isTrue);
     await mesh.stop();
-  });
-}
+  
+  test('v89 social relay: the message crosses a stranger silently; only the destined phone opens it and the ack walks back', () async {
+    final hub = MeshHub();
+    final ada = await _device('Ada', hub, phoneHash: 'hashada000000000');
+    final mid = await _device('Mid', hub);
+    final chidi = await _device('Chidi', hub, phoneHash: 'hashchidi0000000');
+    // Ada hears Mid, Mid hears Chidi — Ada and Chidi cannot see each other.
+    hub.canHear = (from, to) {
+      final pair = {from, to};
+      return pair.contains('Mid');
+    };
+    final midNotifications = <OfflineMessage>[];
+    mid.onIncomingMessage = midNotifications.add;
+    final chidiNotifications = <OfflineMessage>[];
+    chidi.onIncomingMessage = chidiNotifications.add;
+    final deliveredIds = <String>[];
+    ada.onDelivered = deliveredIds.add;
 
-class _CapturingSatellite implements SatelliteProvider {
-  final List<OfflineMessage> transmitted = [];
-  @override
-  String get name => 'Fake satellite';
-  @override
-  bool get isAvailable => true;
-  @override
-  Future<bool> transmit(OfflineMessage message) async {
-    transmitted.add(message);
-    return true;
-  }
-  @override
-  Stream<OfflineMessage> get incoming => const Stream.empty();
+    final ok = await ada.sendDirect('Chidi', body: 'hi from Ada', messageId: 'chat-1', recipientPhoneHash: 'hashchidi0000000');
+    expect(ok, isTrue);
+    await _settle();
+
+    // The phone in the middle: silent — no notification, no open, no ack.
+    expect(midNotifications, isEmpty);
+    // The destined phone: opened it like a normal incoming chat.
+    expect(chidiNotifications.single.body, 'hi from Ada');
+    // And the honest ✓✓ crossed the whole chain back to Ada, with the
+    // CHAT's own id (not the relay hop's transport id).
+    expect(deliveredIds, contains('chat-1'));
+    await ada.stop();
+    await mid.stop();
+    await chidi.stop();
+  });
+
+  test('v89 the relay copy carries the routing hashes across every hop', () async {
+    final m = OfflineMessage(
+      id: 'x', body: 'b', createdAt: DateTime.now(), kind: 'text',
+      sender: 'Ada', recipient: 'Chidi', thread: 'Chidi',
+      senderPhoneHash: 'hashada000000000', recipientPhoneHash: 'hashchidi0000000',
+    );
+    // Status updates (sent → delivered) must never lose the routing hashes.
+    final updated = m.copyWith(status: OfflineDelivery.delivered);
+    expect(updated.senderPhoneHash, 'hashada000000000');
+    expect(updated.recipientPhoneHash, 'hashchidi0000000');
+    // And the wire keeps them end to end.
+    final back = OfflineMessage.fromJson(updated.toJson());
+    expect(back.recipientPhoneHash, 'hashchidi0000000');
+    expect(back.senderPhoneHash, 'hashada000000000');
+  });
+
+  test('v89 an unrouteable directed message is carried but NEVER opened or acked by strangers', () async {
+    final hub = MeshHub();
+    final a = await _device('A', hub);
+    final b = await _device('B', hub, phoneHash: 'hashbb000000000');
+    final notes = <OfflineMessage>[];
+    b.onIncomingMessage = notes.add;
+    final ok = await a.sendDirect('B', body: 'not for you', messageId: 'chat-9', recipientPhoneHash: 'hashnobody000000');
+    expect(ok, isTrue);
+    await _settle();
+    expect(notes, isEmpty); // B did not open it and did not ack it
+  });
 }

@@ -168,6 +168,12 @@ class AppServices {
     final offline = OfflineMesh(
       store: OfflineMessageStore(store),
       deviceName: 'Sentri ${session.userId == null ? 'phone' : session.userId!.substring(0, 4)}',
+      // v89: my own phone hash, so the relay knows which chain messages are
+      // mine to open, answer and ack — and which are just passing through.
+      selfPhoneHash: () {
+        final p = normalizePhone(settings.lastPhone);
+        return p == null ? '' : phoneHash(p);
+      }(),
       transports: <OfflineTransport>[NearbyTransport(), BleMeshTransport(), UdpLanTransport(), MeshtasticTransport(), SatelliteTransport()],
       // BitChat relays up to 7 hops; match that, so a chains of phones truly
       // extends the reach.

@@ -33,7 +33,14 @@ class OfflineMesh extends ChangeNotifier {
 
   /// Called with every message that arrives over any transport, so the shell can
   /// post a notification the way other messaging apps do when the app is not open.
+  /// v89: ONLY for messages addressed to THIS phone — a transit phone carrying
+  /// a stranger's message says nothing and notifies nobody.
   void Function(OfflineMessage message)? onIncomingMessage;
+
+  /// v89: fires when a mesh ACK genuinely travels back over the chain and
+  /// reaches this phone — the honest moment a chat bubble turns ✓✓ (nearby).
+  /// The argument is the id the sender put on the message (the chat outbox id).
+  void Function(String messageId)? onDelivered;
   List<OfflineTransport> _transports; // replaceable at runtime (tests, settings)
   final List<OfflineMessage> messages = <OfflineMessage>[];
   final List<String> peers = <String>[];
@@ -148,7 +155,13 @@ class OfflineMesh extends ChangeNotifier {
   }
 
   /// Creates a message, remembers it, and tries every transport in order.
-  Future<OfflineMessage> send(String body, {String kind = 'text', String recipient = '', String thread = 'broadcast'}) async {
+  Future<OfflineMessage> send(
+    String body, {
+    String kind = 'text',
+    String recipient = '',
+    String thread = 'broadcast',
+    String recipientPhoneHash = '',
+  }) async {
     final m = OfflineMessage(
       id: '${deviceName}-${DateTime.now().microsecondsSinceEpoch}',
       body: body.trim(),
@@ -158,6 +171,7 @@ class OfflineMesh extends ChangeNotifier {
       recipient: recipient,
       thread: thread,
       senderPhoneHash: selfPhoneHash.isEmpty ? null : selfPhoneHash,
+      recipientPhoneHash: recipientPhoneHash.isEmpty ? null : recipientPhoneHash,
     );
     messages.insert(0, m);
     _seen.add(m.id);
@@ -187,11 +201,14 @@ class OfflineMesh extends ChangeNotifier {
   /// v85: sends a text straight to ONE nearby device (used by the chat with
   /// emergency contacts). True only when the mesh genuinely accepted it —
   /// the honest counterpart of a server handover.
-  Future<bool> sendDirect(String deviceName, String body) async {
+  /// v89: the message now carries the RECIPIENT's phone hash, so every phone
+  /// in the chain can route it — and phones between here and there carry it
+  /// SILENTLY (no notification, no ack) until it truly reaches the person.
+  Future<bool> sendDirect(String deviceName, {required String body, String? messageId, String? recipientPhoneHash}) async {
     final text = body.trim();
     if (text.isEmpty) return false;
     final m = OfflineMessage(
-      id: '${deviceName.hashCode.abs()}-${DateTime.now().millisecondsSinceEpoch}',
+      id: messageId ?? '${deviceName.hashCode.abs()}-${DateTime.now().millisecondsSinceEpoch}',
       body: text,
       createdAt: DateTime.now(),
       kind: 'text',
@@ -199,6 +216,7 @@ class OfflineMesh extends ChangeNotifier {
       recipient: deviceName,
       thread: deviceName,
       senderPhoneHash: selfPhoneHash.isEmpty ? null : selfPhoneHash,
+      recipientPhoneHash: (recipientPhoneHash == null || recipientPhoneHash.isEmpty) ? null : recipientPhoneHash,
     );
     bool ok = false;
     for (final t in _transports) {
@@ -220,10 +238,24 @@ class OfflineMesh extends ChangeNotifier {
     if (i < 0) return;
     // A nearby device can acknowledge before the send call returns. Do not let
     // that late "sent" confirmation overwrite a real "delivered" receipt.
-    if (next.status == OfflineDelivery.sent && messages[i].status != OfflineDelivery.queued) return;
+    if (next.status == OfflineDelivery.sent && messages[i].status == OfflineDelivery.delivered) return;
     messages[i] = next;
     notifyListeners();
     unawaited(_persist());
+  }
+
+  /// Is this message addressed to THIS phone? v89: either the recipient's
+  /// phone hash matches mine, or it names this device, or it is a broadcast
+  /// (no recipient) — which is how emergency alerts travel.
+  ///
+  /// When the message CARRIES a recipient hash, the hash decides — the name
+  /// field is display text and two phones could share a similar name. Only a
+  /// legacy (v85, hashless) directed message falls back to name matching.
+  bool _isForMe(OfflineMessage m) {
+    if (m.recipient.isEmpty) return true; // broadcast: everyone's business
+    final rh = m.recipientPhoneHash;
+    if (rh != null && rh.isNotEmpty) return selfPhoneHash.isNotEmpty && rh == selfPhoneHash;
+    return m.recipient == deviceName;
   }
 
   Future<void> _received(OfflineMessage wire) async {
@@ -233,7 +265,37 @@ class OfflineMesh extends ChangeNotifier {
     if (_seen.contains(key)) return;
     _seen.add(key);
     _seen.add(wire.id);
-    onIncomingMessage?.call(wire);
+
+    final forMe = _isForMe(wire);
+
+    // ---- transit: carry the chain silently ----
+    if (!forMe) {
+      if (wire.hops < maxHops) {
+        final relay = OfflineMessage(
+          id: '${wire.id}-h${wire.hops + 1}',
+          body: wire.body,
+          createdAt: wire.createdAt,
+          kind: wire.kind,
+          sender: wire.sender,
+          recipient: wire.recipient,
+          thread: wire.thread.isEmpty ? (wire.sender.isEmpty ? 'broadcast' : wire.sender) : wire.thread,
+          origin: key,
+          status: OfflineDelivery.relayed,
+          hops: wire.hops + 1,
+          // v89: the routing hashes ride every hop, or the chain breaks.
+          senderPhoneHash: wire.senderPhoneHash,
+          recipientPhoneHash: wire.recipientPhoneHash,
+        );
+        messages.insert(0, relay);
+        _seen.add(relay.id);
+        unawaited(_persist());
+        notifyListeners();
+        unawaited(_trySend(relay));
+      }
+      return; // transit phones never notify and never ack
+    }
+
+    // ---- addressed to me (or broadcast) ----
     if (wire.isAck) {
       final i = messages.indexWhere((m) => m.id == wire.recipient);
       if (i >= 0) {
@@ -242,30 +304,15 @@ class OfflineMesh extends ChangeNotifier {
         notifyListeners();
         unawaited(_persist());
       }
+      // v89: the chat learns the honest ✓✓ — bubble flips to delivered.
+      if (wire.recipient.isNotEmpty) onDelivered?.call(wire.recipient);
       return;
     }
-    // An incoming message is always acknowledged, so the sender knows it
-    // actually arrived rather than guessing from a missing error.
-    await send('', kind: 'ack', recipient: wire.id);
-    if (wire.hops < maxHops) {
-      final relay = OfflineMessage(
-        id: '${wire.id}-h${wire.hops + 1}',
-        body: wire.body,
-        createdAt: wire.createdAt,
-        kind: wire.kind,
-        sender: wire.sender,
-        recipient: wire.recipient,
-        thread: wire.thread.isEmpty ? (wire.sender.isEmpty ? 'broadcast' : wire.sender) : wire.thread,
-        origin: key,
-        status: OfflineDelivery.relayed,
-        hops: wire.hops + 1,
-      );
-      messages.insert(0, relay);
-      _seen.add(relay.id);
-      unawaited(_persist());
-      notifyListeners();
-      unawaited(_trySend(relay));
-    }
+    onIncomingMessage?.call(wire);
+    // The FINAL recipient acknowledges — and the ack is ROUTED BACK to the
+    // sender's own phone hash, so it can cross the same chain in reverse.
+    // It names the ORIGINAL id (the relay hop's own id is transport noise).
+    await send('', kind: 'ack', recipient: key, recipientPhoneHash: wire.senderPhoneHash ?? '');
   }
 
   /// Retries everything still queued. Called on reconnect and when a device
@@ -274,8 +321,11 @@ class OfflineMesh extends ChangeNotifier {
 
   Future<void> _flush() async {
     for (final m in List<OfflineMessage>.from(messages)) {
-      if (m.settled || m.isAck) continue;
-      if (m.status == OfflineDelivery.sent) continue; // already handed over, waiting for an ack
+      if (m.isAck) continue;
+      if (m.status == OfflineDelivery.sent || m.status == OfflineDelivery.delivered) continue;
+      // Directed relays keep trying — the chain may connect later. Broadcast
+      // relays fire ONCE (an SOS must not be shouted by every phone forever).
+      if (m.status == OfflineDelivery.relayed && m.recipient.isEmpty) continue;
       await _trySend(m);
     }
   }

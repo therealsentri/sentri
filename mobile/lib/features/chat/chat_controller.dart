@@ -161,6 +161,9 @@ class ChatController extends ChangeNotifier {
       shellHook?.call(m);
       _meshIncoming(m);
     };
+    // v89: when the mesh ACK genuinely comes back over the chain of phones,
+    // the bubble turns ✓✓ — the honest nearby-delivered moment.
+    offline?.onDelivered = (id) => _meshDelivered(id);
   }
 
   final SentriApi api;
@@ -548,15 +551,19 @@ class ChatController extends ChangeNotifier {
     }
 
     // Rail 3: the nearby direct radio (both phones with NO data at all).
+    // v89: the message now carries the CONTACT's phone hash, so any chain of
+    // phones between here and there can carry it SILENTLY until it reaches
+    // that person. The first tick is earned when a phone takes the message;
+    // ✓✓ comes only when their ack genuinely travels back over the chain.
     final mesh = offline;
     if (mesh != null && mesh.hasTransport) {
-      final ok = await mesh.sendDirect(thread.nearbyOnly ? thread.key : thread.title, m.body);
+      final target = thread.nearbyOnly ? thread.key : thread.title;
+      final targetHash = thread.phone.isEmpty ? '' : phoneHash(thread.phone);
+      final ok = await mesh.sendDirect(target, body: m.body, messageId: m.id, recipientPhoneHash: targetHash);
       if (ok) {
-        m.delivered = true;
-        m.nearby = true;
         notifyListeners();
         unawaited(_persistLocal());
-        return 'delivered';
+        return 'sent';
       }
     }
 
@@ -642,6 +649,24 @@ class ChatController extends ChangeNotifier {
   /// Test hook: runs a raw mesh-shaped message through the exact route an
   /// incoming radio transmission takes.
   void injectMeshMessageForTest(dynamic message) => _meshIncoming(message);
+
+  /// v89: a mesh ack reached me for one of MY messages — the honest ✓✓.
+  void _meshDelivered(String messageId) {
+    if (messageId.isEmpty) return;
+    try {
+      for (final t in threads.values) {
+        for (final m in t.messages) {
+          if (m.mine && m.id == messageId && !m.delivered) {
+            m.delivered = true;
+            m.nearby = true; // it travelled over the phones' own radio
+            notifyListeners();
+            unawaited(_persistLocal());
+            return;
+          }
+        }
+      }
+    } catch (_) {}
+  }
 
   // ------------------------------------------------------------- sync
 

@@ -34,6 +34,12 @@ class OfflineMessage {
     /// A hash, not the number itself: a passer-by sniffing Bluetooth learns
     /// nothing. Null on older relays; those show as unverifiable nearby.
     this.senderPhoneHash,
+
+    /// v89: hash of the RECIPIENT's phone number. This is what makes the mesh
+    /// a true social relay: every phone in the chain can tell whether the
+    /// message is FOR IT (my hash matches → open, answer, ack) or merely IN
+    /// TRANSIT (relay it onward, say nothing, notify nobody).
+    this.recipientPhoneHash,
   });
 
   final String id;
@@ -54,6 +60,7 @@ class OfflineMessage {
   final int hops;
   final DateTime? ackAt;
   final String? senderPhoneHash;
+  final String? recipientPhoneHash;
 
   bool get isAck => kind == 'ack';
   bool get isEmergency => kind == 'sos';
@@ -76,6 +83,10 @@ class OfflineMessage {
         status: status ?? this.status,
         hops: hops ?? this.hops,
         ackAt: ackAt ?? this.ackAt,
+        // v89: the routing hashes must survive status updates (a bug where the
+        // sender hash was lost on rebinding is exactly what this fixes).
+        senderPhoneHash: senderPhoneHash,
+        recipientPhoneHash: recipientPhoneHash,
       );
 
   Map<String, dynamic> toJson() => {
@@ -91,6 +102,7 @@ class OfflineMessage {
         'hops': hops,
         if (ackAt != null) 'ackAt': ackAt!.toIso8601String(),
         if (senderPhoneHash != null) 'ph': senderPhoneHash,
+        if (recipientPhoneHash != null) 'rh': recipientPhoneHash,
       };
 
   factory OfflineMessage.fromJson(Map<String, dynamic> j) => OfflineMessage(
@@ -109,6 +121,7 @@ class OfflineMessage {
         hops: (j['hops'] as num?)?.toInt() ?? 0,
         ackAt: j['ackAt'] == null ? null : DateTime.tryParse(j['ackAt'] as String),
         senderPhoneHash: j['ph'] as String?,
+        recipientPhoneHash: j['rh'] as String?,
       );
 
   /// The payload sent between devices. `v` lets a future version refuse an
