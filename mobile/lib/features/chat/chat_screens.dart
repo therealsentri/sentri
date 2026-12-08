@@ -262,7 +262,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                       final m = widget.thread.messages[widget.thread.messages.length - 1 - i];
                       return GestureDetector(
                         onLongPress: m.mine && m.mediaMime == null ? () => _editMessage(m) : null,
-                        child: _Bubble(message: m, chat: widget.chat, i18n: widget.i18n),
+                        child: _Bubble(message: m, chat: widget.chat, theme: _theme, i18n: widget.i18n),
                       );
                     },
                   ),
@@ -474,10 +474,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 /// One bubble. Mine wears the conversation theme's gradient; theirs is the
 /// calm surface colour. The ticks under my bubbles are earned, never assumed.
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.chat, required this.i18n});
+  const _Bubble({required this.message, required this.chat, required this.theme, required this.i18n});
 
   final ChatMessage message;
   final ChatController chat;
+  final ChatThemeOption theme;
   final I18n i18n;
 
   @override
@@ -522,7 +523,7 @@ class _Bubble extends StatelessWidget {
           bottomLeft: Radius.circular(mine ? 18 : 5),
           bottomRight: Radius.circular(mine ? 5 : 18),
         ),
-        gradient: mine ? LinearGradient(colors: [_theme.mine.first, darken(_theme.mine.last)]) : LinearGradient(colors: _theme.theirs),
+        gradient: mine ? LinearGradient(colors: [theme.mine.first, darken(theme.mine.last)]) : LinearGradient(colors: theme.theirs),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: content),
     );
