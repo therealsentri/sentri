@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -151,7 +152,7 @@ class ChatThread {
 ///  3. Nothing invents a delivery. A message that could not leave shows
 ///     "waiting" and goes out on the next refresh or when a radio comes back.
 class ChatController extends ChangeNotifier {
-  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = '', this.sendSms}) {
+  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = '', this.sendSms, this.voiceStart, this.voiceStop}) {
     // COMPOSE, never overwrite: the shell already hangs the lock-screen
     // notification on this callback. The chat adds the conversation routing
     // to the SAME hook so both keep working.
@@ -171,6 +172,35 @@ class ChatController extends ChangeNotifier {
   /// only mechanism that truly needs no data on either phone (and it works
   /// across countries). Injected so tests can stub it.
   final Future<int> Function(List<String> numbers, String body)? sendSms;
+
+  /// v88: voice notes through the phone's MIC (native MediaRecorder). Both
+  /// return the recording file's path; null means "cannot right now".
+  final Future<String?> Function()? voiceStart;
+  final Future<String?> Function()? voiceStop;
+
+  /// Starts recording a voice note. False honestly means "no mic right now".
+  Future<bool> startVoice() async {
+    final f = voiceStart;
+    if (f == null) return false;
+    return await f() != null;
+  }
+
+  /// Stops and returns the finished voice note's bytes (null = nothing came).
+  Future<List<int>?> stopVoice() async {
+    final f = voiceStop;
+    if (f == null) return null;
+    try {
+      final path = await f();
+      if (path == null || path.isEmpty) return null;
+      final file = File(path);
+      if (!await file.exists()) return null;
+      final bytes = await file.readAsBytes();
+      await file.delete();
+      return bytes.isEmpty ? null : bytes;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// This phone's own sender display name, so inbound mesh messages can be
   /// told apart from outbound ones (the mesh fills sender with deviceName).

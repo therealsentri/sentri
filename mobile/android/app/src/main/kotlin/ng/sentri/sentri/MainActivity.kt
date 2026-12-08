@@ -85,6 +85,11 @@ class MainActivity : FlutterFragmentActivity() {
                         val body = call.argument<String>("body") ?: ""
                         result.success(if (numbers.isEmpty() || body.isEmpty()) 0 else runCatching { sendSmsAll(numbers, body) }.getOrDefault(0))
                     }
+                    // v88: chat voice notes — MediaRecorder straight to the cache
+                    // dir as an m4a/AAC file. Start returns the path (null when the
+                    // mic is busy); stop returns the path of the finished file.
+                    "startVoiceNote" -> result.success(try { startVoiceRecorder() } catch (_: Throwable) { null })
+                    "stopVoiceNote" -> result.success(try { stopVoiceRecorder() } catch (_: Throwable) { null })
                     // Why the process died last time — this is the one record that
                     // survives even a SIGNAL crash (SIGSEGV/SIGABRT in native code),
                     // which no uncaught-exception handler can ever see.
@@ -99,6 +104,48 @@ class MainActivity : FlutterFragmentActivity() {
 
     /** The engine outlives the screen: it keeps the alert and the location share running. */
     override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    // ----- v88: chat voice notes (one recording at a time, app-lifetime) -----
+    private var voiceRecorder: android.media.MediaRecorder? = null
+    private var voicePath: String? = null
+
+    private fun startVoiceRecorder(): String? {
+        if (voiceRecorder != null) return null
+        val f = java.io.File(applicationContext.cacheDir, "sentri-voice-${System.currentTimeMillis()}.m4a")
+        val r = if (Build.VERSION.SDK_INT >= 31) {
+            android.media.MediaRecorder(applicationContext)
+        } else {
+            @Suppress("DEPRECATION") android.media.MediaRecorder()
+        }
+        r.setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+        r.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
+        r.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
+        r.setAudioSamplingRate(44100)
+        r.setAudioEncodingBitRate(64000)
+        r.setOutputFile(f.absolutePath)
+        r.prepare()
+        r.start()
+        voiceRecorder = r
+        voicePath = f.absolutePath
+        return f.absolutePath
+    }
+
+    private fun stopVoiceRecorder(): String? {
+        val path = voicePath
+        val r = voiceRecorder
+        voiceRecorder = null
+        voicePath = null
+        if (r == null || path == null) return null
+        return try {
+            r.stop()
+            path
+        } catch (_: Throwable) {
+            java.io.File(path).delete()
+            null
+        } finally {
+            try { r.release() } catch (_: Throwable) {}
+        }
+    }
 
     /** Sends [body] to every number, splitting long texts as the network prefers. */
     private fun sendSmsAll(numbers: List<String>, body: String): Int {

@@ -1,10 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:record/record.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/i18n/i18n.dart';
@@ -199,15 +196,12 @@ class ChatConversationScreen extends StatefulWidget {
 class _ChatConversationScreenState extends State<ChatConversationScreen> {
   final _input = TextEditingController();
   final _focus = FocusNode();
-  final _recorder = AudioRecorder();
   bool _recording = false;
-  String? _recordingPath;
 
   @override
   void dispose() {
     _input.dispose();
     _focus.dispose();
-    unawaited(_recorder.dispose());
     super.dispose();
   }
 
@@ -373,37 +367,28 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     unawaited(widget.chat.sendMedia(widget.thread, bytes: bytes, mime: 'image/jpeg'));
   }
 
-  /// v88: voice notes. One tap starts, the next tap stops and sends. The audio
-  /// lands as an m4a file in the cache directory and rides the server rail.
+  /// v88: voice notes. One tap records through the phone's own microphone
+  /// (MediaRecorder on the native side); the next tap stops and sends. If the
+  /// mic cannot start, the user is told — nothing pretends to record.
   Future<void> _toggleRecord() async {
     if (_recording) {
       _recording = false;
       setState(() {});
-      final path = await _recorder.stop();
-      if (path == null) return;
-      final f = File(path);
-      if (!await f.exists()) return;
-      final bytes = await f.readAsBytes();
-      if (bytes.isEmpty) return;
-      await f.delete();
+      final bytes = await widget.chat.stopVoice();
+      if (bytes == null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.i18n.t('chat.no_mic'))));
+        return;
+      }
       unawaited(widget.chat.sendMedia(widget.thread, bytes: bytes, mime: 'audio/mp4'));
       return;
     }
-    try {
-      if (!await _recorder.hasPermission()) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.i18n.t('chat.no_mic'))));
-        return;
-      }
-      final dir = await getTemporaryDirectory();
-      _recordingPath = '${dir.path}/sentri-voice-${DateTime.now().millisecondsSinceEpoch}.m4a';
-      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, sampleRate: 44100, numChannels: 1, bitRate: 64000), path: _recordingPath!);
-      _recording = true;
-      if (mounted) setState(() {});
-    } catch (_) {
-      _recording = false;
-      if (mounted) setState(() {});
+    final ok = await widget.chat.startVoice();
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.i18n.t('chat.no_mic'))));
+      return;
     }
+    _recording = ok;
+    if (mounted) setState(() {});
   }
 
   Future<void> _editMessage(ChatMessage m) async {

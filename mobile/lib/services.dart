@@ -131,6 +131,9 @@ class AppServices {
     // v88: when the server cannot be reached, a text message goes out as a
     // plain SMS through the SIM — the real no-data rail, short or international.
     sendSms: (numbers, body) => bridge.sendSms(numbers, body),
+    // v88: voice notes record through the phone's own mic (MediaRecorder).
+    voiceStart: () => bridge.startVoiceNote(),
+    voiceStop: () => bridge.stopVoiceNote(),
   );
 
   static Future<AppServices> create() async {

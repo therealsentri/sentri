@@ -98,6 +98,16 @@ abstract class NativeBridge {
   /// Texts every number through the mobile network (no internet). Returns how
   /// many messages actually left the phone — 0 when SEND_SMS was refused.
   Future<int> sendSms(List<String> numbers, String body);
+
+  /// v88 voice notes: MediaRecorder on the phone, writing an m4a into the
+  /// app's cache dir. Concrete (not abstract) so test doubles need no stub:
+  /// the default honestly reports "unsupported" and the chat shows a note.
+  /// Returns the recording path, or null when the mic is busy/unavailable.
+  Future<String?> startVoiceNote() async => null;
+
+  /// Stops the recording and returns the file's path (the bytes are read from
+  /// it), or null when nothing was recorded.
+  Future<String?> stopVoiceNote() async => null;
 }
 
 class MethodChannelBridge implements NativeBridge {
@@ -154,6 +164,12 @@ class MethodChannelBridge implements NativeBridge {
   @override
   Future<int> sendSms(List<String> numbers, String body) async =>
       await _ch.invokeMethod<int>('sendSms', {'numbers': numbers, 'body': body}) ?? 0;
+
+  @override
+  Future<String?> startVoiceNote() async => _ch.invokeMethod<String>('startVoiceNote');
+
+  @override
+  Future<String?> stopVoiceNote() async => _ch.invokeMethod<String>('stopVoiceNote');
 
   @override
   Future<List<Map<String, dynamic>>> exitInfo() async {
