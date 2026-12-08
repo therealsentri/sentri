@@ -99,12 +99,12 @@ jobs:
           # name so the two can never be confused again.
           flutter build apk --release --obfuscate --split-debug-info=build/symbols-free --target-platform android-arm,android-arm64 $DEFINE --dart-define=SENTRI_FREE_BUILD=true 2>&1 | tee "$GITHUB_WORKSPACE/build-free.log"
           FREE_APK=$(ls build/app/outputs/flutter-apk/*release*.apk | head -1)
-          cp "$FREE_APK" /tmp/sentri-v84-VIC-FREE.apk
+          cp "$FREE_APK" /tmp/sentri-free.apk
           rm -f build/app/outputs/flutter-apk/*release*.apk
           flutter build apk --release --obfuscate --split-debug-info=build/symbols-paid --target-platform android-arm,android-arm64 $DEFINE 2>&1 | tee "$GITHUB_WORKSPACE/build-paid.log"
           PAID_APK=$(ls build/app/outputs/flutter-apk/*release*.apk | head -1)
-          cp "$PAID_APK" /tmp/sentri-v84-VIC-PAID.apk
-          cp /tmp/sentri-v84-VIC-FREE.apk /tmp/sentri-v84-VIC-PAID.apk build/app/outputs/flutter-apk/
+          cp "$PAID_APK" /tmp/Sentri.Apk
+          cp /tmp/sentri-free.apk /tmp/Sentri.Apk build/app/outputs/flutter-apk/
 
       - name: Upload APK
         if: success()
@@ -121,17 +121,14 @@ jobs:
         run: |
           set -e
           RID=$(gh api repos/therealsentri/sentri/releases/latest --jq .id)
-          for NAME in sentri-latest.apk sentri-VIC-FREE.apk sentri-VIC-PAID.apk; do
+          for NAME in sentri-latest.apk sentri-free.apk Sentri.Apk; do
             OLD=$(gh api "repos/therealsentri/sentri/releases/$RID/assets" --jq ".[] | select(.name==\"$NAME\") | .id")
             if [ -n "$OLD" ]; then gh api -X DELETE "repos/therealsentri/sentri/releases/assets/$OLD"; fi
           done
           curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
-            --data-binary @/tmp/sentri-v84-VIC-FREE.apk \
-            "https://uploads.github.com/repos/therealsentri/sentri/releases/$RID/assets?name=sentri-VIC-FREE.apk" >/dev/null
-          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
-            --data-binary @/tmp/sentri-v84-VIC-PAID.apk \
-            "https://uploads.github.com/repos/therealsentri/sentri/releases/$RID/assets?name=sentri-VIC-PAID.apk" >/dev/null
-          echo "Published FREE and PAID APKs"
+            --data-binary @/tmp/Sentri.Apk \
+            "https://uploads.github.com/repos/therealsentri/sentri/releases/$RID/assets?name=Sentri.Apk" >/dev/null
+          echo "Published the app: Sentri.Apk"
 
       - name: Refresh website update metadata
         if: success()
@@ -141,7 +138,7 @@ jobs:
         run: |
           set -e
           RID="$GITHUB_RUN_ID"
-          JSON=$(printf '{"tag_name":"latest","build":"%s","assets":[{"id":"sentri-FREE-%s","name":"sentri-VIC-FREE.apk","browser_download_url":"https://sentri.com.ng/#download"},{"id":"sentri-PAID-%s","name":"sentri-VIC-PAID.apk","browser_download_url":"https://sentri.com.ng/#download"}]}' "$RID" "$RID" "$RID")
+          JSON=$(printf '{"tag_name":"latest","build":"%s","assets":[{"id":"app-%s","name":"Sentri.Apk","browser_download_url":"https://sentri.com.ng/#download"}]}' "$RID" "$RID")
           B64=$(printf '%s' "$JSON" | base64 -w0)
           CUR=$(gh api "repos/therealsentri/sentri/contents/releases/latest.json?ref=gh-pages" --jq .sha 2>/dev/null || true)
           if [ -n "$CUR" ]; then
