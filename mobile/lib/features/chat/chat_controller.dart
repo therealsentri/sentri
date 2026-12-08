@@ -536,6 +536,7 @@ class ChatController extends ChangeNotifier {
           unawaited(_persistLocal());
           return 'sent';
         }
+        m.note = 'server did not take the message - retrying';
       } catch (e) {
         // v90: an honest reason beats a mystery tick.
         m.note = _reason(e);
