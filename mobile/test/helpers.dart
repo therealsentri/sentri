@@ -411,4 +411,11 @@ class FakeBridge implements NativeBridge {
     }
     return numbers.length;
   }
+
+  // v88 voice notes: the fake cannot record; null = honestly unsupported.
+  @override
+  Future<String?> startVoiceNote() async => null;
+
+  @override
+  Future<String?> stopVoiceNote() async => null;
 }
