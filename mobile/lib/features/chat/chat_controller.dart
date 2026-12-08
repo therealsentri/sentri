@@ -592,7 +592,7 @@ class ChatController extends ChangeNotifier {
       if (e.status == 403) return 'chat needs the contact accepted on both phones';
       if (e.status == 401) return 'signed out - open the app and sign in';
       if (e.status == 422) return 'their phone has not joined Sentri yet';
-      return 'server refused (code ' + e.status + ')';
+      return 'server refused (code ${e.status})';
     }
     return 'no connection - trying again';
   }
