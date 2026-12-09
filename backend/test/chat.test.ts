@@ -130,6 +130,28 @@ describe('chat between accepted contacts', () => {
     expect((await svc.messages('ada', 'c2'))?.find((x) => x.id === r.message.id)?.body).toBe('I will be late');
   });
 
+  it('v90 delete-for-everyone: the sender withdraws; both sides see a tombstone; nobody else can', async () => {
+    const chat = new MemoryChat();
+    chat.addChatLink('me', 'c1', 'ada');
+    chat.addChatLink('ada', 'c2', 'me');
+    const { svc } = serviceWith(chat, push(true));
+    const r = await svc.send('me', 'c1', 'take this back');
+    if (!r.ok) throw new Error('send failed');
+    // Stranger delete: refused.
+    expect(await svc.withdraw('ada', r.message.id)).toBeNull();
+    // The sender withdraws: the row stays, tombstoned on both sides.
+    const m = await svc.withdraw('me', r.message.id);
+    expect(m?.deletedAt).toBeTypeOf('number');
+    // A second withdraw idempotently does nothing.
+    expect(await svc.withdraw('me', r.message.id)).toBeNull();
+    const mine = (await svc.messages('me', 'c1'))?.find((x) => x.id === r.message.id);
+    const theirs = (await svc.messages('ada', 'c2'))?.find((x) => x.id === r.message.id);
+    expect(mine?.deletedAt).toBeTruthy();
+    expect(theirs?.deletedAt).toBeTruthy();
+    // The withdrawn message never heads the thread preview.
+    const th = (await svc.threads('ada')).find((x) => x.contactId === 'c2');
+    expect(th?.lastBody).toBeUndefined();
+  });
   it('v88 media: a photo rides the message; only the two participants can fetch the bytes', async () => {
     const chat = new MemoryChat();
     chat.addChatLink('me', 'c1', 'ada');

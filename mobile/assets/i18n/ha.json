@@ -476,5 +476,7 @@
   "chat.no_mic": "Ana buƙatar izinin mahoo don saƙon murya",
   "chat.save": "Ajiye",
   "chat.cancel": "Soke",
-  "sos.offline": "Babu intanet. An mika saƙon gaggawarka ga wayoyi masu kusa su kai gaba — gargadin app zai iso da zarar intanet ya dawo."
+  "sos.offline": "Babu intanet. An mika saƙon gaggawarka ga wayoyi masu kusa su kai gaba — gargadin app zai iso da zarar intanet ya dawo.",
+  "chat.delete": "Goge",
+  "chat.deleted": "An goge wannan saƙon."
 }

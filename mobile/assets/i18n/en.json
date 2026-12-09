@@ -476,5 +476,7 @@
   "chat.no_mic": "Microphone access is needed for voice notes",
   "chat.save": "Save",
   "chat.cancel": "Cancel",
-  "sos.offline": "No internet. Your emergency has been handed to nearby phones to carry forward — and the app alert goes out the moment you are back online."
+  "sos.offline": "No internet. Your emergency has been handed to nearby phones to carry forward — and the app alert goes out the moment you are back online.",
+  "chat.delete": "Delete",
+  "chat.deleted": "This message was deleted"
 }

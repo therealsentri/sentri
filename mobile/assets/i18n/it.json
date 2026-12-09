@@ -476,5 +476,7 @@
   "chat.no_mic": "Per i messaggi vocali serve l'accesso al microfono",
   "chat.save": "Salva",
   "chat.cancel": "Annulla",
-  "sos.offline": "Niente internet. La tua emergenza è stata affidata ai telefoni vicini perché la portino avanti — l’avviso arriva appena torni online."
+  "sos.offline": "Niente internet. La tua emergenza è stata affidata ai telefoni vicini perché la portino avanti — l’avviso arriva appena torni online.",
+  "chat.delete": "Elimina",
+  "chat.deleted": "Questo messaggio è stato eliminato."
 }

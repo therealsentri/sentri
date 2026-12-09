@@ -28,6 +28,8 @@ class ChatMessage {
     this.edited = false,
     this.mediaMime,
     this.pendingEdit,
+    this.deleted = false,
+    this.pendingDelete = false,
     this.note,
   });
 
@@ -57,6 +59,13 @@ class ChatMessage {
 
   /// v88: an edit written while offline, to push to the server on refresh.
   String? pendingEdit;
+
+  /// v90: withdrawn. The bubble becomes a tombstone (they deleted it); the
+  /// row stays so the other side sees the same tombstone. False = alive.
+  bool deleted;
+
+  /// v90: the server has not confirmed the withdrawal yet; retried on refresh.
+  bool pendingDelete;
 
   /// v90: WHY a message is still waiting — shown on the bubble so a stuck
   /// message is diagnosable instead of a mystery. Cleared on success.
@@ -88,6 +97,8 @@ class ChatMessage {
         'edited': edited,
         'mediaMime': mediaMime,
         'pendingEdit': pendingEdit,
+        'deleted': deleted,
+        'pendingDelete': pendingDelete,
         if (note != null) 'note': note,
       };
 
@@ -102,6 +113,8 @@ class ChatMessage {
         edited: j['edited'] == true,
         mediaMime: j['mediaMime'] is String ? j['mediaMime'] as String : null,
         pendingEdit: j['pendingEdit'] is String ? j['pendingEdit'] as String : null,
+        deleted: j['deleted'] == true,
+        pendingDelete: j['pendingDelete'] == true,
         note: j['note'] is String ? j['note'] as String : null,
       );
 }
@@ -508,6 +521,39 @@ class ChatController extends ChangeNotifier {
     return true;
   }
 
+  /// v90: delete a message. For MY messages this is WhatsApp-style delete for
+  /// everyone: the server tombstones it and both phones show "This message
+  /// was deleted" (queued for later if the server is asleep). For THEIR
+  /// messages it deletes only on THIS phone. Returns true when it took effect.
+  Future<bool> deleteMessage(ChatThread thread, ChatMessage m) async {
+    if (m.mine) {
+      m.deleted = true;
+      m.edited = false;
+      m.body = '';
+      m.mediaMime = null;
+      m.note = null;
+      notifyListeners();
+      unawaited(_persistLocal());
+      if (m.id.startsWith('me-')) {
+        m.pendingDelete = false; // never reached the server; nothing to withdraw
+        return true;
+      }
+      try {
+        m.pendingDelete = !(await api.deleteChat(m.id));
+      } catch (_) {
+        m.pendingDelete = true; // server asleep: queued like an offline edit
+      }
+      unawaited(_persistLocal());
+      notifyListeners();
+      return true;
+    }
+    // Their message: gone from MY phone only.
+    thread.messages.remove(m);
+    notifyListeners();
+    unawaited(_persistLocal());
+    return true;
+  }
+
   Future<String> _deliver(ChatThread thread, ChatMessage m) async {
     m.note = null; // a fresh attempt clears any old complaint
     // Rail 1: the server (works without data on THEIR phone). Also carries
@@ -731,6 +777,15 @@ class ChatController extends ChangeNotifier {
             }
           } catch (_) {}
         }
+        // Queued withdrawals (deleted while the server slept): finish the job.
+        for (final m in t.messages.where((x) => x.pendingDelete && !x.id.startsWith('me-'))) {
+          try {
+            if (await api.deleteChat(m.id)) {
+              m.pendingDelete = false;
+              unawaited(_persistLocal());
+            }
+          } catch (_) {}
+        }
       }
 
       // 5. Ack inbound: this phone tells the server which messages it holds,
@@ -785,6 +840,13 @@ class ChatController extends ChangeNotifier {
       }
       if (j['mediaMime'] is String && (j['mediaMime'] as String).isNotEmpty) {
         m.mediaMime = j['mediaMime'] as String;
+      }
+      // v90: withdrawal is server truth — the tombstone reaches both phones.
+      if ((j['deletedAt'] as num?) != null) {
+        m.deleted = true;
+        m.body = '';
+        m.mediaMime = null;
+        m.pendingDelete = false; // the server has it
       }
       merged.add(m);
     }

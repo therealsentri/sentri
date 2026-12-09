@@ -256,7 +256,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                       // reversed list: newest at index 0
                       final m = widget.thread.messages[widget.thread.messages.length - 1 - i];
                       return GestureDetector(
-                        onLongPress: m.mine && m.mediaMime == null ? () => _editMessage(m) : null,
+                        // v90: long-press opens the message actions (edit /
+                        // delete). Deleted messages offer nothing further.
+                        onLongPress: m.deleted ? null : () => _messageActions(m),
                         child: _Bubble(message: m, chat: widget.chat, theme: _theme, i18n: widget.i18n),
                       );
                     },
@@ -400,6 +402,43 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     if (mounted) setState(() {});
   }
 
+  /// v90: the long-press actions on a message — edit (my text messages) and
+  /// delete (mine = for both phones; theirs = this phone only).
+  Future<void> _messageActions(ChatMessage m) async {
+    final t = widget.i18n.t;
+    final canEdit = m.mine && m.mediaMime == null;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (canEdit)
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(t('chat.edit')),
+              onTap: () => Navigator.of(sheetContext).pop('edit'),
+            ),
+          ListTile(
+            leading: const Icon(Icons.delete_outline),
+            title: Text(t('chat.delete')),
+            onTap: () => Navigator.of(sheetContext).pop('delete'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.cancel_outlined),
+            title: Text(t('cancel')),
+            onTap: () => Navigator.of(sheetContext).pop(null),
+          ),
+        ]),
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'edit') {
+      await _editMessage(m);
+    } else if (choice == 'delete') {
+      await widget.chat.deleteMessage(widget.thread, m);
+      if (mounted) setState(() {});
+    }
+  }
+
   Future<void> _editMessage(ChatMessage m) async {
     final t = widget.i18n.t;
     final field = TextEditingController(text: m.body);
@@ -479,6 +518,25 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = i18n.t;
     final mine = message.mine;
+    // v90: a withdrawn message is a quiet tombstone — no body, no media, no ticks.
+    if (message.deleted) {
+      return Align(
+        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.grey.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.block_outlined, size: 13, color: Flat.muted(context)),
+            const SizedBox(width: 6),
+            Text(t('chat.deleted'), style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: Flat.muted(context))),
+          ]),
+        ),
+      );
+    }
     final content = <Widget>[
       if (message.mediaMime != null) ...[
         if ((message.mediaMime ?? '').startsWith('image/'))

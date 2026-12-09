@@ -476,5 +476,7 @@
   "chat.no_mic": "Se necesita acceso al micrófono para notas de voz",
   "chat.save": "Guardar",
   "chat.cancel": "Cancelar",
-  "sos.offline": "Sin internet. Tu emergencia se entregó a los teléfonos cercanos para llevarla — la alerta llega apenas vuelvas a estar en línea."
+  "sos.offline": "Sin internet. Tu emergencia se entregó a los teléfonos cercanos para llevarla — la alerta llega apenas vuelvas a estar en línea.",
+  "chat.delete": "Eliminar",
+  "chat.deleted": "Este mensaje fue eliminado."
 }

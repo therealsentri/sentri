@@ -24,6 +24,7 @@ export class PgChat implements ChatStore {
       deliveredAt: r.delivered_at == null ? undefined : Number(r.delivered_at),
       readAt: r.read_at == null ? undefined : Number(r.read_at),
       editedAt: r.edited_at == null ? undefined : Number(r.edited_at),
+      deletedAt: r.deleted_at == null ? undefined : Number(r.deleted_at),
       mediaMime: r.media_mime == null ? undefined : String(r.media_mime),
       hasMedia: r.media_data != null,
     };
@@ -61,6 +62,17 @@ export class PgChat implements ChatStore {
         WHERE id = $1 AND sender_id = $2 AND created_at > $4 - 86_400_000
         RETURNING *`,
       [id, userId, this.fc.encrypt(body), at],
+    );
+    return r.rows[0] ? this.toMessage(r.rows[0]) : null;
+  }
+
+  async deleteMessage(userId: string, id: string, at: number) {
+    // Only the sender withdraws; the row stays as a tombstone both sides render.
+    const r = await this.pool.query(
+      `UPDATE chat_messages SET deleted_at = $3
+        WHERE id = $1 AND sender_id = $2 AND deleted_at IS NULL
+        RETURNING *`,
+      [id, userId, at],
     );
     return r.rows[0] ? this.toMessage(r.rows[0]) : null;
   }

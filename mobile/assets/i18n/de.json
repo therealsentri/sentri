@@ -476,5 +476,7 @@
   "chat.no_mic": "Für Sprachnachrichten wird Mikrofonzugriff benötigt",
   "chat.save": "Speichern",
   "chat.cancel": "Abbrechen",
-  "sos.offline": "Kein Internet. Dein Notruf wurde nahen Handys zur Weiterleitung übergeben — die App-Benachrichtigung geht raus, sobald du wieder online bist."
+  "sos.offline": "Kein Internet. Dein Notruf wurde nahen Handys zur Weiterleitung übergeben — die App-Benachrichtigung geht raus, sobald du wieder online bist.",
+  "chat.delete": "Löschen",
+  "chat.deleted": "Diese Nachricht wurde gelöscht."
 }

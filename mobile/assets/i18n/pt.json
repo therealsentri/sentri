@@ -476,5 +476,7 @@
   "chat.no_mic": "O acesso ao microfone é necessário para mensagens de voz",
   "chat.save": "Salvar",
   "chat.cancel": "Cancelar",
-  "sos.offline": "Sem internet. Sua emergência foi repassada aos celulares próximos para ser levada adiante — o alerta chega quando você voltar a ficar on-line."
+  "sos.offline": "Sem internet. Sua emergência foi repassada aos celulares próximos para ser levada adiante — o alerta chega quando você voltar a ficar on-line.",
+  "chat.delete": "Excluir",
+  "chat.deleted": "Esta mensagem foi excluída."
 }

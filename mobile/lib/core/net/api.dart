@@ -211,6 +211,10 @@ abstract class SentriApi {
   /// server's stored body, or null when the edit was refused.
   Future<String?> editChat(String id, String body) async => null;
 
+  /// v90: the sender withdraws a message — a tombstone replaces it for BOTH
+  /// sides. True when the server has it (or it was already gone).
+  Future<bool> deleteChat(String id) async => false;
+
   /// v88: the bytes of a photo / voice note attached to a message.
   /// Null when the server could not (yet) serve it.
   Future<List<int>?> fetchChatMedia(String id) async => null;
@@ -785,11 +789,13 @@ class HttpSentriApi implements SentriApi {
     final m = mediaMime != null && mediaBytes != null
         ? {'mime': mediaMime, 'data': base64Encode(mediaBytes)}
         : null;
+    // v90: patient on purpose — a sleeping free-tier server must be WOKEN,
+    // not failed fast. This line was the real one-tick villain.
     final j = _json(await _call('POST', '/v1/chat', body: {
       'contactId': contactId,
       'body': body,
       if (m != null) 'media': m,
-    }, patient: false));
+    }));
     return j['id'] is String ? j['id'] as String : null;
   }
 
@@ -800,6 +806,17 @@ class HttpSentriApi implements SentriApi {
       return j['body'] is String ? j['body'] as String : null;
     } on ApiHttpError catch (e) {
       if (e.status == 404) return null; // not editable (too old / not mine)
+      rethrow;
+    }
+  }
+
+  @override
+  Future<bool> deleteChat(String id) async {
+    try {
+      _json(await _call('DELETE', '/v1/chat/$id'));
+      return true;
+    } on ApiHttpError catch (e) {
+      if (e.status == 404) return true; // already gone: treat as deleted
       rethrow;
     }
   }

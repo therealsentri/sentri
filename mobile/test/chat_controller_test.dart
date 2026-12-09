@@ -46,6 +46,20 @@ class FakeChatApi extends FakeApi {
     return body;
   }
 
+  final deletes = <String>[];
+
+  @override
+  Future<bool> deleteChat(String id) async {
+    if (!pushWorks) throw ApiUnreachable('offline');
+    deletes.add(id);
+    for (final list in byContact.values) {
+      for (final m in list) {
+        if (m['id'] == id) m['deletedAt'] = 1;
+      }
+    }
+    return true;
+  }
+
   @override
   Future<List<Map<String, dynamic>>> chatThreads() async => const [];
 
@@ -314,5 +328,44 @@ void main() {
     expect(t.messages.single.note, isNot(''));
     // The note is a real sentence, not gibberish.
     expect(t.messages.single.note!.length, greaterThan(6));
+  });
+
+  test('v90 delete-for-everyone: my message becomes a tombstone and the server knows', () async {
+    final store = MemoryKeyValueStore();
+    final api = FakeChatApi();
+    final chat = ChatController(api: api, store: store);
+    final t = ChatThread(key: 'contact-1', title: 'Ada', contactId: 'contact-1');
+    chat.threads['contact-1'] = t;
+    await chat.send(t, 'take that back');
+    final m = t.messages.single;
+    final ok = await chat.deleteMessage(t, m);
+    expect(ok, isTrue);
+    expect(m.deleted, isTrue);
+    expect(m.pendingDelete, isFalse); // the server confirmed it
+    expect(api.deletes.single, m.id);
+  });
+
+  test('v90 deleting a delivered message while the server sleeps still tombstones here, queued for later', () async {
+    final store = MemoryKeyValueStore();
+    final chat = ChatController(api: FakeChatApi(pushWorks: false), store: store);
+    final t = ChatThread(key: 'contact-1', title: 'Ada', contactId: 'contact-1');
+    chat.threads['contact-1'] = t;
+    final m = ChatMessage(id: 'srv-1', body: 'gone soon', at: DateTime.now().subtract(const Duration(minutes: 1)), mine: true, delivered: true);
+    t.messages.add(m);
+    await chat.deleteMessage(t, m);
+    expect(m.deleted, isTrue);
+    expect(m.pendingDelete, isTrue); // queued like an offline edit
+  });
+
+  test("v90 deleting THEIR message removes it from this phone only — the other phone keeps it", () async {
+    final store = MemoryKeyValueStore();
+    final chat = ChatController(api: FakeChatApi(), store: store);
+    final t = ChatThread(key: 'contact-1', title: 'Ada', contactId: 'contact-1', phone: '+2348030000001');
+    chat.threads['contact-1'] = t;
+    final theirs = ChatMessage(id: 'srv-9', body: 'hello', at: DateTime.now().subtract(const Duration(minutes: 2)), mine: false);
+    t.messages.add(theirs);
+    await chat.deleteMessage(t, theirs);
+    expect(t.messages, isNot(contains(theirs)));
+    expect(theirs.deleted, isFalse); // untouched for their phone
   });
 }

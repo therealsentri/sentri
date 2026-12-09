@@ -476,5 +476,7 @@
   "chat.no_mic": "Ikwe maka ndekọ olu dị mkpa",
   "chat.save": "Zọpụta",
   "chat.cancel": "Kagbuo",
-  "sos.offline": "Enweghị intanet. E nyela ihe mberede gị n’aka ekwentị ndị dị nso ka ha buru ya gaa n’ihu — ọkpụkpọ ahụ ga-apụ mgbe intanet laghachiri."
+  "sos.offline": "Enweghị intanet. E nyela ihe mberede gị n’aka ekwentị ndị dị nso ka ha buru ya gaa n’ihu — ọkpụkpọ ahụ ga-apụ mgbe intanet laghachiri.",
+  "chat.delete": "Hichapụ",
+  "chat.deleted": "Ekpuchapụla ozi a."
 }

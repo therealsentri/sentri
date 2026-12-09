@@ -476,5 +476,7 @@
   "chat.no_mic": "Akses mikrofon diperlukan untuk pesan suara",
   "chat.save": "Simpan",
   "chat.cancel": "Batal",
-  "sos.offline": "Tidak ada internet. Keadaan daruratmu diserahkan ke ponsel terdekat untuk diteruskan — notifikasi aplikasi keluar begitu daring kembali."
+  "sos.offline": "Tidak ada internet. Keadaan daruratmu diserahkan ke ponsel terdekat untuk diteruskan — notifikasi aplikasi keluar begitu daring kembali.",
+  "chat.delete": "Hapus",
+  "chat.deleted": "Pesan ini telah dihapus."
 }

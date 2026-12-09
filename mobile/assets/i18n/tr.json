@@ -476,5 +476,7 @@
   "chat.no_mic": "Sesli mesajlar için mikrofon izni gerekiyor",
   "chat.save": "Kaydet",
   "chat.cancel": "İptal",
-  "sos.offline": "İnternet yok. Acil durum yakındaki telefonlara iletildi — internet geri geldiğinde uygulama uyarısı da gider."
+  "sos.offline": "İnternet yok. Acil durum yakındaki telefonlara iletildi — internet geri geldiğinde uygulama uyarısı da gider.",
+  "chat.delete": "Sil",
+  "chat.deleted": "Bu mesaj silindi."
 }

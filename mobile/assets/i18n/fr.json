@@ -476,5 +476,7 @@
   "chat.no_mic": "L'accès au micro est nécessaire pour les messages vocaux",
   "chat.save": "Enregistrer",
   "chat.cancel": "Annuler",
-  "sos.offline": "Pas d’Internet. Votre urgence a été confiée aux téléphones voisins pour être relayée — l’alerte part dès que vous revenez en ligne."
+  "sos.offline": "Pas d’Internet. Votre urgence a été confiée aux téléphones voisins pour être relayée — l’alerte part dès que vous revenez en ligne.",
+  "chat.delete": "Supprimer",
+  "chat.deleted": "Ce message a été supprimé."
 }

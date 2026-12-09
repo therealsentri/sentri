@@ -54,6 +54,16 @@ export function registerChatRoutes(app: FastifyInstance, d: ChatRouteDeps): void
     return reply.send({ id: m.id, body: m.body, editedAt: m.editedAt });
   });
 
+  // v90: WhatsApp-style delete-for-everyone. Sender only; the row stays as a
+  // tombstone both sides render as "This message was deleted".
+  app.delete<{ Params: { id: string } }>('/v1/chat/:id', async (req, reply) => {
+    const uid = await d.authenticate(req);
+    if (!uid) return reply.code(401).send({ error: 'unauthorized' });
+    if (!d.limiter.allow(`chat:${uid}`)) return reply.code(429).send({ error: 'rate_limited' });
+    const m = await d.service.withdraw(uid, Id.parse(req.params.id));
+    if (!m) return reply.code(404).send({ error: 'not_deletable' });
+    return reply.send({ id: m.id, deletedAt: m.deletedAt });
+  });
   // v88: fetch the photo / voice note bytes that ride ON a message. Only the
   // two participants of that row can read them.
   app.get<{ Params: { id: string } }>('/v1/chat/media/:id', async (req, reply) => {

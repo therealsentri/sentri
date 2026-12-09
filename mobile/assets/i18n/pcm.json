@@ -476,5 +476,7 @@
   "chat.no_mic": "Mic permission dey needed for voice note",
   "chat.save": "Keep am",
   "chat.cancel": "Comot",
-  "sos.offline": "No internet. Emergency don give nearby phones to carry am go — app alert go land once internet back."
+  "sos.offline": "No internet. Emergency don give nearby phones to carry am go — app alert go land once internet back.",
+  "chat.delete": "Delete am",
+  "chat.deleted": "Dem don delete this message."
 }

@@ -32,6 +32,13 @@ export class MemoryChat implements ChatStore {
     return { ...m };
   }
 
+  async deleteMessage(userId: string, id: string, at: number) {
+    const m = this.messages.find((x) => x.id === id);
+    if (!m || m.senderId !== userId || m.deletedAt != null) return null;
+    m.deletedAt = at;
+    return { ...m };
+  }
+
   async saveMedia(id: string, senderId: string, recipientId: string, mime: string, _dataB64: string, at: number) {
     let m = this.messages.find((x) => x.id === id);
     if (!m) {

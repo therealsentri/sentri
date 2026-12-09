@@ -82,7 +82,8 @@ export class ChatService {
     const out: ChatThread[] = [];
     for (const c of contacts) {
       const recent = await this.store.between(userId, c.peerId, 30);
-      const last = recent.at(-1);
+      // A withdrawn message never heads the thread preview (v90).
+      const last = recent.filter((m) => m.deletedAt == null).at(-1);
       const pendingIds = recent.filter((m) => m.senderId === userId && m.deliveredAt == null).map((m) => m.id);
       const unread = recent.filter((m) => m.recipientId === userId && m.readAt == null).length;
       out.push({
@@ -118,6 +119,11 @@ export class ChatService {
   /** Ids of MY messages the other side has taken since `since` — for the ticks. */
   async deliveredSince(userId: string, since: number) {
     return this.store.deliveredFor(userId, since);
+  }
+
+  /** v90: WhatsApp-style delete-for-everyone (sender only, tombstone remains). */
+  async withdraw(userId: string, id: string) {
+    return this.store.deleteMessage(userId, id, this.o.clock());
   }
 
   /** v88: the decrypted media bytes — participants only, nobody else. */

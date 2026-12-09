@@ -476,5 +476,7 @@
   "chat.no_mic": "Ruhusa ya maikrofoni inahitajika kwa ujumbe wa sauti",
   "chat.save": "Hifadhi",
   "chat.cancel": "Ghairi",
-  "sos.offline": "Hakuna intaneti. Dharura yako imetolewa kwa simu jirani iliyoendelea nayo — arifa huja unaporudi mtandaoni."
+  "sos.offline": "Hakuna intaneti. Dharura yako imetolewa kwa simu jirani iliyoendelea nayo — arifa huja unaporudi mtandaoni.",
+  "chat.delete": "Futa",
+  "chat.deleted": "Ujumbe huu umefutwa."
 }

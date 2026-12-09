@@ -25,6 +25,9 @@ export interface ChatMessage {
   readAt?: number;
   /** v88: WhatsApp-style edit. `editedAt` is set only when the sender edited. */
   editedAt?: number;
+  /** v90: the sender withdrew the message. The row stays; both sides render a
+   *  "This message was deleted" tombstone from this timestamp. */
+  deletedAt?: number;
   /** v88: attached photo / voice note. The bytes live encrypted on this row
    *  (media_data) and are fetched separately via GET /v1/chat/media/:id. */
   mediaMime?: string;
@@ -58,6 +61,8 @@ export interface ChatStore {
   /** v88: the sender corrects a message already sent. WhatsApp-style 24h window
    *  is enforced here; only the sender's own rows ever change. */
   editMessage(userId: string, id: string, body: string, at: number): Promise<ChatMessage | null>;
+  /** v90: the sender withdraws a message — the row stays as a tombstone. */
+  deleteMessage(userId: string, id: string, at: number): Promise<ChatMessage | null>;
   /** v88: store the media bytes on a message row (encrypted, 90-day purge with it). */
   saveMedia(id: string, senderId: string, recipientId: string, mime: string, dataB64: string, at: number): Promise<void>;
   /** v88: the decrypted media bytes, but ONLY for one of the two participants. */
