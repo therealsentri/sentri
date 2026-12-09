@@ -312,7 +312,6 @@ class _PersonSheetState extends State<_PersonSheet> {
 
   @override
   void dispose() {
-    _retryTimer?.cancel();
     _name.dispose();
     super.dispose();
   }
