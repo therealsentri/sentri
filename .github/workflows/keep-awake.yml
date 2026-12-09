@@ -16,8 +16,8 @@ jobs:
         env:
           URL: ${{ secrets.API_BASE_URL }}
         run: |
-          if [ -z "$URL" ]; then
-            echo "API_BASE_URL is not set yet, nothing to ping."
-            exit 0
-          fi
-          curl -fsS -m 90 --retry 2 "$URL/healthz" && echo " <- server answered" || echo "::warning::the server did not answer"
+          # v90j: fall back to the public production URL when the secret is
+          # absent — the monitor must never go blind. The body is printed so
+          # the database size and biggest tables land in these logs.
+          if [ -z "$URL" ]; then URL="https://sentri-api.onrender.com"; fi
+          BODY=$(curl -fsS -m 90 --retry 2 "$URL/healthz") && echo "HEALTH: $BODY" || echo "::warning::the server did not answer"
