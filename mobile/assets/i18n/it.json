@@ -418,7 +418,7 @@
   "theme.light": "Chiaro",
   "theme.dark": "Scuro",
   "theme.auto": "Auto",
-  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "phone.signup_failed": "Il server Sentri non ha risposto. Forse si sta svegliando — attendi qualche secondo e tocca di nuovo Continua.",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

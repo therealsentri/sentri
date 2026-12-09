@@ -418,7 +418,7 @@
   "travel.none_nearby": "Şu anda yakında bir şey bulunamadı - kaynak sessiz olabilir ya da erişilemiyor olabilir. Tekrar denemek için yenile'ye dokunun.",
   "travel.refresh": "Yenile",
   "map.night_note": "Gece görüşü: karanlık harita geçtiğin yerlerde parlar. Yalnızca kendi kaydedilen rotalarını boyar — başka veri yok.",
-  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "phone.signup_failed": "Sentri sunucusu yanıt vermedi. Uyanıyor olabilir — birkaç saniye bekleyip Devam et’e tekrar dokunun.",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

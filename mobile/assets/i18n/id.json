@@ -418,7 +418,7 @@
   "travel.none_nearby": "Belum ada yang ditemukan di dekat Anda - sumber mungkin senyap atau tak terjangkau. Ketuk segarkan untuk mencoba lagi.",
   "travel.refresh": "Segarkan",
   "map.night_note": "Penglihatan malam: peta gelap bersinar di tempatmu lewat. Ia menggambar jalurmu sendiri yang tercatat — tanpa data lain.",
-  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "phone.signup_failed": "Server Sentri tidak menjawab. Mungkin sedang bangun — tunggu beberapa detik lalu ketuk Lanjutkan lagi.",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

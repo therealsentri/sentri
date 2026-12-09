@@ -181,6 +181,13 @@ export class PgChat implements ChatStore {
 
   async purge(now: number) {
     const r = await this.pool.query('DELETE FROM chat_messages WHERE purge_after < $1', [now]);
-    return r.rowCount ?? 0;
+    // v90j: media is the space whale (up to ~5.5 MB per message, encrypted).
+    // Text stays for the 90-day window; the PHOTO/VOICE bytes are dropped at
+    // 14 days — the message row survives, only the heavy bytes go.
+    const m = await this.pool.query(
+      'UPDATE chat_messages SET media_data = NULL WHERE media_data IS NOT NULL AND created_at < $1',
+      [now - 14 * 24 * 3_600_000],
+    );
+    return (r.rowCount ?? 0) + (m.rowCount ?? 0);
   }
 }

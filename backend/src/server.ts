@@ -234,6 +234,9 @@ const geocoder =
 const app = buildApp({
   engine,
   geocoder,
+  // v90j: /healthz reports the database's actual size — the keep-awake monitor
+  // logs it every 10 minutes, so disk pressure on the free tier is visible.
+  db: pool ? pool : undefined,
   geoLimiter: new FixedWindowLimiter(30, 60_000, clock),
   authenticate: async (req) => {
     const fromJwt = await auth.userId(req);

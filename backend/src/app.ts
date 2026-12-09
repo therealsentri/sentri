@@ -26,6 +26,9 @@ export interface AppDeps {
   globalLimiter?: FixedWindowLimiter;
   /** Tell browsers to use HTTPS only. Turn on in production, where TLS is terminated in front of the server. */
   hsts?: boolean;
+  /** v90j: the database, when there is one — /healthz reports its size so the
+   *  free tier's disk pressure is visible in the monitor logs. */
+  db?: { query: (sql: string) => Promise<{ rows: Record<string, unknown>[] }> };
 }
 
 const Geo = z.object({
@@ -226,7 +229,24 @@ export function buildApp(d: AppDeps): FastifyInstance {
     }
   });
 
-  app.get('/healthz', async () => ({ ok: true }));
+  app.get('/healthz', async () => {
+    const out: Record<string, unknown> = { ok: true };
+    // v90j: the keep-awake monitor logs this body hourly, so the app's actual
+    // disk usage is always visible in CI logs — no dashboard required.
+    if (d.db) {
+      try {
+        const size = await d.db.query('SELECT pg_database_size(current_database()) AS bytes');
+        const big = await d.db.query(
+          'SELECT relname AS t, pg_total_relation_size(relid) AS bytes FROM pg_catalog.pg_statio_user_tables ORDER BY 2 DESC LIMIT 6',
+        );
+        out.db_bytes = Number(size.rows[0]?.bytes ?? 0);
+        out.tables = big.rows.map((x) => `${x.t}:${Number(x.bytes)}`);
+      } catch {
+        out.db = 'unavailable';
+      }
+    }
+    return out;
+  });
 
   return app;
 }

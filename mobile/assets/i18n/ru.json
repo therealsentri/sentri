@@ -418,7 +418,7 @@
   "travel.none_nearby": "Пока рядом ничего не найдено - источник может молчать или быть недоступен. Нажмите «Обновить», чтобы попробовать снова.",
   "travel.refresh": "Обновить",
   "map.night_note": "Ночное видение: тёмная карта светится там, где вы проходили. Рисуются только ваши собственные отслеженные маршруты - никаких других данных.",
-  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "phone.signup_failed": "Сервер Sentri не ответил. Возможно, он просыпается — подождите пару секунд и снова нажмите Продолжить.",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

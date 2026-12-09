@@ -418,7 +418,7 @@
   "travel.none_nearby": "No se encontró nada cerca ahora mismo - la fuente puede estar callada o fuera de alcance. Toca actualizar para reintentar.",
   "travel.refresh": "Actualizar",
   "map.night_note": "Visión nocturna: el mapa oscuro brilla por donde pasaste. Dibuja solo tus propias rutas registradas — ningún otro dato.",
-  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "phone.signup_failed": "El servidor de Sentri no respondió. Puede estar despertándose — espera unos segundos y toca Continuar de nuevo.",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

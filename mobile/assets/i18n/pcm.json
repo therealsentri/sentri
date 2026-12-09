@@ -418,7 +418,7 @@
   "travel.none_nearby": "We no see anything near you right now - the feed fit dey quiet or no reach. Tap refresh make you try again.",
   "travel.refresh": "Refresh",
   "map.night_note": "Night vision: the dark map dey glow where you don pass. E dey show your own route wey dem don track — no other data.",
-  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "phone.signup_failed": "Sentri server no answer. E fit dey wake — wait small seconds, press Continue again.",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

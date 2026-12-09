@@ -418,7 +418,7 @@
   "travel.none_nearby": "Nothing found nearby right now - the feed may be quiet or out of reach. Tap refresh to try again.",
   "travel.refresh": "Refresh",
   "map.night_note": "Night vision: the dark map glows where you have moved. It paints your own tracked routes — no other data.",
-  "phone.signup_failed": "Could not create your account. Check your connection and try again.",
+  "phone.signup_failed": "The Sentri server didn’t answer. It may be waking up — wait a few seconds and tap Continue again.",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",
