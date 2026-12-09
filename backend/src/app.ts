@@ -234,11 +234,14 @@ export function buildApp(d: AppDeps): FastifyInstance {
     // v90j: the keep-awake monitor logs this body hourly, so the app's actual
     // disk usage is always visible in CI logs — no dashboard required.
     if (d.db) {
+      // Hard 3s ceiling: a sick database must never make /healthz hang — this
+      // endpoint is also Render's deploy health check.
+      const within = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('db slow')), 3_000))]);
       try {
-        const size = await d.db.query('SELECT pg_database_size(current_database()) AS bytes');
-        const big = await d.db.query(
+        const size = await within(d.db.query('SELECT pg_database_size(current_database()) AS bytes'));
+        const big = await within(d.db.query(
           'SELECT relname AS t, pg_total_relation_size(relid) AS bytes FROM pg_catalog.pg_statio_user_tables ORDER BY 2 DESC LIMIT 6',
-        );
+        ));
         out.db_bytes = Number(size.rows[0]?.bytes ?? 0);
         out.tables = big.rows.map((x) => `${x.t}:${Number(x.bytes)}`);
       } catch {

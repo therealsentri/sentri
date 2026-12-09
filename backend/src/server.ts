@@ -87,24 +87,35 @@ const budget = new SmsBudgetGuard(
 );
 
 // ---- storage: memory (dev/tests) or postgres + redis (real) ----
-let store: SosStore;
-let audit: AuditSink;
-let directory: Directory;
-let users: UserRepo;
-let otpStore: OtpStore;
-let scheduler: Scheduler;
+let store!: SosStore;
+let audit!: AuditSink;
+let directory!: Directory;
+let users!: UserRepo;
+let otpStore!: OtpStore;
+let scheduler!: Scheduler;
 let pool: Pool | undefined;
-let inboxStore: InboxStore;
-let shareStore: ShareStore;
+let inboxStore!: InboxStore;
+let shareStore!: ShareStore;
 let bull: BullScheduler | undefined;
 const fc = new FieldCrypto(env.DATA_KEY ?? '00'.repeat(32), env.PHONE_HMAC_KEY ?? '11'.repeat(32));
 let memoryStore: MemorySosStore | undefined;
 // v85: the chat post office.Memory when no database (dev), Postgres in production.
-let chatStore: ChatStore;
+let chatStore!: ChatStore;
 
-if (env.STORE === 'postgres') {
-  pool = createPool(env.DATABASE_URL!);
-  const applied = await migrate(pool);
+// v90m: boot must NEVER die on a sick database. If Postgres is unreachable
+// (free-tier database suspended, expired, or full), migrations hang or throw
+// and the process exits before opening its port — every phone then stares at
+// a spinning sign-up. Instead: try Postgres with a hard timeout, and fall
+// back to the memory store so the API always answers. Data in a LIVE database
+// is untouched; this only triggers when the database cannot be reached at all.
+let usePostgres = env.STORE === 'postgres';
+if (usePostgres) {
+  try {
+    pool = createPool(env.DATABASE_URL!);
+    const applied = await Promise.race([
+      migrate(pool),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('postgres boot timeout after 25s')), 25_000)),
+    ]);
   if (applied.length) log.info({ applied }, 'migrations applied');
   const repo = new PgUserRepo(pool, fc, clock);
   store = new PgSosStore(pool, fc);
@@ -123,7 +134,14 @@ if (env.STORE === 'postgres') {
     // No Redis: the same timers run in-process. Alerts still deliver; timers restart fresh on boot.
     scheduler = new TimerScheduler((e) => log.error({ err: e instanceof Error ? e.message : 'unknown' }, 'job failed'));
   }
-} else {
+  } catch (err) {
+    log.error({ err: err instanceof Error ? err.message : 'unknown' }, 'POSTGRES UNREACHABLE AT BOOT - falling back to MEMORY store so the API still answers. Fix the Render database (restore/upgrade/replace it) to make data permanent again.');
+    usePostgres = false;
+    try { await pool?.end(); } catch { /* already gone */ }
+    pool = undefined;
+  }
+}
+if (!usePostgres) {
   memoryStore = new MemorySosStore();
   store = memoryStore;
   inboxStore = new MemoryInbox(memoryStore);
@@ -144,9 +162,9 @@ if (env.STORE === 'postgres') {
 // interface is unchanged, so the notifier and inbox keep working as before.
 const senders: PushSender[] = [];
 if (env.PUSH_PROVIDER === 'fcm') {
-  if (!pool) throw new Error('PUSH_PROVIDER=fcm needs STORE=postgres');
+  if (!pool) log.error({}, 'FCM push disabled: no Postgres (memory fallback). Push resumes automatically when the database is back.');
   const account = JSON.parse(Buffer.from(env.FCM_SERVICE_ACCOUNT_B64!, 'base64').toString('utf8')) as ServiceAccount;
-  senders.push(new FcmPushSender(new PgPushTokens(pool, fc), account, fetch, clock, log));
+  if (pool) senders.push(new FcmPushSender(new PgPushTokens(pool, fc), account, fetch, clock, log));
 }
 if (pool) {
   // Web Push needs the subscription table, so it exists wherever Postgres
@@ -414,8 +432,22 @@ if (pool) {
   await expireStale();
   setInterval(() => void expireStale().catch((e) => log.error({ err: e instanceof Error ? e.message : 'unknown' }, 'stale alert sweep failed')), 5 * 60_000).unref();
 }
+// v90m: one cleanup pass at boot (Postgres only, background, best-effort):
+// old chat rows/media go, then VACUUM reclaims the freed pages for reuse.
+if (pool) {
+  void (async () => {
+    try {
+      const n = await chatStore.purge(clock());
+      await pool!.query('VACUUM ANALYZE chat_messages');
+      log.info({ purged: n }, 'boot cleanup done');
+    } catch (e) {
+      log.error({ err: e instanceof Error ? e.message : 'unknown' }, 'boot cleanup failed (non-fatal)');
+    }
+  })();
+}
+
 await app.listen({ port: env.PORT, host: '0.0.0.0' });
-log.info({ port: env.PORT, store: env.STORE }, 'sentri backend listening');
+log.info({ port: env.PORT, store: usePostgres ? 'postgres' : 'memory (fallback)' }, 'sentri backend listening');
 
 // Tell Telegram where to deliver bot messages. Best effort: if it fails the server still runs, and the failure is logged.
 if (telegramApi) {

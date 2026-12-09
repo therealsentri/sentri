@@ -12,6 +12,7 @@ jobs:
     steps:
       - name: Probe https://sentri-api.onrender.com
         run: |
+          set +e
           echo "== DNS =="
           getent hosts sentri-api.onrender.com || true
           dig +short sentri-api.onrender.com 2>/dev/null || true
