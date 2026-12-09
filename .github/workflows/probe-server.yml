@@ -1,0 +1,27 @@
+name: Probe the Render server
+
+# Diagnostic: says exactly what the network sees when the API does not answer.
+# Manual only. Prints DNS, connection timing, HTTP status and the body head.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Probe https://sentri-api.onrender.com
+        run: |
+          echo "== DNS =="
+          getent hosts sentri-api.onrender.com || true
+          dig +short sentri-api.onrender.com 2>/dev/null || true
+          echo "== HTTPS probe (up to 3 attempts, 150s each - free tier cold wake) =="
+          for i in 1 2 3; do
+            echo "-- attempt $i $(date -u +%H:%M:%S) --"
+            curl -sS -m 150 --retry 0 -o /tmp/body.txt -w "http=%{http_code} dns=%{time_namelookup}s connect=%{time_connect}s tls=%{time_appconnect}s firstbyte=%{time_starttransfer}s total=%{time_total}s\n" "https://sentri-api.onrender.com/healthz" || echo "curl exit=$? (no answer)"
+            head -c 600 /tmp/body.txt 2>/dev/null; echo
+            [ -s /tmp/body.txt ] && grep -q '"ok":true' /tmp/body.txt && break
+            sleep 10
+          done
+          echo "== Plain HTTP (does the edge redirect?) =="
+          curl -sS -m 30 -o /dev/null -w "http=%{http_code} redirect=%{redirect_url}\n" "http://sentri-api.onrender.com/healthz" || echo "curl exit=$?"
