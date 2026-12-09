@@ -48,8 +48,22 @@ class ShareScreen extends StatefulWidget {
 }
 
 class _ShareScreenState extends State<ShareScreen> {
-  late Future<List<ContactStatus>> _contacts = widget.api.listContacts();
+  late Future<List<ContactStatus>> _contacts = _loadContacts();
   late Future<List<ShareRecord>> _history = widget.api.shareHistory();
+
+  /// v90: contacts that refuse to stay down — a sleeping server is woken and
+  /// retried, so "check your connection" with full bars never comes back.
+  Future<List<ContactStatus>> _loadContacts() async {
+    for (var attempt = 0; attempt < 4; attempt++) {
+      try {
+        return await widget.api.listContacts();
+      } catch (_) {
+        if (attempt == 3) rethrow;
+        await Future<void>.delayed(Duration(seconds: 4 * (attempt + 1)));
+      }
+    }
+    throw StateError('unreachable');
+  }
   final Set<String> _picked = {};
   double _hours = 8;
   bool _busy = false;
@@ -177,7 +191,7 @@ class _ShareScreenState extends State<ShareScreen> {
               return FlatGroup(children: [
                 ListTile(
                   title: Text(t('contacts.load_failed')),
-                  trailing: TextButton(onPressed: () => setState(() => _contacts = widget.api.listContacts()), child: Text(t('contacts.retry'))),
+                  trailing: TextButton(onPressed: () => setState(() => _contacts = _loadContacts()), child: Text(t('contacts.retry'))),
                 ),
               ]);
             }

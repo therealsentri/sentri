@@ -102,6 +102,16 @@ class FakeApi implements SentriApi {
     return body;
   }
 
+  final List<String> chatDeletes = [];
+
+  @override
+  Future<bool> deleteChat(String id) async {
+    _check();
+    if (chatFailure != null) throw ApiUnreachable(chatFailure!);
+    chatDeletes.add(id);
+    return true;
+  }
+
   @override
   Future<List<int>?> fetchChatMedia(String id) async => null;
 

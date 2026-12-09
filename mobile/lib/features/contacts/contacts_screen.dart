@@ -68,7 +68,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
   /// One quiet reconcile with the server. With a list already on screen a
   /// failure changes nothing (the remembered answer stays); without one, the
-  /// old retry note shows as before.
+  /// old retry note shows as before — and it now retries ITSELF every few
+  /// seconds until the server answers (v90: no dead ends).
   Future<void> _fetch() async {
     if (_syncing) return;
     setState(() => _syncing = true);
@@ -79,9 +80,20 @@ class _ContactsScreenState extends State<ContactsScreen> {
       if (fresh != null) {
         _contacts = fresh;
         _loadFailed = false;
+        _retryTimer?.cancel();
       } else {
         _loadFailed = _contacts == null;
+        if (_loadFailed) _armRetry();
       }
+    });
+  }
+
+  Timer? _retryTimer;
+
+  void _armRetry() {
+    _retryTimer?.cancel();
+    _retryTimer = Timer(const Duration(seconds: 8), () {
+      if (mounted && _contacts == null) _reload();
     });
   }
 
@@ -300,6 +312,7 @@ class _PersonSheetState extends State<_PersonSheet> {
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     _name.dispose();
     super.dispose();
   }

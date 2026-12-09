@@ -617,7 +617,9 @@ class HttpSentriApi implements SentriApi {
 
   @override
   Future<List<ContactStatus>> listContacts() async {
-    final res = await _call('GET', '/v1/me/contacts', patient: false);
+    // v90: patient on purpose — a sleeping free-tier server must be WOKEN,
+    // not failed fast. "Check your connection" with full bars was exactly this.
+    final res = await _call('GET', '/v1/me/contacts');
     final list = ContactStatus.listFromJson(_json(res)['contacts']);
     // v45: remember this answer on the phone, so the next open of the contacts
     // screen starts from it instantly and reconciles quietly. A cache write
