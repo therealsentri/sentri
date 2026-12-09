@@ -34,6 +34,17 @@ class ApiHttpError implements Exception {
   String toString() => 'ApiHttpError($status, $code)';
 }
 
+/// v90m crash-audit: server JSON is never trusted to have the right shape.
+/// A wrong-typed field used to throw a raw TypeError (a crash on the
+/// sign-up and SOS paths). These degrade to null / a clean ApiHttpError.
+String? _strOrNull(Object? v) => v is String ? v : null;
+
+String _reqStr(Map<String, dynamic> j, String k) {
+  final v = j[k];
+  if (v is String && v.isNotEmpty) return v;
+  throw ApiHttpError(502, 'bad_reply');
+}
+
 class GeoFix {
   const GeoFix({required this.lat, required this.lon, this.accuracyM, required this.at});
   final double lat;
@@ -272,10 +283,10 @@ class Session {
     final decoded = jsonDecode(raw);
     if (decoded is! Map<String, dynamic>) return;
     final j = decoded;
-    accessToken = j['a'] as String?;
-    refreshToken = j['r'] as String?;
-    deviceId = j['d'] as String?;
-    userId = j['u'] as String?;
+    accessToken = _strOrNull(j['a']);
+    refreshToken = _strOrNull(j['r']);
+    deviceId = _strOrNull(j['d']);
+    userId = _strOrNull(j['u']);
   }
 
   Future<void> save() => _store.write(_k, jsonEncode({'a': accessToken, 'r': refreshToken, 'd': deviceId, 'u': userId}));
@@ -521,8 +532,8 @@ class HttpSentriApi implements SentriApi {
         // Both tokens must be present before anything is applied: assigning only
         // one of the pair leaves a mismatched session that refreshes into a
         // guaranteed 401 (and can quietly sign the person out).
-        final at = j['accessToken'] as String?;
-        final rt = j['refreshToken'] as String?;
+        final at = _strOrNull(j['accessToken']);
+        final rt = _strOrNull(j['refreshToken']);
         if (at == null || at.isEmpty || rt == null || rt.isEmpty) return _Refreshed.unavailable;
         session.accessToken = at;
         session.refreshToken = rt;
@@ -586,10 +597,10 @@ class HttpSentriApi implements SentriApi {
       'boxPublicKey': boxPublicKey, 'locale': locale,
     }));
     session
-      ..accessToken = j['accessToken'] as String
-      ..refreshToken = j['refreshToken'] as String
-      ..deviceId = j['deviceId'] as String
-      ..userId = j['userId'] as String;
+      ..accessToken = _reqStr(j, 'accessToken')
+      ..refreshToken = _reqStr(j, 'refreshToken')
+      ..deviceId = _reqStr(j, 'deviceId')
+      ..userId = _reqStr(j, 'userId');
     await session.save();
     return SignInResult(userId: session.userId!, isNew: j['isNew'] as bool? ?? false);
   }
@@ -649,7 +660,7 @@ class HttpSentriApi implements SentriApi {
   @override
   Future<SosStartResult> startSos({required String trigger, GeoFix? geo}) async {
     final j = _json(await _call('POST', '/v1/sos', body: {'trigger': trigger, ...?geo?.toJson()}, patient: false));
-    return SosStartResult(j['sosId'] as String, j['state'] as String);
+    return SosStartResult(_reqStr(j, 'sosId'), _strOrNull(j['state']) ?? 'active');
   }
 
   @override
@@ -723,9 +734,11 @@ class HttpSentriApi implements SentriApi {
       if (geo != null) 'geo': geo.toJson(),
       if (hours != null) 'hours': hours,
     }));
+    final expMs = (j['expiresAt'] as num?)?.toInt();
+    if (expMs == null) throw ApiHttpError(502, 'bad_reply');
     return ShareStartResult(
-      id: j['id'] as String,
-      expiresAt: DateTime.fromMillisecondsSinceEpoch((j['expiresAt'] as num).toInt()),
+      id: _reqStr(j, 'id'),
+      expiresAt: DateTime.fromMillisecondsSinceEpoch(expMs),
       reached: (j['reached'] as num?)?.toInt() ?? 0,
       unreachable: [for (final c in (j['unreachable'] as List? ?? const [])) if (c is String) c],
     );

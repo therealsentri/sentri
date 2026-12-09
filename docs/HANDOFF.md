@@ -4,6 +4,44 @@ Read this whole file before touching anything. It records what exists, what was 
 the traps already found, and the exact next steps. The owner (Vic) is non-technical, works only from an Android phone,
 and has limited AI credit, so be accurate, keep replies short and plain, and never ask him to paste secrets in chat.
 
+## CURRENT STATE - 9 December 2026 (v90n). Read this first; sections 10-34 are history (they stop at v51).
+
+**Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
+`C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
+zip-patch route; today changes are committed and pushed directly. GitHub Actions (`sentri-apk.yml`,
+on push to main) is the ONLY compiler - a green "Build Sentri APK" run is the proof that Dart compiles.
+(`sentri-ios.yml` is a simulator proof that has been failing on recent runs; nothing ships from it.)
+
+**Live:** `https://sentri-api.onrender.com` (Render free plan, `render.yaml`). `/healthz` answers 200
+in about 1 s - **but on the memory store**: the body is `{"ok":true}` with no database fields, which
+means Postgres was unreachable at boot and the v90m fallback took over. Every account, contact, alert,
+chat and share created now is LOST the next time Render restarts the process. Sign-up "works" and is
+not real. This is the one open blocker, and it is NOT a code problem: the database must be fixed in
+the Render dashboard (restore/upgrade the expired free Postgres, or point `DATABASE_URL` at a new
+one, or deploy `render.live.yaml`, about $23/month). Then restart the service: Postgres is picked up
+automatically at boot and `/healthz` gains DB fields again.
+
+**v90n (this commit):** first slice of the mobile crash audit - unsafe `as String` / `as num` casts
+replaced with checks that degrade instead of crashing on the sign-up and SOS paths:
+`device_keys.dart` (a garbled key blob regenerates), `i18n.dart` (non-string table values become
+empty text), `net/api.dart` (`_strOrNull` / `_reqStr`; bad server JSON -> `ApiHttpError(502,
+'bad_reply')`), `updater.dart` (single asset name `Sentri.Apk`). Verified by the APK CI run only.
+
+**Still to do, in order:**
+1. Fix the database (above) - owner action in Render, then confirm `/healthz` shows DB fields.
+2. Finish the crash audit: remaining ` as String`, ` as Map<`, ` as List<`, `as num` and `!` on
+   server JSON, stored JSON and `jsonDecode` results under `mobile/lib`. Emergency paths first
+   (`sos_controller.dart`, protection service, alert keepalive, FCM handlers), then the rest.
+3. Verify real sign-up end-to-end against the live server (the check was interrupted mid-way).
+4. Keep this file current: add a short section per version, as sections 10-34 did.
+
+**Tooling notes:** Flutter/Dart are NOT installed on this machine - never trust a local "it compiles".
+Backend tests: `npm test` in `backend/` (vitest, about 2 min). `admin.test.ts` and
+`hostile-input.test.ts` can hit the 5 s timeout when the whole suite runs in parallel on a slow
+machine - rerun those two files alone before believing a failure. The GitHub token lives in Windows
+Credential Manager (repo-local `credential.helper=wincred`); the remote URL is clean - never print it.
+Start a FRESH chat thread for this project: the old ones hold 4,600+ items and time out on load.
+
 ## 0. Rules that prevent most mistakes
 1. Nothing can be compiled or run for the Flutter app in the sandbox used so far. GitHub Actions is the only compiler.
    Treat every Dart edit as unverified until a CI run is green. Read errors from the run page (section 3).

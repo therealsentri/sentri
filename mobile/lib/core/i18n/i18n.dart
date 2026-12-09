@@ -114,7 +114,9 @@ class I18n extends ChangeNotifier {
     if (_tables.containsKey(code)) return;
     final raw = await _load('assets/i18n/$code.json');
     final json = jsonDecode(raw) as Map<String, dynamic>;
-    _tables[code] = json.map((k, v) => MapEntry(k, v as String));
+    // v90m: a non-string value in a bundled table degrades to empty text,
+    // never a startup crash.
+    _tables[code] = json.map((k, v) => MapEntry(k, v is String ? v : ''));
   }
 
   /// Looks the key up in the current language, then English, then returns the key itself.

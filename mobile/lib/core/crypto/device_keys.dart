@@ -30,7 +30,15 @@ class DeviceKeys {
   ) async {
     final saved = await store.read(key);
     if (saved != null) {
-      return (jsonDecode(saved) as Map<String, dynamic>)['pub'] as String;
+      // v90m: a garbled stored blob must regenerate, never crash sign-up.
+      try {
+        final decoded = jsonDecode(saved);
+        if (decoded is Map<String, dynamic> && decoded['pub'] is String) {
+          return decoded['pub'] as String;
+        }
+      } catch (_) {
+        // fall through and generate fresh keys
+      }
     }
     final pair = await generate();
     final data = await pair.extract();

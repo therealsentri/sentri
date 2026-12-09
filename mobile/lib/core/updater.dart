@@ -15,7 +15,6 @@ class AppUpdater {
   static const _assetKey = 'update.assetid.v1';
   static const _lastCheckKey = 'update.lastcheck.v1';
   static const _skippedKey = 'update.skipped.v1';
-  static const bool _freeBuild = bool.fromEnvironment('SENTRI_FREE_BUILD', defaultValue: false);
 
   Future<Map<String, dynamic>?> check() async {
     try {
@@ -30,7 +29,8 @@ class AppUpdater {
       final res = await http.get(Uri.parse(_api), headers: {'User-Agent': 'Sentri'}).timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return null;
       final body = jsonDecode(res.body) as Map<String, dynamic>;
-      final wanted = _freeBuild ? 'sentri-VIC-FREE.apk' : 'sentri-latest.apk';
+      // v90m: the release publishes exactly one asset name now.
+      const wanted = 'Sentri.Apk';
       final assets = (body['assets'] as List<dynamic>? ?? const <dynamic>[]).whereType<Map<String, dynamic>>();
       Map<String, dynamic>? asset;
       for (final a in assets) {
