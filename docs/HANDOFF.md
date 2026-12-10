@@ -4,7 +4,7 @@ Read this whole file before touching anything. It records what exists, what was 
 the traps already found, and the exact next steps. The owner (Vic) is non-technical, works only from an Android phone,
 and has limited AI credit, so be accurate, keep replies short and plain, and never ask him to paste secrets in chat.
 
-## CURRENT STATE - 9 December 2026 (v90n). Read this first; sections 10-34 are history (they stop at v51).
+## CURRENT STATE - 9 December 2026 (v90o). Read this first; sections 10-34 are history (they stop at v51).
 
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
@@ -21,18 +21,35 @@ the Render dashboard (restore/upgrade the expired free Postgres, or point `DATAB
 one, or deploy `render.live.yaml`, about $23/month). Then restart the service: Postgres is picked up
 automatically at boot and `/healthz` gains DB fields again.
 
-**v90n (this commit):** first slice of the mobile crash audit - unsafe `as String` / `as num` casts
+**v90n (9 Dec, commit 60e3d8e):** first slice of the mobile crash audit - unsafe `as String` / `as num` casts
 replaced with checks that degrade instead of crashing on the sign-up and SOS paths:
 `device_keys.dart` (a garbled key blob regenerates), `i18n.dart` (non-string table values become
 empty text), `net/api.dart` (`_strOrNull` / `_reqStr`; bad server JSON -> `ApiHttpError(502,
-'bad_reply')`), `updater.dart` (single asset name `Sentri.Apk`). Verified by the APK CI run only.
+'bad_reply')`), `updater.dart` (single asset name `Sentri.Apk`). APK CI run: GREEN.
+
+**v90o (this commit):** crash audit, emergency paths. Two unguarded spots found and fixed:
+- `local_pin_vault.dart` - a garbled stored PIN blob or lockout guard now answers "wrong" (with
+  throwaway derives keeping the timing uniform) instead of crashing the cancel/duress PIN check
+  while an SOS is live. This was the worst crash the audit found.
+- `sos_controller.dart` `ContactStore.load()` - a garbled contacts blob now degrades to "no
+  contacts" instead of crashing onboarding/contacts at startup; entries also check their fields.
+- Audited and already safe (wrapped in try/catch): the queued-alert marker, `contact_people.load()`,
+  `push_service.dart`, `share_controller.dart` (incl. `trackPoints`), all of `net/models.dart`.
+
+**Sign-up VERIFIED end-to-end against the live server (9 Dec):** `/v1/auth/instant` 200 with tokens
+and isNew:true, contacts save (2) + read-back 200, refresh rotates both tokens 200, a returning
+number rejoins its own account (isNew:false). Cold start was 18 s (free plan waking); after that
+under 0.2 s. Caveat: still the MEMORY store until the database is fixed, so this data vanishes on
+restart. The full-suite vitest run had 6 timeout failures in `admin.test.ts` + `hostile-input.test.ts`;
+both files pass alone - machine slowness, not a regression.
 
 **Still to do, in order:**
 1. Fix the database (above) - owner action in Render, then confirm `/healthz` shows DB fields.
-2. Finish the crash audit: remaining ` as String`, ` as Map<`, ` as List<`, `as num` and `!` on
-   server JSON, stored JSON and `jsonDecode` results under `mobile/lib`. Emergency paths first
-   (`sos_controller.dart`, protection service, alert keepalive, FCM handlers), then the rest.
-3. Verify real sign-up end-to-end against the live server (the check was interrupted mid-way).
+2. Finish the crash audit: the emergency paths and `net/models.dart` are done (see v90o); the rest
+   of `mobile/lib` still has casts on stored JSON - `settings.dart` (17), `health_controller.dart`
+   (21), `chat_controller.dart` (15), `offline_message.dart` (14), `map_screen.dart` (21) are the
+   biggest. Most are probably safe (constructed values, not parsed data) - audit, don't blanket-change.
+3. DONE - sign-up verified end-to-end (see above). Re-run after the database is fixed.
 4. Keep this file current: add a short section per version, as sections 10-34 did.
 
 **Tooling notes:** Flutter/Dart are NOT installed on this machine - never trust a local "it compiles".

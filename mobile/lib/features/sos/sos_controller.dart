@@ -21,7 +21,10 @@ class LocalContact {
   final String phone;
   final String locale;
   Map<String, String> toJson() => {'p': phone, 'l': locale};
-  factory LocalContact.fromJson(Map<String, dynamic> j) => LocalContact(phone: j['p'] as String, locale: j['l'] as String);
+  // v90o: stored fields are checked, not cast - a wrong-typed field becomes an
+  // empty entry instead of a crash on the emergency path.
+  factory LocalContact.fromJson(Map<String, dynamic> j) =>
+      LocalContact(phone: j['p'] is String ? j['p'] as String : '', locale: j['l'] is String ? j['l'] as String : 'en');
 }
 
 /// Contacts are also kept on the phone, so the contacts screen works with no data.
@@ -31,9 +34,21 @@ class ContactStore {
   static const _k = 'contacts.v1';
 
   Future<List<LocalContact>> load() async {
-    final raw = await _store.read(_k);
-    if (raw == null) return const [];
-    return [for (final j in jsonDecode(raw) as List<dynamic>) LocalContact.fromJson(j as Map<String, dynamic>)];
+    // v90o: a garbled stored blob must degrade to "no contacts" - onboarding
+    // and the contacts screen read this at startup, and a crash here would
+    // lock a real person out of their safety list.
+    try {
+      final raw = await _store.read(_k);
+      if (raw == null) return const [];
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return [
+        for (final j in decoded)
+          if (j is Map<String, dynamic> && j['p'] is String) LocalContact.fromJson(j),
+      ];
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<void> save(List<LocalContact> c) => _store.write(_k, jsonEncode([for (final x in c) x.toJson()]));

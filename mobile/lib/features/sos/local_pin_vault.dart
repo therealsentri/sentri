@@ -63,14 +63,25 @@ class LocalPinVault {
 
     final raw = await _store.read(_kPins);
     if (raw == null) return PinDecision.wrong;
-    final j = jsonDecode(raw) as Map<String, dynamic>;
 
-    // Derive against both salts even for malformed input, to keep timing uniform.
+    // v90o: a garbled stored blob must answer "wrong", never crash the
+    // cancel/duress path while an SOS is live. The throwaway derives keep the
+    // timing uniform whether or not the blob parsed.
     final probe = isValidFormat(pin) ? pin : '00000000';
-    final cancelHash = await _derive(probe, base64.decode(j['cs'] as String));
-    final duressHash = await _derive(probe, base64.decode(j['ds'] as String));
-    final isCancel = isValidFormat(pin) && _constEq(cancelHash, base64.decode(j['ch'] as String));
-    final isDuress = isValidFormat(pin) && _constEq(duressHash, base64.decode(j['dh'] as String));
+    List<int> cancelHash, duressHash, cancelRef, duressRef;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      cancelHash = await _derive(probe, base64.decode(j['cs'] as String));
+      duressHash = await _derive(probe, base64.decode(j['ds'] as String));
+      cancelRef = base64.decode(j['ch'] as String);
+      duressRef = base64.decode(j['dh'] as String);
+    } catch (_) {
+      await _derive(probe, List<int>.filled(16, 0));
+      await _derive(probe, List<int>.filled(16, 0));
+      return PinDecision.wrong;
+    }
+    final isCancel = isValidFormat(pin) && _constEq(cancelHash, cancelRef);
+    final isDuress = isValidFormat(pin) && _constEq(duressHash, duressRef);
 
     if (isCancel || isDuress) {
       await _store.delete(_kGuard);
@@ -98,8 +109,17 @@ class LocalPinVault {
   Future<({int fails, DateTime lockedUntil})> _readGuard() async {
     final raw = await _store.read(_kGuard);
     if (raw == null) return (fails: 0, lockedUntil: DateTime.fromMillisecondsSinceEpoch(0));
-    final j = jsonDecode(raw) as Map<String, dynamic>;
-    return (fails: j['f'] as int, lockedUntil: DateTime.fromMillisecondsSinceEpoch(j['u'] as int));
+    // v90o: a garbled guard blob counts as "no lockout" - the real PIN check
+    // below still works, and still fails honestly.
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      return (
+        fails: j['f'] is int ? j['f'] as int : 0,
+        lockedUntil: DateTime.fromMillisecondsSinceEpoch((j['u'] as num?)?.toInt() ?? 0),
+      );
+    } catch (_) {
+      return (fails: 0, lockedUntil: DateTime.fromMillisecondsSinceEpoch(0));
+    }
   }
 
   Future<void> _writeGuard(int fails, DateTime lockedUntil) =>
