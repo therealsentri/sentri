@@ -418,6 +418,7 @@
   "travel.refresh": "Actualiser",
   "map.night_note": "Vision nocturne : la carte sombre brille où vous êtes passé. Elle dessine vos propres trajets enregistrés — aucune autre donnée.",
   "phone.signup_failed": "Le serveur Sentri n’a pas répondu. Il se réveille peut-être — patientez quelques secondes puis appuyez à nouveau sur Continuer.",
+  "phone.reaching": "Reaching Sentri — this can take a moment on slow networks…",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

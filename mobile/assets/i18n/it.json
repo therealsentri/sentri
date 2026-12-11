@@ -418,6 +418,7 @@
   "theme.dark": "Scuro",
   "theme.auto": "Auto",
   "phone.signup_failed": "Il server Sentri non ha risposto. Forse si sta svegliando — attendi qualche secondo e tocca di nuovo Continua.",
+  "phone.reaching": "Reaching Sentri — this can take a moment on slow networks…",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

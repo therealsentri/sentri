@@ -418,6 +418,7 @@
   "theme.dark": "ጥቁር",
   "theme.auto": "በራሱ",
   "phone.signup_failed": "Sentri አገልግሎቱ አላስተዋለም። በማንቃት ላይ ሊሆን ይችላል — ጥቂት ሰከንድ ይጠብቁ እና ቀጥል እንደገና ይንኩ።",
+  "phone.reaching": "Reaching Sentri — this can take a moment on slow networks…",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

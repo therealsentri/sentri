@@ -418,6 +418,7 @@
   "travel.refresh": "Megharịa",
   "map.night_note": "Ọhụ abalị: map gbara ọchịchịrị na-awụnwa okporo ụzọ ị gafere. Ọ na-ese ụzọ gị edebere — ọ dịghị data ọzọ.",
   "phone.signup_failed": "Edebeghị server Sentri zaa. Ọ nwere ike na-ete anya — chere sekọnd ole ma pịa Ịga n’ihu ọzọ.",
+  "phone.reaching": "Reaching Sentri — this can take a moment on slow networks…",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

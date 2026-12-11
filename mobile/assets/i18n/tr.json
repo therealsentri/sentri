@@ -418,6 +418,7 @@
   "travel.refresh": "Yenile",
   "map.night_note": "Gece görüşü: karanlık harita geçtiğin yerlerde parlar. Yalnızca kendi kaydedilen rotalarını boyar — başka veri yok.",
   "phone.signup_failed": "Sentri sunucusu yanıt vermedi. Uyanıyor olabilir — birkaç saniye bekleyip Devam et’e tekrar dokunun.",
+  "phone.reaching": "Reaching Sentri — this can take a moment on slow networks…",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

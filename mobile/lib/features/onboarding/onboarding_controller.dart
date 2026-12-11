@@ -113,6 +113,11 @@ class OnboardingController extends ChangeNotifier {
       await body();
     } on ApiHttpError catch (e) {
       errorKey = e.status == 409 ? 'sos.contacts_busy' : (e.status == 429 ? 'common.too_many' : failKey);
+    } on ApiUnreachable {
+      // v90r: a network failure is NOT a mystery — the step's own failKey says
+      // exactly what happened ("the Sentri server didn't answer…"). The vague
+      // "something went wrong" made an unreachable server look like a broken app.
+      errorKey = failKey;
     } catch (_) {
       errorKey = 'common.error';
     } finally {
@@ -138,13 +143,20 @@ class OnboardingController extends ChangeNotifier {
       // No Telegram, no code: the phone number and this device's own keys create
       // the account (or resume the existing one) and a session in one step.
       final keys = await DeviceKeys.loadOrCreate(keyStore);
-      await api.signUpInstant(
-        phone: p,
-        platform: platform,
-        publicKey: keys.publicKeyB64,
-        boxPublicKey: keys.boxPublicKeyB64,
-        locale: i18n.code,
-      );
+      try {
+        await api.signUpInstant(
+          phone: p,
+          platform: platform,
+          publicKey: keys.publicKeyB64,
+          boxPublicKey: keys.boxPublicKeyB64,
+          locale: i18n.code,
+        );
+      } on TimeoutException {
+        // v90r: cap the wake wait. The API's patient retry chain can hold a
+        // request for ~9 minutes on an unreachable server; sign-up is an
+        // interactive screen and must hand control back inside a minute.
+        throw ApiUnreachable('sign-up wait capped at 50s (server unreachable)');
+      }
       phone = p;
       final dc = dialCodeFromE164(p);
       if (dc != null) countryCode = dc;

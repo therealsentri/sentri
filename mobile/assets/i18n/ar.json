@@ -418,6 +418,7 @@
   "travel.refresh": "تحديث",
   "map.night_note": "الرؤية الليلية: تتوهج الخريطة الداكنة حيث مررت. ترسم مساراتك المتتبعة فقط — لا بيانات أخرى.",
   "phone.signup_failed": "لم يجب خادم سينتري. ربما يستيقظ — انتظر بضع ثوان واضغط متابعة مرة أخرى.",
+  "phone.reaching": "Reaching Sentri — this can take a moment on slow networks…",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

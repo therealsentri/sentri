@@ -418,6 +418,7 @@
   "travel.refresh": "更新",
   "map.night_note": "夜間視覚:暗い地図があなたの通った場所で光ります。描くのはあなた自身の記録された経路だけ — 他のデータはありません。",
   "phone.signup_failed": "Sentriサーバーが応答しませんでした。起動中かもしれません — 数秒待って、もう一度続行をタップしてください。",
+  "phone.reaching": "Reaching Sentri — this can take a moment on slow networks…",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

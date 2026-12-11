@@ -418,6 +418,7 @@
   "travel.refresh": "Refresh",
   "map.night_note": "Night vision: the dark map dey glow where you don pass. E dey show your own route wey dem don track — no other data.",
   "phone.signup_failed": "Sentri server no answer. E fit dey wake — wait small seconds, press Continue again.",
+  "phone.reaching": "Reaching Sentri — this can take a moment on slow networks…",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

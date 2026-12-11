@@ -418,6 +418,7 @@
   "travel.refresh": "रिफ्रेश",
   "map.night_note": "रात्रि दृष्टि: गहरा नक्शा वहाँ चमकता है जहाँ से आप गुज़रे। वह सिर्फ़ आपके दर्ज किए रास्ते बनाता है — कोई और डेटा नहीं।",
   "phone.signup_failed": "Sentri सर्वर ने जवाब नहीं दिया। शायद जाग रहा है — कुछ सेकंड रुकें और फिर जारी रखें दबाएँ।",
+  "phone.reaching": "Reaching Sentri — this can take a moment on slow networks…",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",

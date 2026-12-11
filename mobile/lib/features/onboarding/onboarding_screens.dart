@@ -312,6 +312,17 @@ class _PhoneStepState extends State<_PhoneStep> {
                 onPressed: widget.c.busy ? null : () => unawaited(widget.c.submitPhone(_ctl.text)),
                 label: widget.i18n.t('common.continue'),
               ),
+              // v90r: say what the wait is. A frozen button on a slow network
+              // looked exactly like a dead app.
+              if (widget.c.busy)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    widget.i18n.t('phone.reaching'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, height: 1.35, color: Flat.muted(context)),
+                  ),
+                ),
             ]),
           ),
         ],

@@ -418,6 +418,7 @@
   "theme.dark": "Dunkel",
   "theme.auto": "Auto",
   "phone.signup_failed": "Der Sentri-Server hat nicht geantwortet. Er wacht vielleicht auf — warte ein paar Sekunden und tippe erneut auf Weiter.",
+  "phone.reaching": "Reaching Sentri — this can take a moment on slow networks…",
   "intro.skip": "Skip",
   "intro.next": "Next",
   "intro.start": "Get started",
