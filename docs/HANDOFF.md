@@ -4,7 +4,7 @@ Read this whole file before touching anything. It records what exists, what was 
 the traps already found, and the exact next steps. The owner (Vic) is non-technical, works only from an Android phone,
 and has limited AI credit, so be accurate, keep replies short and plain, and never ask him to paste secrets in chat.
 
-## CURRENT STATE - 11 December 2026 (v90s). Read this first; sections 10-34 are history (they stop at v51).
+## CURRENT STATE - 11 December 2026 (v90u). Read this first; sections 10-34 are history (they stop at v51).
 
 **ROOT CAUSE of the "sign-up bug" (found live on the owner's itel P55 over adb, 11 Dec):**
 MTN Nigeria mobile data CANNOT reach `sentri-api.onrender.com` (Render's Cloudflare origin,
@@ -47,6 +47,20 @@ and live-test Continue (expect honest error in <=50s on MTN data) at next connec
    Empty contact list on the phone in the evening = the Render server restarted again (memory store
    wipes on every restart; the dead-Postgres blocker strikes again). Session heal silently
    re-created the account - working as designed.
+
+**v90t/v90u (11 Dec late, commits fad98a0..3b245b5):** the minify-off patch needed three rounds
+to stick, because the Flutter 3.50 template pairs with AGP 9, which shrinks release builds BY
+DEFAULT: the generated gradle has NO minifyEnabled/isMinifyEnabled line at all (nothing to
+replace - the diagnostic printed `[]`), and resource shrinking is also on by default (its being on
+with code shrinking off fails the build: "Removing unused resources requires unused code
+shrinking"). Final fix in both workflows: if no minify line exists, inject
+`isMinifyEnabled = false` + `isShrinkResources = false` into the release block (chr(10) injection -
+a real newline inside a heredoc python literal broke the YAML twice; use chr(10), never '
+').
+Proof it works: the paid APK grew 60,747,545 -> 66,932,359 bytes and the TypeToken crash is GONE
+from device logcat at startup. Test alert on device now answers "None of your contacts have
+Sentri yet." (was "Something went wrong"). CI run 48886305666 GREEN; both APKs in Downloads;
+website Sentri.Apk verified byte-for-byte (66,932,359). APK installed on the owner's itel A666L.
 
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
