@@ -4,7 +4,7 @@ Read this whole file before touching anything. It records what exists, what was 
 the traps already found, and the exact next steps. The owner (Vic) is non-technical, works only from an Android phone,
 and has limited AI credit, so be accurate, keep replies short and plain, and never ask him to paste secrets in chat.
 
-## CURRENT STATE - 9 December 2026 (v90o). Read this first; sections 10-34 are history (they stop at v51).
+## CURRENT STATE - 10 December 2026 (v90p). Read this first; sections 10-34 are history (they stop at v51).
 
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
@@ -58,6 +58,30 @@ Backend tests: `npm test` in `backend/` (vitest, about 2 min). `admin.test.ts` a
 machine - rerun those two files alone before believing a failure. The GitHub token lives in Windows
 Credential Manager (repo-local `credential.helper=wincred`); the remote URL is clean - never print it.
 Start a FRESH chat thread for this project: the old ones hold 4,600+ items and time out on load.
+
+**v90p (this commit) - the owner's fix list:**
+- BLUETOOTH MESSAGING REMOVED. The five radio transports (BLE advertise mesh, Nearby
+  Bluetooth+Wi-Fi Direct, UDP hotspot broadcast, Meshtastic LoRa, satellite gateway) and the
+  offline screen are deleted. Offline messaging is now what actually works without data: the
+  server post office (store-and-forward push, the "Facebook Free Mode" model) and plain SMS.
+  `offline_mesh.dart` stays only as the emergency outbox (zero transports wired).
+- SESSION NEVER ENDS. On a rejected refresh the phone now silently re-signs-in with its own
+  number and keys (`_healSession` in services.dart) - the same account returns by phone number.
+  Only a phone with no stored number falls back to onboarding. Root cause of lost sessions was
+  the dead database wiping accounts on every Render restart; the DB fix is still the owner's.
+- FALSE SOS TRIGGERS. Shake is now OFF by default (one-time migration flips it off on phones
+  that had the old default; re-enable in settings), and a deliberate shake now needs FOUR very
+  hard shakes at 3.6 g (Kotlin + Dart detectors). Volume presses (3-6) unchanged - deliberate.
+- INVITE SENT IMMEDIATELY. Saving a new emergency contact now fires the invite share at once.
+- VOICE NOTE BUBBLE is WhatsApp-style: round play button, filling waveform, duration. The
+  "Voice note" filler label is gone from media bubbles.
+- ALREADY IN PLACE (verified in code, blocked only by the dead database): alerts repeat with
+  sound+vibration every 30 s forever until attended (FLAG_INSISTENT), full-screen intent,
+  store-and-forward chat delivery. "Not on Sentri yet" for a contact who IS on Sentri, and
+  undelivered messages, are the wiped database - the server literally cannot see the account.
+  THIS is the remaining blocker and it is an owner action in the Render dashboard.
+- Tests: offline transport tests removed with the transports; mesh-core tests (relay, acks,
+  routing) kept with the FakeRadio.
 
 ## 0. Rules that prevent most mistakes
 1. Nothing can be compiled or run for the Flutter app in the sandbox used so far. GitHub Actions is the only compiler.

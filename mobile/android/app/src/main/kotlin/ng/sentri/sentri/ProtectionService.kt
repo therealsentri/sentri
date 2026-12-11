@@ -115,8 +115,9 @@ class ProtectionService : Service() {
 
         if (sm != null) shake?.unregister(sm)
         shake = null
-        // Only register when the sensor actually exists. A deliberate SOS shake needs
-        // three hard shakes; accidental knocks must not fire an emergency.
+        // v90p: a deliberate SOS shake now needs FOUR very hard shakes — the old
+        // three-at-2.7 g fired emergencies by themselves (walking with the phone,
+        // a bumpy ride). Emergency triggers must never be ambiguous.
         if (p.shake && sm != null) shake = ShakeDetector(p.shakeSensitivity) { TriggerDispatcher.fire(this, "shake") }.also { it.register(sm) }
 
         power?.unregister(this); power = null

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, debugPrint;
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'core/config.dart';
+import 'core/crypto/device_keys.dart';
 import 'core/i18n/i18n.dart';
 import 'core/net/api.dart';
 import 'core/phone.dart';
@@ -24,14 +25,9 @@ import 'features/health/awards.dart';
 import 'features/health/exercise_controller.dart';
 import 'features/inbox/inbox_controller.dart';
 import 'features/location/location.dart';
-import 'features/offline/nearby_transport.dart';
-import 'features/offline/ble_mesh_transport.dart';
-import 'features/offline/meshtastic_transport.dart';
 import 'features/offline/offline_mesh.dart';
 import 'features/offline/offline_message.dart';
 import 'features/offline/offline_transport.dart';
-import 'features/offline/satellite_transport.dart';
-import 'features/offline/udp_lan_transport.dart';
 import 'features/police/police_directory.dart';
 import 'features/share/share_controller.dart';
 import 'features/onboarding/onboarding_controller.dart';
@@ -155,13 +151,11 @@ class AppServices {
     final location = GeolocatorSource();
     final battery = BatteryPlusSource();
 
-    // v81: the offline mesh is built before SOS so an emergency can be handed
-    // to nearby phones as well as to the contacts by SMS. Six rails (v84)
-    // stand beside each other: Nearby (Bluetooth + Wi-Fi Direct), the BitChat-
-    // style Bluetooth advertise mesh, the Wi-Fi broadcast for a shared hotspot,
-    // Meshtastic (kilometres per hop when a LoRa node is paired), the satellite
-    // gateway slot, and SMS. The first rail that is actually available carries
-    // the message; the queue keeps trying until one does.
+    // v90p: the Bluetooth/Wi-Fi/Meshtastic rails are GONE - the owner removed
+    // them. What remains is what actually delivers without mobile data: the
+    // server post office (store-and-forward push) and plain SMS. The mesh
+    // object stays only as the emergency outbox that holds an alert until a
+    // rail can take it.
     final offline = OfflineMesh(
       store: OfflineMessageStore(store),
       deviceName: 'Sentri ${session.userId == null ? 'phone' : session.userId!.substring(0, 4)}',
@@ -171,7 +165,7 @@ class AppServices {
         final p = normalizePhone(settings.lastPhone);
         return p == null ? '' : phoneHash(p);
       }(),
-      transports: <OfflineTransport>[NearbyTransport(), BleMeshTransport(), UdpLanTransport(), MeshtasticTransport(), SatelliteTransport()],
+      transports: const <OfflineTransport>[],
       // BitChat relays up to 7 hops; match that, so a chains of phones truly
       // extends the reach.
       maxHops: 7,
@@ -241,7 +235,11 @@ class AppServices {
       platform: Platform.isIOS ? 'ios' : 'android',
     );
     // If the server says it no longer knows this phone, start sign-in again instead of failing quietly.
-    httpApi.onSessionExpired = () => unawaited(onboarding.sessionExpired());
+    // v90p: the session NEVER ends. When the server no longer knows this
+    // device, the phone quietly signs itself back in with its own number and
+    // keys — the same account returns by phone number — instead of throwing
+    // the person back into onboarding.
+    httpApi.onSessionExpired = () => unawaited(_healSession());
     await onboarding.resume();
 
     final s = AppServices._(
@@ -365,5 +363,35 @@ class AppServices {
     checkin.dispose();
     sos.dispose();
     share.dispose();
+  }
+
+  /// v90p: the session NEVER ends. When the server no longer knows this device
+  /// (a restored or replaced database, a wiped store), the phone quietly signs
+  /// itself back in with its own number and keys — the same account returns by
+  /// phone number — instead of throwing the person back into onboarding. Only
+  /// a phone with no number stored at all takes the old path.
+  Future<void> _healSession() async {
+    final phone = normalizePhone(settings.lastPhone);
+    if (phone == null) {
+      await onboarding.sessionExpired();
+      return;
+    }
+    try {
+      final keys = await DeviceKeys.loadOrCreate(store);
+      await api.signUpInstant(
+        phone: phone,
+        platform: 'android',
+        publicKey: keys.publicKeyB64,
+        boxPublicKey: keys.boxPublicKeyB64,
+        locale: settings.language,
+      );
+      // The fresh session needs its push channel and chat poll re-registered.
+      unawaited(_push.start());
+      unawaited(chat.start());
+    } catch (_) {
+      // The server is unreachable or refused: the honest old path stays —
+      // onboarding, with the number pre-filled from lastPhone.
+      await onboarding.sessionExpired();
+    }
   }
 }

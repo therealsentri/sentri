@@ -30,9 +30,15 @@ object Prefs {
 
     fun load(ctx: Context): Triggers {
         val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        // v90p: one-time migration - the old default had shake on, and it fired
+        // emergencies by itself. Every phone gets shake switched off once; it
+        // can be re-enabled (now much harder to fire) in settings.
+        if (!p.getBoolean("v90p_migrated", false)) {
+            p.edit().putBoolean("shake", false).putBoolean("v90p_migrated", true).apply()
+        }
         return Triggers(
             enabled = p.getBoolean("enabled", false),
-            shake = p.getBoolean("shake", true),
+            shake = p.getBoolean("shake", false),
             volume = p.getBoolean("volume", true),
             power = p.getBoolean("power", false),
             floating = p.getBoolean("floating", true),

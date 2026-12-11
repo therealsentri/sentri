@@ -19,8 +19,9 @@ class ShakeDetector(
     private val hits = ArrayDeque<Long>()
     private var lastFiredAt = 0L
 
-    // 1.0 -> 2.7 g. Higher sensitivity needs less force.
-    private val thresholdG: Double get() = 2.7 / sensitivity.coerceIn(0.5, 1.5)
+    // v90p: 1.0 -> 3.6 g (was 2.7 g, which fired on ordinary jostling).
+    // Higher sensitivity needs less force, within limits.
+    private val thresholdG: Double get() = 3.6 / sensitivity.coerceIn(0.5, 1.5)
 
     fun register(sm: SensorManager) {
         val accel = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
@@ -48,7 +49,7 @@ class ShakeDetector(
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     companion object {
-        private const val REQUIRED_SHAKES = 3
+        private const val REQUIRED_SHAKES = 4
         private const val WINDOW_MS = 1_500L
         private const val MIN_GAP_MS = 150L
         private const val COOLDOWN_MS = 5_000L

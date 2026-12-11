@@ -7,8 +7,10 @@ import 'dart:math';
 /// [requiredShakes] of them within [window] is a trigger. A cooldown prevents double triggers.
 class ShakeDetector {
   ShakeDetector({
-    this.thresholdG = 2.7,
-    this.requiredShakes = 3,
+    // v90p: four very hard shakes (was three above 2.7 g, which fired on
+    // ordinary jostling). An emergency must never be ambiguous.
+    this.thresholdG = 3.6,
+    this.requiredShakes = 4,
     this.window = const Duration(milliseconds: 1500),
     this.minGap = const Duration(milliseconds: 150),
     this.cooldown = const Duration(seconds: 5),

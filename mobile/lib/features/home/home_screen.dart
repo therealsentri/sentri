@@ -31,7 +31,6 @@ import '../onboarding/floating3d.dart';
 import '../../core/widgets/glass.dart';
 import '../checkin/checkin_controller.dart';
 import '../offline/offline_mesh.dart';
-import '../offline/offline_screen.dart';
 import '../onboarding/permissions_panel.dart';
 import '../sos/pin_pad.dart';
 import '../sos/contact_people.dart';
@@ -848,20 +847,8 @@ class _ShortcutsPage extends StatelessWidget {
                       )),
                     ),
                   ),
-                  if (w.offline != null) ...[
-                    const SizedBox(height: 16),
-                    Card(
-                      child: ListTile(
-                        leading: Icon(Icons.bluetooth_connected, color: cs.primary),
-                        title: Text(t('offline.card')),
-                        subtitle: Text(t('offline.card_sub'), style: const TextStyle(fontSize: 12, height: 1.3)),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => OfflineScreen(mesh: w.offline!, i18n: w.i18n),
-                        )),
-                      ),
-                    ),
-                  ],
+                  // v90p: the Bluetooth offline-messaging card is gone —
+                  // the feature was removed at the owner's request.
                   const SizedBox(height: 16),
                   PermissionsPanel(bridge: w.bridge, i18n: w.i18n),
                 ],

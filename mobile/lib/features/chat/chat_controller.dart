@@ -468,9 +468,8 @@ class ChatController extends ChangeNotifier {
       mine: true,
       mediaMime: mime,
     );
-    if (m.body.isEmpty) {
-      m.body = (mime.startsWith('audio/') ? '\u{1F3A4} Voice note' : '\u{1F4F7} Photo');
-    }
+    // v90p: WhatsApp-style — a media bubble carries no filler label. The
+    // voice note shows its own player; the photo shows itself.
     thread.messages.add(m);
     notifyListeners();
     unawaited(_persistLocal());

@@ -487,6 +487,11 @@ class _AddSheetState extends State<_AddSheet> {
         for (final c in widget.saved) (phone: c.phone, locale: c.locale),
         (phone: p, locale: widget.appLocale),
       ]);
+      // v90p: the request to accept leaves the phone IMMEDIATELY — no extra
+      // tap. The person gets the invite the moment they are added.
+      if (context.mounted) {
+        await Share.share('${t('share.invite_text')} https://sentri.com.ng');
+      }
       if (context.mounted) Navigator.of(context).pop(true);
     } on ApiHttpError catch (e) {
       if (mounted) setState(() {

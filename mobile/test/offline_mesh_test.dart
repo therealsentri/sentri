@@ -1,15 +1,9 @@
-import 'dart:typed_data';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentri/core/crash_log.dart';
 import 'package:sentri/core/storage/key_value_store.dart';
-import 'package:sentri/features/offline/ble_mesh_transport.dart';
-import 'package:sentri/features/offline/meshtastic_transport.dart';
 import 'package:sentri/features/offline/offline_mesh.dart';
 import 'package:sentri/features/offline/offline_message.dart';
 import 'package:sentri/features/offline/offline_transport.dart';
-import 'package:sentri/features/offline/satellite_transport.dart';
-import 'package:sentri/features/offline/udp_lan_transport.dart';
 
 /// Pretends to be several phones with controllable range. Each device registers
 /// the callback the mesh gives its transport, so messages, acks and relays
@@ -159,40 +153,6 @@ void main() {
     expect(await CrashLog.takeLastCrash(), contains('something actually broke'));
   });
 
-  test('satellite transport: nothing is claimed while no gateway is paired', () async {
-    final satellite = SatelliteTransport();
-    final mesh = OfflineMesh(
-      store: OfflineMessageStore(MemoryKeyValueStore()),
-      deviceName: 'sat-solo',
-      transports: [UnavailableTransport(), satellite],
-    );
-    await mesh.start();
-    final m = await mesh.send('uplink me');
-    expect(m.status, OfflineDelivery.queued); // honest: the satellite never got it
-    expect(satellite.isAvailable, isFalse);
-    expect(mesh.hasTransport, isFalse);
-    expect(mesh.satelliteStatus, contains('Not supported'));
-    await mesh.stop();
-  });
-
-  test('satellite transport: a paired provider accepts the payload and the mesh marks it sent', () async {
-    final provider = _CapturingSatellite();
-    final satellite = SatelliteTransport(provider: provider);
-    final mesh = OfflineMesh(
-      store: OfflineMessageStore(MemoryKeyValueStore()),
-      deviceName: 'uplink',
-      transports: [UnavailableTransport(), satellite],
-    );
-    mesh.replaceTransports([UnavailableTransport(), satellite]);
-    await mesh.start();
-    final m = await mesh.send('pass over now');
-    await _settle();
-    expect(provider.transmitted, hasLength(1));
-    // The mesh's own record is the truth: handed over, receipt still awaited.
-    expect(mesh.messages.firstWhere((x) => x.id == m.id).status, OfflineDelivery.sent);
-    await mesh.stop();
-  });
-
   test('a message that arrives while the app is closed raises the incoming callback', () async {
     final hub = MeshHub();
     final a = await _device('A', hub);
@@ -204,86 +164,6 @@ void main() {
     expect(seen.any((x) => x.body == 'ping from B'), isTrue);
     await a.stop();
     await b.stop();
-  });
-
-  test('every rail says WHY it is not up — the screen can show the exact fix', () async {
-    final ble = BleMeshTransport();
-    final udp = UdpLanTransport();
-    final meshtastic = MeshtasticTransport();
-    await ble.start(deviceName: 't', onMessage: (_) {}, onDeviceFound: (_) {}, onDeviceLost: (_) {});
-    await udp.start(deviceName: 't', onMessage: (_) {}, onDeviceFound: (_) {}, onDeviceLost: (_) {});
-    await meshtastic.start(deviceName: 't', onMessage: (_) {}, onDeviceFound: (_) {}, onDeviceLost: (_) {});
-    // Every rail that did NOT come up must say something more useful than
-    // silence — a permission, a radio, a hotspot, a missing node.
-    for (final t in <dynamic>[ble, udp, meshtastic]) {
-      if (!t.isAvailable as bool) {
-        expect((t.statusNote as String).length, greaterThan(5), reason: '${t.name} gave no reason');
-      }
-    }
-    expect(meshtastic.statusNote, contains('node'));
-    await ble.stop();
-    await udp.stop();
-    await meshtastic.stop();
-  });
-
-  test('the Meshtastic rail stays honest when no LoRa node is paired', () async {
-    // In the test runner there is no Bluetooth and no node, so the kilometre
-    // rail must refuse to claim availability like every other rail.
-    final meshtastic = MeshtasticTransport();
-    final mesh = OfflineMesh(
-      store: OfflineMessageStore(MemoryKeyValueStore()),
-      deviceName: 'mt-solo',
-      transports: [UnavailableTransport(), meshtastic],
-    );
-    await mesh.start();
-    final m = await mesh.send('nobody out there');
-    await _settle();
-    expect(meshtastic.isAvailable, isFalse);
-    expect(mesh.messages.firstWhere((x) => x.id == m.id).status, OfflineDelivery.queued);
-    await mesh.stop();
-  });
-
-  test('Meshtastic wire packets round-trip: build, decode, same text', () {
-    const text = 'hello from the long range rail';
-    final built = buildMeshtasticTextPacket(text);
-    expect(decodeMeshtasticText(built), text);
-  });
-
-  test('Meshtastic decode ignores non-text packets and garbage', () {
-    // An empty buffer and random noise decode to nothing, never a crash.
-    expect(decodeMeshtasticText(Uint8List(0)), isNull);
-    expect(decodeMeshtasticText(Uint8List.fromList([0xFF, 0x00, 0x13, 0x37])), isNull);
-    // A FromRadio carrying a non-text port (portnum 2, e.g. an admin
-    // response) is not mistaken for a chat message. Hand-built wire bytes:
-    // FromRadio{ packet{ decoded{ portnum:2, payload:"not a chat" } } }.
-    const payload = 'not a chat';
-    final data = <int>[0x08, 0x02, 0x12, payload.length, ...payload.codeUnits];
-    final packet = <int>[0x22, data.length, ...data];
-    final fromRadio = <int>[0x12, packet.length, ...packet];
-    expect(decodeMeshtasticText(Uint8List.fromList(fromRadio)), isNull);
-  });
-
-  test('the Bluetooth mesh and Wi-Fi broadcast rails stay honest when their radios are missing', () async {
-    // The BLE plugin is absent in the test runner, so that rail must refuse
-    // to claim availability. The Wi-Fi broadcast rail is different: a plain
-    // UDP socket binds on ANY machine (that is genuinely available), so only
-    // what must hold everywhere is asserted here - no message is ever marked
-    // delivered, because nobody is out there to acknowledge it.
-    final ble = BleMeshTransport();
-    final udp = UdpLanTransport();
-    final mesh = OfflineMesh(
-      store: OfflineMessageStore(MemoryKeyValueStore()),
-      deviceName: 'rails-solo',
-      transports: const [UnavailableTransport()],
-    );
-    mesh.replaceTransports([UnavailableTransport(), ble, udp]);
-    await mesh.start();
-    final m = await mesh.send('no radios here');
-    await _settle();
-    expect(ble.isAvailable, isFalse);
-    expect(mesh.messages.firstWhere((x) => x.id == m.id).status, isNot(OfflineDelivery.delivered));
-    expect(mesh.messages.every((x) => x.status != OfflineDelivery.delivered), isTrue);
-    await mesh.stop();
   });
 
   test('v89 social relay: the message crosses a stranger silently; only the destined phone opens it and the ack walks back', () async {
@@ -346,19 +226,4 @@ void main() {
     await _settle();
     expect(notes, isEmpty); // B did not open it, did not ack it - just carried it
   });
-}
-
-class _CapturingSatellite implements SatelliteProvider {
-  final List<OfflineMessage> transmitted = [];
-  @override
-  String get name => 'Fake satellite';
-  @override
-  bool get isAvailable => true;
-  @override
-  Future<bool> transmit(OfflineMessage message) async {
-    transmitted.add(message);
-    return true;
-  }
-  @override
-  Stream<OfflineMessage> get incoming => const Stream.empty();
 }

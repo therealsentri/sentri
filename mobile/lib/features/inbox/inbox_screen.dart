@@ -20,7 +20,6 @@ import '../chat/chat_controller.dart';
 import '../chat/chat_screens.dart';
 import '../map/map_screen.dart' show sentriBaseLayers;
 import '../offline/offline_mesh.dart';
-import '../offline/offline_screen.dart';
 import '../share/share_screen.dart';
 import '../push/push_service.dart';
 import 'inbox_controller.dart';
@@ -226,15 +225,13 @@ class _InboxScreenState extends State<InboxScreen> {
   }
 
   /// The Chats button, sitting beside the All/Alerts/Tips pills. Opens the
-  /// offline messenger (nearby phones, hotspot, Meshtastic LoRa, satellite).
+  /// chats with emergency contacts (server + SMS when data is down).
   Widget _chatButton(BuildContext context) {
     final t = widget.i18n.t;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => widget.chat != null
-            ? ChatHomeScreen(chat: widget.chat!, i18n: widget.i18n, mesh: widget.offline)
-            : OfflineScreen(mesh: widget.offline!, i18n: widget.i18n),
+        builder: (_) => ChatHomeScreen(chat: widget.chat!, i18n: widget.i18n, mesh: widget.offline),
       )),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),

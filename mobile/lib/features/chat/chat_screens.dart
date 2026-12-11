@@ -707,16 +707,47 @@ class _VoiceBubbleState extends State<_VoiceBubble> {
   @override
   Widget build(BuildContext context) {
     final playing = _player?.value.isInitialized == true && _player!.value.isPlaying;
+    final pos = _player?.value.position ?? Duration.zero;
+    final total = _player?.value.duration ?? Duration.zero;
+    final played = total > Duration.zero ? pos.inMilliseconds / total.inMilliseconds : 0.0;
+    // v90p: WhatsApp-style voice note — a round play button, a waveform that
+    // fills as it plays, and the length on the right. No label, no chrome.
+    const bars = <double>[5, 9, 13, 7, 15, 11, 6, 14, 9, 12, 6, 13, 10, 5, 12, 8, 11, 5, 14, 9];
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        GestureDetector(
-          onTap: _toggle,
-          child: Icon(playing ? Icons.pause_circle_outline : Icons.play_circle_fill, size: 30, color: widget.accent),
-        ),
-        const SizedBox(width: 8),
-        Icon(Icons.graphic_eq, size: 18, color: widget.accent.withValues(alpha: 0.75)),
-      ]),
+      padding: const EdgeInsets.only(top: 2, bottom: 4),
+      child: SizedBox(
+        width: 210,
+        child: Row(children: [
+          GestureDetector(
+            onTap: _toggle,
+            child: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill, size: 30, color: widget.accent),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (var i = 0; i < bars.length; i++)
+                  Container(
+                    width: 3,
+                    height: bars[i],
+                    decoration: BoxDecoration(
+                      color: widget.accent.withValues(alpha: (i + 1) / bars.length <= played ? 1.0 : 0.45),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            total > Duration.zero ? _clockFmt(total) : _clockFmt(pos),
+            style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.75)),
+          ),
+        ]),
+      ),
     );
   }
+
+  static String _clockFmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 }

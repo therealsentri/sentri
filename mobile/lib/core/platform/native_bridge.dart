@@ -5,7 +5,10 @@ enum TriggerType { floating, volume, shake, power, widget, resume }
 
 class TriggerSettings {
   const TriggerSettings({
-    this.shake = true,
+    // v90p: shake no longer fires an emergency by default — it misfired on
+    // real phones. It can still be turned on in settings, where the gesture
+    // itself is now much harder to complete by accident.
+    this.shake = false,
     this.volume = true,
     this.power = false,
     this.floating = true,
