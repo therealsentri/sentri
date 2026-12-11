@@ -64,6 +64,19 @@ jobs:
           s = re.sub(r'shrinkResources\s+true', 'shrinkResources false', s)
           print('GRADLE-PATCH minify lines now:', [l.strip() for l in s.splitlines() if 'inify' in l or 'hrink' in l])
           open(path, 'w').write(s)
+          print('--- buildTypes context ---')
+          import io as _io
+          _t = s.splitlines()
+          for i, l in enumerate(_t):
+              if 'buildTypes' in l:
+                  print('
+'.join(_t[i:i + 10]))
+          for extra in ('android/gradle.properties', 'android/build.gradle', 'android/build.gradle.kts', 'android/settings.gradle', 'android/settings.gradle.kts'):
+              try:
+                  print('---', extra, '---')
+                  print(open(extra).read())
+              except OSError:
+                  pass
           PY
 
       - name: Install release signing key
