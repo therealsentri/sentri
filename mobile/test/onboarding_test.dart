@@ -73,12 +73,14 @@ void main() {
       expect(r.api.instantCalls, 0);
     });
 
-    test('an unreachable server shows an error and does not move on', () async {
+    test('an unreachable server shows the server-did-not-answer message and does not move on', () async {
       final r = _rig();
       r.api.unreachable = true;
       await r.c.submitPhone('08031234567');
       expect(r.c.step, isNot(OnboardingStep.contacts));
-      expect(r.c.errorKey, 'common.error');
+      // v90r: a network failure is not a mystery — the phone step's own message
+      // ("the Sentri server didn't answer…") is shown, never the vague one.
+      expect(r.c.errorKey, 'phone.signup_failed');
       expect(r.c.busy, isFalse);
     });
 
