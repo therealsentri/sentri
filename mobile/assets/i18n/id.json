@@ -42,7 +42,6 @@
   "home.check_safe": "Aku aman",
   "home.check_pick": "Pilih waktu",
   "triggers.title": "Cara memanggil pertolongan",
-  "triggers.shake": "Guncang ponselnya",
   "triggers.volume": "Tombol volume (atas, bawah, atas, bawah)",
   "triggers.power": "Tekan tombol daya untuk memicu peringatan",
   "triggers.power_note": "Upaya maksimal: tidak semua ponsel melaporkan tekanan. Peringatan aktif setelah jumlah tekanan yang Anda pilih di bawah.",

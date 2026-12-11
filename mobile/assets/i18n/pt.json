@@ -58,7 +58,6 @@
   "home.check_safe": "Estou seguro",
   "home.check_pick": "Escolha um horário",
   "triggers.title": "Formas de pedir socorro",
-  "triggers.shake": "Sacuda o telefone",
   "triggers.volume": "Botões de volume (sobe, desce, sobe, desce)",
   "triggers.power": "Toque o botão de energia para lançar o alerta",
   "triggers.power_note": "Melhor esforço: nem todos os telefones reportam os toques. O alerta parte após os toques que escolheu abaixo.",

@@ -42,7 +42,6 @@
   "home.check_safe": "Je vais bien",
   "home.check_pick": "Choisis un moment",
   "triggers.title": "Façons d'appeler à l'aide",
-  "triggers.shake": "Secoue le téléphone",
   "triggers.volume": "Boutons de volume (haut, bas, haut, bas)",
   "triggers.power": "Appuyez le bouton marche/arrêt pour déclencher l'alerte",
   "triggers.power_note": "Effort optimisé : tous les téléphones ne signalent pas les appuis. L'alerte part après le nombre d'appuis que vous avez choisi ci-dessous.",

@@ -58,7 +58,6 @@
   "home.check_safe": "Ich bin sicher",
   "home.check_pick": "Zeit wählen",
   "triggers.title": "Wege, um Hilfe zu rufen",
-  "triggers.shake": "Schüttle das Telefon",
   "triggers.volume": "Lautstärketasten (rauf, runter, rauf, runter)",
   "triggers.power": "Drück die Ein-/Aus-Taste, um den Alarm auszulösen",
   "triggers.power_note": "Best effort: nicht jedes Telefon meldet Tastendrücke. Der Alarm kommt nach so vielen Drücken, wie du unten einstellst.",

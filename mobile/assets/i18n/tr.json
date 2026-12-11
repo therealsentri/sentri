@@ -42,7 +42,6 @@
   "home.check_safe": "Güvendeyim",
   "home.check_pick": "Bir zaman seç",
   "triggers.title": "Yardım çağırma yolları",
-  "triggers.shake": "Telefonu salla",
   "triggers.volume": "Ses düğmeleri (yukarı, aşağı, yukarı, aşağı)",
   "triggers.power": "Uyarıyı başlatmak için güç düğmesine basın",
   "triggers.power_note": "Azami çaba: her telefon basmaları bildirmez. Uyarı, aşağıda seçtiğiniz basma sayısından sonra tetiklenir.",

@@ -42,7 +42,6 @@
   "home.check_safe": "안전합니다",
   "home.check_pick": "시간 선택",
   "triggers.title": "도움을 요청하는 방법",
-  "triggers.shake": "휴대폰 흔들기",
   "triggers.volume": "볼륨 버튼 (위, 아래, 위, 아래)",
   "triggers.power": "전원 버튼을 눌러 알림을 울리세요",
   "triggers.power_note": "최선을 다하지만: 누름 횟수를 알려주지 않는 휴대폰도 있습니다. 아래에서 고른 횟수만큼 누르면 알림이 울립니다.",

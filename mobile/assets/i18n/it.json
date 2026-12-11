@@ -58,7 +58,6 @@
   "home.check_safe": "Sono al sicuro",
   "home.check_pick": "Scegli un orario",
   "triggers.title": "Modi per chiedere aiuto",
-  "triggers.shake": "Agita il telefono",
   "triggers.volume": "Tasti volume (su, giù, su, giù)",
   "triggers.power": "Premi il tasto di accensione per far partire l'allerta",
   "triggers.power_note": "Massimo impegno: non tutti i telefoni riportano le pressioni. L'allerta parte dopo le pressioni che imposti qui sotto.",

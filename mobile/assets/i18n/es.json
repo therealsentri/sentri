@@ -42,7 +42,6 @@
   "home.check_safe": "Estoy a salvo",
   "home.check_pick": "Elige una hora",
   "triggers.title": "Formas de pedir ayuda",
-  "triggers.shake": "Sacude el teléfono",
   "triggers.volume": "Botones de volumen (sube, baja, sube, baja)",
   "triggers.power": "Pulsa el botón de encendido para lanzar la alerta",
   "triggers.power_note": "Mejor esfuerzo: no todos los teléfonos informan de las pulsaciones. La alerta se lanza tras las pulsaciones que elijas abajo.",

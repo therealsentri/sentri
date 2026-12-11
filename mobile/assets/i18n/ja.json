@@ -42,7 +42,6 @@
   "home.check_safe": "安全です",
   "home.check_pick": "時刻を選ぶ",
   "triggers.title": "助けを呼ぶ方法",
-  "triggers.shake": "電話を振る",
   "triggers.volume": "音量ボタン(上、下、上、下)",
   "triggers.power": "電源ボタンを押してアラートを発報",
   "triggers.power_note": "ベストエフォート: 押す回数を報告しない機種もあります。下で選んだ回数押すとアラートが発報します。",
