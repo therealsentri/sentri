@@ -55,13 +55,14 @@ jobs:
           # notifications plugin needs (Gson TypeToken), crashing notification
           # restore at startup and breaking notification paths on release builds.
           # Disable minification: correctness over a few MB of APK size.
-          for a, b in (('isMinifyEnabled = true', 'isMinifyEnabled = false'),
-                       ('isMinifyEnabled true', 'isMinifyEnabled false'),
-                       ('isShrinkResources = true', 'isShrinkResources = false'),
-                       ('isShrinkResources true', 'isShrinkResources false'),
-                       ('minifyEnabled true', 'minifyEnabled false'),
-                       ('shrinkResources true', 'shrinkResources false')):
-              s = s.replace(a, b)
+          # v90t: whitespace-proof regexes; v90s exact-string replaces missed the
+          # template's spelling and the release build kept shrinking (proved: the
+          # TypeToken crash survived and the paid APK kept its old size).
+          s = re.sub(r'isMinifyEnabled\s*=\s*true', 'isMinifyEnabled = false', s)
+          s = re.sub(r'isShrinkResources\s*=\s*true', 'isShrinkResources = false', s)
+          s = re.sub(r'minifyEnabled\s+true', 'minifyEnabled false', s)
+          s = re.sub(r'shrinkResources\s+true', 'shrinkResources false', s)
+          print('GRADLE-PATCH minify lines now:', [l.strip() for l in s.splitlines() if 'inify' in l or 'hrink' in l])
           open(path, 'w').write(s)
           PY
 
