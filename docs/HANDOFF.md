@@ -4,7 +4,7 @@ Read this whole file before touching anything. It records what exists, what was 
 the traps already found, and the exact next steps. The owner (Vic) is non-technical, works only from an Android phone,
 and has limited AI credit, so be accurate, keep replies short and plain, and never ask him to paste secrets in chat.
 
-## CURRENT STATE - 10 December 2026 (v90p). Read this first; sections 10-34 are history (they stop at v51).
+## CURRENT STATE - 11 December 2026 (v90q). Read this first; sections 10-34 are history (they stop at v51).
 
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
@@ -26,6 +26,13 @@ replaced with checks that degrade instead of crashing on the sign-up and SOS pat
 `device_keys.dart` (a garbled key blob regenerates), `i18n.dart` (non-string table values become
 empty text), `net/api.dart` (`_strOrNull` / `_reqStr`; bad server JSON -> `ApiHttpError(502,
 'bad_reply')`), `updater.dart` (single asset name `Sentri.Apk`). APK CI run: GREEN.
+
+**v90q (10-11 Dec, final commits):** the owner removed the SHAKE TRIGGER completely - the Kotlin
+ShakeDetector, the Dart fallback, the settings field, all 19 language strings and the tests are gone.
+Remaining emergency gestures are deliberate only: volume presses (3-6), power presses, the floating
+button, the in-app hold. All shipped i18n files verified in key+placeholder parity with English.
+FINAL CI: analyzer 0 errors, 153/153 tests passed, APK build green, website serves the exact paid
+build (verified byte-for-byte).
 
 **v90o (this commit):** crash audit, emergency paths. Two unguarded spots found and fixed:
 - `local_pin_vault.dart` - a garbled stored PIN blob or lockout guard now answers "wrong" (with
