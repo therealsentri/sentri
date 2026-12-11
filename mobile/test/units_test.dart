@@ -160,15 +160,26 @@ void main() {
   });
 
   group('shake detector', () {
-    const strong = 30.0; // m/s^2, about 3.1 g
-    test('three hard shakes in quick succession trigger once', () {
+    const strong = 40.0; // m/s^2, about 4.1 g - well over the 3.6 g trigger
+    test('FOUR very hard shakes in quick succession trigger once', () {
+      // v90p: three shakes no longer fire - the old threshold fired emergencies
+      // by itself. Four very hard shakes are the deliberate gesture now.
       final d = ShakeDetector();
       final t = DateTime.utc(2026, 10, 13, 12);
       expect(d.addSample(strong, 0, 0, t), isFalse);
       expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 300))), isFalse);
-      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 600))), isTrue);
+      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 600))), isFalse);
+      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 900))), isTrue);
       // cooldown: an immediate repeat does nothing
-      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 900))), isFalse);
+      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 1200))), isFalse);
+    });
+
+    test('THREE hard shakes do NOT trigger - the old misfire is gone', () {
+      final d = ShakeDetector();
+      final t = DateTime.utc(2026, 10, 13, 12);
+      expect(d.addSample(strong, 0, 0, t), isFalse);
+      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 300))), isFalse);
+      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 600))), isFalse);
     });
 
     test('ordinary movement and slow shakes do not trigger', () {
