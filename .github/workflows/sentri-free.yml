@@ -69,8 +69,7 @@ jobs:
           _t = s.splitlines()
           for i, l in enumerate(_t):
               if 'buildTypes' in l:
-                  print('
-'.join(_t[i:i + 10]))
+                  print(chr(10).join(_t[i:i + 10]))
           for extra in ('android/gradle.properties', 'android/build.gradle', 'android/build.gradle.kts', 'android/settings.gradle', 'android/settings.gradle.kts'):
               try:
                   print('---', extra, '---')
