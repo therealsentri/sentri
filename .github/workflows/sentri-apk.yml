@@ -64,6 +64,17 @@ jobs:
           s = re.sub(r'isShrinkResources\s*=\s*true', 'isShrinkResources = false', s)
           s = re.sub(r'minifyEnabled\s+true', 'minifyEnabled false', s)
           s = re.sub(r'shrinkResources\s+true', 'shrinkResources false', s)
+          # v90u: the Flutter 3.50 template pairs with AGP 9, which SHRINKS
+          # release builds BY DEFAULT - the generated gradle has no
+          # minifyEnabled line at all, so the replaces above found nothing
+          # (GRADLE-PATCH minify lines printed []). Set it explicitly.
+          if 'isMinifyEnabled' not in s and 'minifyEnabled' not in s:
+              if path == kts:
+                  s = s.replace('release {', 'release {
+            isMinifyEnabled = false', 1)
+              else:
+                  s = s.replace('release {', 'release {
+            minifyEnabled false', 1)
           print('GRADLE-PATCH minify lines now:', [l.strip() for l in s.splitlines() if 'inify' in l or 'hrink' in l])
           open(path, 'w').write(s)
           print('--- buildTypes context ---')
