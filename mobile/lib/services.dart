@@ -38,6 +38,11 @@ import 'features/sos/sos_controller.dart';
 
 /// Builds and wires everything once at start-up.
 class AppServices {
+  /// The one live instance, set the moment [create] finishes building it. The
+  /// session-expired closure reads this: inside the static factory no instance
+  /// exists yet, but a session cannot expire before one does either.
+  static AppServices? _liveServices;
+
   AppServices._({
     required this.store,
     required this.session,
@@ -238,8 +243,13 @@ class AppServices {
     // v90p: the session NEVER ends. When the server no longer knows this
     // device, the phone quietly signs itself back in with its own number and
     // keys — the same account returns by phone number — instead of throwing
-    // the person back into onboarding.
-    httpApi.onSessionExpired = () => unawaited(_healSession());
+    // the person back into onboarding. The service instance does not exist
+    // yet inside this static factory, so the closure reads it from the box
+    // the moment it is built.
+    httpApi.onSessionExpired = () {
+      final s = _liveServices;
+      if (s != null) unawaited(s._healSession());
+    };
     await onboarding.resume();
 
     final s = AppServices._(
@@ -266,6 +276,7 @@ class AppServices {
       waking: httpApi.waking,
       offline: offline,
     );
+    _liveServices = s;
     // Start waking a sleeping server now, so it is ready by the time the person taps anything.
     unawaited(httpApi.prewarm());
     await s._start();
