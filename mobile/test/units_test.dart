@@ -16,7 +16,6 @@ import 'package:sentri/features/location/travel_data.dart';
 import 'package:sentri/features/sos/local_pin_vault.dart';
 import 'package:sentri/features/sos/sos_controller.dart';
 import 'package:sentri/features/health/heart_signal.dart';
-import 'package:sentri/features/triggers/shake_detector.dart';
 
 import 'helpers.dart';
 
@@ -159,48 +158,6 @@ void main() {
     });
   });
 
-  group('shake detector', () {
-    const strong = 40.0; // m/s^2, about 4.1 g - well over the 3.6 g trigger
-    test('FOUR very hard shakes in quick succession trigger once', () {
-      // v90p: three shakes no longer fire - the old threshold fired emergencies
-      // by itself. Four very hard shakes are the deliberate gesture now.
-      final d = ShakeDetector();
-      final t = DateTime.utc(2026, 10, 13, 12);
-      expect(d.addSample(strong, 0, 0, t), isFalse);
-      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 300))), isFalse);
-      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 600))), isFalse);
-      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 900))), isTrue);
-      // cooldown: an immediate repeat does nothing
-      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 1200))), isFalse);
-    });
-
-    test('THREE hard shakes do NOT trigger - the old misfire is gone', () {
-      final d = ShakeDetector();
-      final t = DateTime.utc(2026, 10, 13, 12);
-      expect(d.addSample(strong, 0, 0, t), isFalse);
-      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 300))), isFalse);
-      expect(d.addSample(strong, 0, 0, t.add(const Duration(milliseconds: 600))), isFalse);
-    });
-
-    test('ordinary movement and slow shakes do not trigger', () {
-      final d = ShakeDetector();
-      final t = DateTime.utc(2026, 10, 13, 12);
-      for (var i = 0; i < 50; i++) {
-        expect(d.addSample(0, 0, 11, t.add(Duration(milliseconds: i * 100))), isFalse);
-      }
-      expect(d.addSample(strong, 0, 0, t.add(const Duration(seconds: 10))), isFalse);
-      expect(d.addSample(strong, 0, 0, t.add(const Duration(seconds: 12))), isFalse);
-      expect(d.addSample(strong, 0, 0, t.add(const Duration(seconds: 14))), isFalse);
-    });
-
-    test('samples closer than the minimum gap count once', () {
-      final d = ShakeDetector();
-      final t = DateTime.utc(2026, 10, 13, 12);
-      for (var i = 0; i < 10; i++) {
-        expect(d.addSample(strong, 0, 0, t.add(Duration(milliseconds: i * 20))), isFalse);
-      }
-    });
-  });
 
   group('travel mode (v41)', () {
     test('classifySpeed puts the bands where a phone can honestly tell them apart', () {

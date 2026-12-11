@@ -5,25 +5,18 @@ enum TriggerType { floating, volume, shake, power, widget, resume }
 
 class TriggerSettings {
   const TriggerSettings({
-    // v90p: shake no longer fires an emergency by default — it misfired on
-    // real phones. It can still be turned on in settings, where the gesture
-    // itself is now much harder to complete by accident.
-    this.shake = false,
+    // v90p: the shake trigger is REMOVED at the owner's request — it fired
+    // emergencies by itself. The remaining gestures are deliberate: volume
+    // presses, power presses, the floating button and the in-app hold.
     this.volume = true,
     this.power = false,
     this.floating = true,
-    this.shakeSensitivity = 1.0,
     this.presses = 4,
   });
-  final bool shake;
   final bool volume;
 
-  /// Screen on/off heuristic. Best effort; off by default because it can misfire.
   final bool power;
   final bool floating;
-
-  /// 0.5 (harder to trigger) .. 1.5 (easier).
-  final double shakeSensitivity;
 
   /// v44: how many power-button presses the alert waits for. The person picks
   /// their own number (3..6) so they stay conscious of when the alert goes off;
@@ -37,22 +30,18 @@ class TriggerSettings {
     return p;
   }
 
-  TriggerSettings copyWith({bool? shake, bool? volume, bool? power, bool? floating, double? shakeSensitivity, int? presses}) =>
+  TriggerSettings copyWith({bool? volume, bool? power, bool? floating, int? presses}) =>
       TriggerSettings(
-        shake: shake ?? this.shake,
         volume: volume ?? this.volume,
         power: power ?? this.power,
         floating: floating ?? this.floating,
-        shakeSensitivity: shakeSensitivity ?? this.shakeSensitivity,
         presses: presses ?? this.presses,
       );
 
   Map<String, Object> toMap() => {
-        'shake': shake,
         'volume': volume,
         'power': power,
         'floating': floating,
-        'shakeSensitivity': shakeSensitivity,
         'presses': clampedPresses,
       };
 }
@@ -78,7 +67,7 @@ abstract class NativeBridge {
   /// Called whenever the OS-level trigger fires while the app is running.
   void onTrigger(void Function(TriggerType type) handler);
 
-  /// A trigger that launched or woke the app (cold start from a shake, tile tap, etc.).
+  /// A trigger that launched or woke the app (cold start from a tile tap, etc.).
   Future<TriggerType?> takePendingTrigger();
 
   /// Starts (or reconfigures) the always-on protection service. No-op on iOS.

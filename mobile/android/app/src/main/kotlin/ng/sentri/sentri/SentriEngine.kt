@@ -97,11 +97,9 @@ object SentriEngine {
                         app,
                         Prefs.Triggers(
                             enabled = true,
-                            shake = call.argument<Boolean>("shake") ?: true,
                             volume = call.argument<Boolean>("volume") ?: true,
                             power = call.argument<Boolean>("power") ?: false,
                             floating = call.argument<Boolean>("floating") ?: true,
-                            shakeSensitivity = call.argument<Double>("shakeSensitivity") ?: 1.0,
                             powerPresses = (call.argument<Int>("presses") ?: 4).coerceIn(3, 6),
                         ),
                     )

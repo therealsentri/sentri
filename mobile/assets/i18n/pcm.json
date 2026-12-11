@@ -42,7 +42,6 @@
   "home.check_safe": "I dey safe",
   "home.check_pick": "Choose time",
   "triggers.title": "Ways to call for help",
-  "triggers.shake": "Shake phone",
   "triggers.volume": "Volume buttons (up, down, up, down)",
   "triggers.power": "Press the power button make alert go off",
   "triggers.power_note": "Best effort: no be every phone dey report presses. Alert go fire after the number of presses you set below.",

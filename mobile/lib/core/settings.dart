@@ -55,17 +55,11 @@ class AppSettings extends ChangeNotifier {
       if (raw == null) return;
       final j = jsonDecode(raw) as Map<String, dynamic>;
       triggers = TriggerSettings(
-        shake: j['shake'] as bool? ?? false,
         volume: j['volume'] as bool? ?? true,
         power: j['power'] as bool? ?? false,
         floating: j['floating'] as bool? ?? true,
-        shakeSensitivity: (j['sens'] as num?)?.toDouble() ?? 1.0,
         presses: j['presses'] as int? ?? 4,
       );
-      // v90p: the one-time shake default change, for phones whose stored
-      // settings still carry the old shake-on default. The flag is written on
-      // the next settings save.
-      if (j['shakeMigrated90p'] != true) triggers = triggers.copyWith(shake: false);
       dataSaver = j['dataSaver'] as bool? ?? false;
       lastPhone = j['lastPhone'] as String? ?? '';
       onboarded = j['onboarded'] as bool? ?? false;
@@ -128,12 +122,9 @@ class AppSettings extends ChangeNotifier {
       await _store.write(
         _k,
         jsonEncode({
-          'shake': this.triggers.shake,
-          'shakeMigrated90p': true,
           'volume': this.triggers.volume,
           'power': this.triggers.power,
           'floating': this.triggers.floating,
-          'sens': this.triggers.shakeSensitivity,
           'presses': this.triggers.clampedPresses,
           'dataSaver': this.dataSaver,
           'lastPhone': this.lastPhone,

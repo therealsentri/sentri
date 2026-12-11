@@ -42,7 +42,6 @@
   "home.check_safe": "I'm safe",
   "home.check_pick": "Choose a time",
   "triggers.title": "Ways to call for help",
-  "triggers.shake": "Shake the phone",
   "triggers.volume": "Volume buttons (up, down, up, down)",
   "triggers.power": "Press the power button to raise the alert",
   "triggers.power_note": "Best effort: not every phone reports presses. The alert fires on as many presses as you set below.",

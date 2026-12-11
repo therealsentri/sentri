@@ -284,7 +284,7 @@ class AppServices {
   }
 
   Future<void> _start() async {
-    // OS-level triggers (Android: shake, volume, power, floating button, quick-settings tile;
+    // OS-level triggers (Android: volume, power, floating button, quick-settings tile;
     // iOS: App Intent / Shortcut) arrive here.
     // An alert that never reached the server (phone restarted, app killed) is sent first of all.
     // One replay, once, on app start. Native no longer sends "resume" on every

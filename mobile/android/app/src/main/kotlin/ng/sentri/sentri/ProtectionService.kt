@@ -15,14 +15,14 @@ import android.os.PowerManager
 import android.util.Log
 
 /**
- * The always-on part. Keeps the process alive and listens for shake / screen-toggle gestures and
+ * The always-on part. Keeps the process alive and listens for the screen-toggle gesture and
  * hosts the floating button. (Volume gestures are handled by the accessibility service.)
+ * v90p: the shake trigger is REMOVED - it fired emergencies by itself.
  *
  * The notification is deliberately bland ("Sentri protection is on"), hidden on the lock screen,
  * silent, and never mentions an alert.
  */
 class ProtectionService : Service() {
-    private var shake: ShakeDetector? = null
     private var power: ScreenToggleDetector? = null
     private var floating: FloatingButton? = null
     private var wake: PowerManager.WakeLock? = null
@@ -113,12 +113,9 @@ class ProtectionService : Service() {
         // Without this, many phones stop delivering motion events once the screen has been off for a while.
         if (p.power) holdWake() else releaseWake()
 
-        if (sm != null) shake?.unregister(sm)
-        shake = null
-        // v90p: a deliberate SOS shake now needs FOUR very hard shakes — the old
-        // three-at-2.7 g fired emergencies by themselves (walking with the phone,
-        // a bumpy ride). Emergency triggers must never be ambiguous.
-        if (p.shake && sm != null) shake = ShakeDetector(p.shakeSensitivity) { TriggerDispatcher.fire(this, "shake") }.also { it.register(sm) }
+        // v90p: the shake trigger is REMOVED - it fired emergencies by itself.
+        // The deliberate gestures are the volume presses, power presses and the
+        // floating button.
 
         power?.unregister(this); power = null
         // v44: the press count is the person's own choice (3..6), so the alert only goes off on
@@ -156,8 +153,6 @@ class ProtectionService : Service() {
         // service lifecycle and kills the process; nothing here is worth that.
         try {
             releaseWake()
-            val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-            if (sm != null) shake?.unregister(sm)
             power?.unregister(this)
             floating?.hide()
         } catch (t: Throwable) {
