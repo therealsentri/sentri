@@ -4,7 +4,31 @@ Read this whole file before touching anything. It records what exists, what was 
 the traps already found, and the exact next steps. The owner (Vic) is non-technical, works only from an Android phone,
 and has limited AI credit, so be accurate, keep replies short and plain, and never ask him to paste secrets in chat.
 
-## CURRENT STATE - 11 December 2026 (v90q). Read this first; sections 10-34 are history (they stop at v51).
+## CURRENT STATE - 11 December 2026 (v90r). Read this first; sections 10-34 are history (they stop at v51).
+
+**ROOT CAUSE of the "sign-up bug" (found live on the owner's itel P55 over adb, 11 Dec):**
+MTN Nigeria mobile data CANNOT reach `sentri-api.onrender.com` (Render's Cloudflare origin,
+216.24.57.x - browser shows ERR_TIMED_OUT), while `sentri.com.ng` (own Cloudflare zone, 2606:4700::)
+loads instantly on the same phone. The app was never broken on those paths: sign-up, contacts,
+share and chat all failed because the phone's network could not reach the server. The owner's own
+WhatsApp screenshot from 9 Dec ("Could not load your contacts. Check your connection.") shows the
+same failure predating all recent code changes. THE REAL FIX (owner, ~3 min in two dashboards):
+1. Cloudflare DNS for sentri.com.ng: add CNAME `api` -> `sentri-api.onrender.com`, proxied (orange).
+2. Render dashboard -> sentri-api service -> Settings -> Custom Domains -> add `api.sentri.com.ng`.
+3. Then point the app's base URL at `https://api.sentri.com.ng` (API_BASE_URL in the workflows +
+   `core/net/api.dart`) and rebuild. Until then sign-up SUCCEEDS only off MTN data (Wi-Fi/other SIM).
+
+**v90r (11 Dec, commits c01890d + 900e2a8):** sign-up no longer holds the screen hostage on an
+unreachable server. Before: `patient = true` wake chain kept the Continue button frozen up to ~9 min
+(20s timeout + 240s wake + 20s retry + 240s wake), then showed the vague "Something went wrong".
+Now: the sign-up call is capped at 50s (`TimeoutException` -> `ApiUnreachable`), `_run` maps
+`ApiUnreachable` to the step's own failKey (`phone.signup_failed` = "The Sentri server didn't
+answer..."), and the phone step shows "Reaching Sentri..." (`phone.reaching`, added to all 19 i18n
+files, parity verified) while it waits. `onboarding_test.dart` updated to the new contract.
+CI run 48815960172: GREEN, 153/153 tests, 0 analyzer errors. Both APKs in Downloads (paid
+60,747,545 B); website `Sentri.Apk` verified byte-for-byte. The phone dropped off USB before the
+new APK could be reinstalled on it - reinstall `/c/Users/USER/Downloads/Sentri-PAID.apk` via adb
+and live-test Continue (expect honest error in <=50s on MTN data) at next connection.
 
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
