@@ -4,7 +4,7 @@ Read this whole file before touching anything. It records what exists, what was 
 the traps already found, and the exact next steps. The owner (Vic) is non-technical, works only from an Android phone,
 and has limited AI credit, so be accurate, keep replies short and plain, and never ask him to paste secrets in chat.
 
-## CURRENT STATE - 11 December 2026 (v90r). Read this first; sections 10-34 are history (they stop at v51).
+## CURRENT STATE - 11 December 2026 (v90s). Read this first; sections 10-34 are history (they stop at v51).
 
 **ROOT CAUSE of the "sign-up bug" (found live on the owner's itel P55 over adb, 11 Dec):**
 MTN Nigeria mobile data CANNOT reach `sentri-api.onrender.com` (Render's Cloudflare origin,
@@ -29,6 +29,24 @@ CI run 48815960172: GREEN, 153/153 tests, 0 analyzer errors. Both APKs in Downlo
 60,747,545 B); website `Sentri.Apk` verified byte-for-byte. The phone dropped off USB before the
 new APK could be reinstalled on it - reinstall `/c/Users/USER/Downloads/Sentri-PAID.apk` via adb
 and live-test Continue (expect honest error in <=50s on MTN data) at next connection.
+
+**v90s (11 Dec evening, commit a3771d5) - two bugs found by LIVE testing on the phone (every major screen driven over adb):**
+1. Every body-less API call failed: `_once` set `Content-Type: application/json` even with no body,
+   and Fastify answers 400 (empty JSON body) -> mapped to `bad_request` -> the app showed "Something
+   went wrong". Visible victim: inbox "Send a test alert" (reproduced with curl and fixed: the header
+   is now only set when a body exists). This also silently affected `DELETE /v1/shares/:id` and any
+   other body-less call.
+2. Release-build R8 minification stripped the generic signatures the local-notifications plugin needs
+   (Gson TypeToken -> IllegalStateException "TypeToken must be created with a type argument" at
+   startup, in loadScheduledNotifications/cancelNotification). Both workflows now patch the generated
+   gradle to disable minification/shrinking for release.
+   CI run 48870290433: GREEN (analyzer 0 errors, 153/153 tests). New APKs downloadable.
+3. Live test results (itel A666L, real account): sign-in/quick resume PASS, home PASS, inbox PASS,
+   contacts screen PASS (fetch + render), map PASS (satellite tiles + GPS fix + accuracy note),
+   health PASS, police PASS (Nigeria 112/199/112), travel PASS, ways-to-call settings PASS.
+   Empty contact list on the phone in the evening = the Render server restarted again (memory store
+   wipes on every restart; the dead-Postgres blocker strikes again). Session heal silently
+   re-created the account - working as designed.
 
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
