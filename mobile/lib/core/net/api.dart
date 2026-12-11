@@ -375,9 +375,14 @@ class HttpSentriApi implements SentriApi {
   Future<http.Response> _once(String method, String path, Object? body, bool auth, [Duration? limit]) async {
     final t = limit ?? timeout;
     final req = http.Request(method, Uri.parse('$baseUrl$path'));
-    req.headers['content-type'] = 'application/json';
     if (auth && session.accessToken != null) req.headers['authorization'] = 'Bearer ${session.accessToken}';
-    if (body != null) req.body = jsonEncode(body);
+    // v90s: only claim a JSON content-type when there IS a body. A bare
+    // content-type with an empty body made Fastify answer 400 bad_request on
+    // every body-less call ("send a test alert" was the visible victim).
+    if (body != null) {
+      req.headers['content-type'] = 'application/json';
+      req.body = jsonEncode(body);
+    }
     final streamed = await _http.send(req).timeout(t);
     return http.Response.fromStream(streamed).timeout(t);
   }

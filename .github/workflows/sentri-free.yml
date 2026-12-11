@@ -51,6 +51,17 @@ jobs:
                   s = s.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true', 1)
               if 'coreLibraryDesugaring ' not in s:
                   s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+          # v90s: R8 shrinking strips the generic signatures the local
+          # notifications plugin needs (Gson TypeToken), crashing notification
+          # restore at startup and breaking notification paths on release builds.
+          # Disable minification: correctness over a few MB of APK size.
+          for a, b in (('isMinifyEnabled = true', 'isMinifyEnabled = false'),
+                       ('isMinifyEnabled true', 'isMinifyEnabled false'),
+                       ('isShrinkResources = true', 'isShrinkResources = false'),
+                       ('isShrinkResources true', 'isShrinkResources false'),
+                       ('minifyEnabled true', 'minifyEnabled false'),
+                       ('shrinkResources true', 'shrinkResources false')):
+              s = s.replace(a, b)
           open(path, 'w').write(s)
           PY
 
