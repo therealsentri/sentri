@@ -67,12 +67,8 @@ jobs:
           # minifyEnabled line at all, so the replaces above found nothing
           # (GRADLE-PATCH minify lines printed []). Set it explicitly.
           if 'isMinifyEnabled' not in s and 'minifyEnabled' not in s:
-              if path == kts:
-                  s = s.replace('release {', 'release {
-            isMinifyEnabled = false', 1)
-              else:
-                  s = s.replace('release {', 'release {
-            minifyEnabled false', 1)
+              inj = 'isMinifyEnabled = false' if path == kts else 'minifyEnabled false'
+              s = s.replace('release {', 'release {' + chr(10) + (' ' * 12) + inj, 1)
           print('GRADLE-PATCH minify lines now:', [l.strip() for l in s.splitlines() if 'inify' in l or 'hrink' in l])
           open(path, 'w').write(s)
           print('--- buildTypes context ---')
