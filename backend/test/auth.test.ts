@@ -5,7 +5,7 @@ import { FixedWindowLimiter } from '../src/lib/rate-limit.js';
 import { signAccessToken, verifyAccessToken } from '../src/modules/auth/jwt.js';
 import { MemoryUserRepo } from '../src/modules/auth/memory-user-repo.js';
 import { MemoryOtpStore, OtpService } from '../src/modules/auth/otp.js';
-import { ContactError, normalizePhone, validateContacts } from '../src/modules/auth/phone.js';
+import { ContactError, MAX_CONTACTS, normalizePhone, validateContacts } from '../src/modules/auth/phone.js';
 import { makeAuthenticator, registerAuthRoutes } from '../src/modules/auth/routes.js';
 import { REFRESH_GRACE_MS } from '../src/modules/auth/pg-user-repo.js';
 import { SmsBudgetGuard } from '../src/modules/budget/budget.js';
@@ -75,10 +75,15 @@ describe('phone numbers and contacts', () => {
     for (const s of ['', 'abc', '0803123', '+23480312345678', '123']) expect(normalizePhone(s), s).toBeNull();
   });
 
-  it('requires 2 to 10 distinct contacts, none being the user', () => {
+  it('accepts 1 to 10 distinct contacts on updates (sign-up asks its callers for 2), none being the user', () => {
+    // v90v: the update path accepts ONE contact. A 2-contact minimum here deadlocked
+    // accounts whose server-side list was lost: the Add sheet saves one number per
+    // call, so a 1-contact save was refused forever. The sign-up screens still ask
+    // for two; a caller may demand it with { min: 2 }.
     const own = '+2348000000000';
     const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ phone: `080311111${10 + i}` }));
-    expect(() => validateContacts(mk(1), own)).toThrow(ContactError);
+    expect(validateContacts(mk(1), own)).toHaveLength(1);
+    expect(() => validateContacts(mk(0), own, '234', MAX_CONTACTS, 2)).toThrow(ContactError);
     expect(() => validateContacts(mk(11), own)).toThrow(ContactError);
     expect(validateContacts(mk(2), own)).toHaveLength(2);
     expect(validateContacts(mk(10), own)).toHaveLength(10);
@@ -281,9 +286,13 @@ describe('auth + onboarding routes', () => {
   it('validates contacts and PINs', async () => {
     const { app, signIn } = await setup();
     const bearer = { authorization: `Bearer ${(await signIn()).json().accessToken}` };
-    const tooFew = await app.inject({ method: 'PUT', url: '/v1/me/contacts', headers: bearer, payload: { contacts: contacts.slice(0, 1) } });
-    expect(tooFew.statusCode).toBe(400);
-    expect(tooFew.json().error).toBe('invalid_contacts');
+    // v90v: one contact is now accepted (a wiped account must be able to rebuild
+    // one number at a time); an EMPTY list is still refused.
+    const none = await app.inject({ method: 'PUT', url: '/v1/me/contacts', headers: bearer, payload: { contacts: [] } });
+    expect(none.statusCode).toBe(400);
+    expect(none.json().error).toBe('too_few_contacts');
+    const one = await app.inject({ method: 'PUT', url: '/v1/me/contacts', headers: bearer, payload: { contacts: contacts.slice(0, 1) } });
+    expect(one.statusCode).toBe(200);
     const self = await app.inject({ method: 'PUT', url: '/v1/me/contacts', headers: bearer, payload: { contacts: [...contacts.slice(0, 2), { phone: '08031234567' }] } });
     expect(self.statusCode).toBe(400);
     const same = await app.inject({ method: 'PUT', url: '/v1/me/pins', headers: bearer, payload: { cancelPin: '2580', duressPin: '2580' } });

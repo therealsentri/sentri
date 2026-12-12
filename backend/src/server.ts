@@ -146,6 +146,11 @@ if (!usePostgres) {
   store = memoryStore;
   inboxStore = new MemoryInbox(memoryStore);
   const chat = new MemoryChat();
+  // v90v: let the memory chat resolve peers from the contact lists, like
+  // PgChat does. Without this, chat was dead on the memory-store fallback.
+  chat.contactLists = () =>
+      memoryStore.contactListEntries().map(([owner, list]) => ({ owner, contacts: list }));
+  chat.findUserByPhone = (phone) => memoryStore.findUserByPhone(phone) ?? null;
   chat.addChatLink('demo-user', 'c1', 'demo-user-c1', 'Ada');
   chatStore = chat;
   shareStore = new MemoryShares();

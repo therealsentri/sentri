@@ -15,8 +15,26 @@ export class MemoryChat implements ChatStore {
     if (peerName) this.names.set(peerId, peerName);
   }
 
+  /** v90v: resolve peers from the LIVE contact lists, the way PgChat queries
+   *  the contacts table. Without this, chat was dead for everyone on the
+   *  memory-store fallback: links were only ever seeded for the demo user, so
+   *  every send/read answered not_a_contact ("offline messaging doesn't work"). */
+  contactLists?: () => { owner: string; contacts: { id: string; phone: string; consent?: string }[] }[];
+  /** The SOS store's user-by-phone lookup, so a contact's phone maps to a userId. */
+  findUserByPhone?: (phone: string) => { id: string } | null;
+
   async peerFor(contactId: string, ownerId: string) {
-    return this.links.get(ownerId)?.get(contactId) ?? null;
+    const linked = this.links.get(ownerId)?.get(contactId);
+    if (linked) return linked;
+    if (!this.contactLists || !this.findUserByPhone) return null;
+    for (const list of this.contactLists()) {
+      if (list.owner !== ownerId) continue;
+      const c = list.contacts.find((x) => x.id === contactId);
+      if (!c) continue;
+      if ((c.consent ?? 'pending') !== 'accepted') return null; // same rule as PgChat
+      return this.findUserByPhone(c.phone)?.id ?? null;
+    }
+    return null;
   }
 
   async insert(m: ChatMessage & { mediaB64?: string }) {
@@ -95,8 +113,21 @@ export class MemoryChat implements ChatStore {
 
   async chatContacts(ownerId: string) {
     const m = this.links.get(ownerId);
-    if (!m) return [];
-    return [...m.entries()].map(([contactId, peerId]) => ({ contactId, peerId }));
+    const out = m ? [...m.entries()].map(([contactId, peerId]) => ({ contactId, peerId })) : [];
+    // v90v: the thread list must come from the LIVE contact lists too, or the
+    // inbox shows no chats even though messages were delivered.
+    if (this.contactLists && this.findUserByPhone) {
+      for (const list of this.contactLists()) {
+        if (list.owner !== ownerId) continue;
+        for (const c of list.contacts) {
+          if ((c.consent ?? 'pending') !== 'accepted') continue;
+          const peer = this.findUserByPhone(c.phone)?.id;
+          if (!peer) continue;
+          if (!out.some((x) => x.contactId === c.id)) out.push({ contactId: c.id, peerId: peer });
+        }
+      }
+    }
+    return out;
   }
 
   async displayName(userId: string) {

@@ -170,7 +170,9 @@ export function registerAuthRoutes(app: FastifyInstance, d: AuthRouteDeps): void
       await d.onContactsSaved?.(me.sub, saved);
       return reply.send({ count: clean.length });
     } catch (err) {
-      if (err instanceof ContactError) return reply.code(400).send({ error: 'invalid_contacts', message: err.message });
+      // v90v: the app maps these codes to plain-language messages. "Add 2 to 10"
+      // is a sign-up rule; here min is 1 so a wiped account can rebuild.
+      if (err instanceof ContactError) return reply.code(400).send({ error: err.code, message: err.message });
       if (err instanceof LiveSosError) return reply.code(409).send({ error: 'sos_active', message: err.message });
       throw err;
     }

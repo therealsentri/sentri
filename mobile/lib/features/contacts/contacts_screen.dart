@@ -472,10 +472,15 @@ class _AddSheetState extends State<_AddSheet> {
     // a number typed with its + code ignores all of this.
     final dial = dialCodeForLocale(Platform.localeName) ?? '234';
     final p = normalizePhone(_phone.text, countryCode: dial);
-    // One message covers every "no": not a number, already on the list, or the
-    // person's own number (the server checks that one for us).
-    if (p == null || widget.saved.any((c) => c.phone == p)) {
-      setState(() => _error = t('contacts.invalid'));
+    // v90v: say exactly what was wrong. One vague message made a correct
+    // refusal (own number) and a deadlock (one contact after a server wipe)
+    // look like the same "number isn't valid" bug.
+    if (p == null) {
+      setState(() => _error = t('phone.invalid'));
+      return;
+    }
+    if (widget.saved.any((c) => c.phone == p)) {
+      setState(() => _error = t('contacts.duplicate'));
       return;
     }
     setState(() {
@@ -496,8 +501,15 @@ class _AddSheetState extends State<_AddSheet> {
     } on ApiHttpError catch (e) {
       if (mounted) setState(() {
         _busy = false;
-        // 400 means the server said no to the number(s); anything else is connection.
-        _error = t(e.status == 400 ? 'contacts.invalid' : 'common.error');
+        // v90v: the server's error code says exactly what it refused.
+        // Anything else (connection trouble) keeps the generic message.
+        _error = t(switch (e) {
+          _ when e.status == 400 && e.code == 'own_number' => 'contacts.own',
+          _ when e.status == 400 && e.code == 'duplicate_contact' => 'contacts.duplicate',
+          _ when e.status == 400 && e.code == 'too_many_contacts' => 'contacts.limit',
+          _ when e.status == 400 => 'contacts.invalid',
+          _ => 'common.error',
+        });
       });
     } catch (_) {
       if (mounted) setState(() {

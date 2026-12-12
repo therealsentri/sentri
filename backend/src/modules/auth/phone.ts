@@ -26,7 +26,13 @@ export const MAX_CONTACTS = 10;
 /** How many emergency contacts a locked (non-premium) account may hold. */
 export const FREE_MAX_CONTACTS = 5;
 
-export class ContactError extends Error {}
+export class ContactError extends Error {
+  /** Machine-readable reason so the app can say exactly what was wrong.
+   *  v90v: the old generic 400 made every failure read as "not valid". */
+  constructor(readonly code: 'too_few_contacts' | 'too_many_contacts' | 'invalid_phone' | 'own_number' | 'duplicate_contact', message: string) {
+    super(message);
+  }
+}
 
 /** The common dial codes, for guessing a country from the owner's own number.
  *  Longest-prefix match: '+234…' matches '234' before '23' before '2'. Not a
@@ -87,9 +93,18 @@ export function validateContacts(
   ownPhone: string,
   defaultCountryCode = '234',
   max = MAX_CONTACTS,
+  /** v90v: updates accept ONE contact. The 2-contact minimum is a sign-up
+   *  rule and the sign-up screens enforce it; the update path must accept 1
+   *  or an account whose server list was lost can never add contacts back
+   *  one at a time (the Add sheet saves a single number per call).
+   */
+  min = 1,
 ): { phone: string; locale: Locale }[] {
-  if (input.length < MIN_CONTACTS || input.length > max) {
-    throw new ContactError(`Add ${MIN_CONTACTS} to ${max} emergency contacts`);
+  if (input.length > max) {
+    throw new ContactError('too_many_contacts', `Up to ${max} emergency contacts`);
+  }
+  if (input.length < min) {
+    throw new ContactError('too_few_contacts', `Add ${min} to ${max} emergency contacts`);
   }
   // Global app: contacts typed in local format (0803...) almost always belong to the
   // OWNER's own country, so the owner's own dial prefix is a better default than any
@@ -99,9 +114,9 @@ export function validateContacts(
   const seen = new Set<string>();
   return input.map((c) => {
     const phone = normalizePhone(c.phone, localDefault);
-    if (!phone) throw new ContactError('One of the contact numbers is not valid');
-    if (phone === ownPhone) throw new ContactError('You cannot add your own number as a contact');
-    if (seen.has(phone)) throw new ContactError('Each contact must have a different number');
+    if (!phone) throw new ContactError('invalid_phone', 'One of the contact numbers is not valid');
+    if (phone === ownPhone) throw new ContactError('own_number', 'You cannot add your own number as a contact');
+    if (seen.has(phone)) throw new ContactError('duplicate_contact', 'Each contact must have a different number');
     seen.add(phone);
     return { phone, locale: c.locale ?? 'en' };
   });
