@@ -146,7 +146,12 @@ class AppServices {
     final i18n = I18n();
     await i18n.init(settings.language);
 
-    final httpApi = HttpSentriApi(baseUrl: AppConfig.safeApiBaseUrl, session: session);
+    final httpApi = HttpSentriApi(
+      baseUrl: AppConfig.safeApiBaseUrl,
+      // v90x: api.sentri.com.ng first when the render.com address is blocked.
+      fallbackBaseUrls: AppConfig.apiFallbackUrls.split(',').map((u) => u.trim()).toList(),
+      session: session,
+    );
     final SentriApi api = httpApi;
     final bridge = MethodChannelBridge();
     final vault = LocalPinVault(store);

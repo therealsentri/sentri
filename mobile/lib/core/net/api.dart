@@ -305,6 +305,7 @@ class HttpSentriApi implements SentriApi {
   HttpSentriApi({
     required this.baseUrl,
     required this.session,
+    List<String> fallbackBaseUrls = const [],
     http.Client? client,
     this.timeout = const Duration(seconds: 8),
     this.patientTimeout = const Duration(seconds: 20),
@@ -312,10 +313,34 @@ class HttpSentriApi implements SentriApi {
     this.wakeProbe = const Duration(seconds: 15),
     this.wakePause = const Duration(seconds: 4),
     this.onSessionExpired,
-  }) : _http = client ?? http.Client();
+  }) : _http = client ?? http.Client() {
+    // v90x: every address that serves the same server. The first one that
+    // ANSWERS is pinned for the following calls, so a blocked host does not
+    // add its timeout to every request.
+    _candidates
+      ..add(baseUrl)
+      ..addAll(fallbackBaseUrls.where((u) => u.isNotEmpty && u != baseUrl));
+  }
 
   final String baseUrl;
   final Session session;
+  final List<String> _candidates = <String>[];
+  int _active = 0;
+
+  String get _base => _candidates[_active.clamp(0, _candidates.length - 1)];
+
+  /// The next host to try, or null when every candidate has been tried.
+  String? _nextBase() {
+    if (_candidates.length < 2) return null;
+    final next = (_active + 1) % _candidates.length;
+    if (next == _active) return null;
+    return _candidates[next];
+  }
+
+  void _pinBase(String base) {
+    final i = _candidates.indexOf(base);
+    if (i >= 0) _active = i;
+  }
 
   /// v45: where the last good contacts answer is remembered on the phone.
   static const _contactsCacheKey = 'contacts.server.cache.v1';
@@ -374,17 +399,42 @@ class HttpSentriApi implements SentriApi {
 
   Future<http.Response> _once(String method, String path, Object? body, bool auth, [Duration? limit]) async {
     final t = limit ?? timeout;
-    final req = http.Request(method, Uri.parse('$baseUrl$path'));
-    if (auth && session.accessToken != null) req.headers['authorization'] = 'Bearer ${session.accessToken}';
-    // v90s: only claim a JSON content-type when there IS a body. A bare
-    // content-type with an empty body made Fastify answer 400 bad_request on
-    // every body-less call ("send a test alert" was the visible victim).
-    if (body != null) {
-      req.headers['content-type'] = 'application/json';
-      req.body = jsonEncode(body);
+    Future<http.Response> attempt(String base) async {
+      final req = http.Request(method, Uri.parse('$base$path'));
+      if (auth && session.accessToken != null) req.headers['authorization'] = 'Bearer ${session.accessToken}';
+      // v90s: only claim a JSON content-type when there IS a body. A bare
+      // content-type with an empty body made Fastify answer 400 bad_request on
+      // every body-less call ("send a test alert" was the visible victim).
+      if (body != null) {
+        req.headers['content-type'] = 'application/json';
+        req.body = jsonEncode(body);
+      }
+      final streamed = await _http.send(req).timeout(t);
+      return http.Response.fromStream(streamed).timeout(t);
     }
-    final streamed = await _http.send(req).timeout(t);
-    return http.Response.fromStream(streamed).timeout(t);
+    // v90x: some Nigerian networks cannot open a connection to one host while
+    // another host for the SAME server works (onrender.com is blocked where
+    // sentri.com.ng is not). A network-level failure (not a server answer)
+    // tries the next address before giving up.
+    final first = _base;
+    try {
+      return await attempt(first);
+    } on TimeoutException {
+      // fall through to the next host
+    } on SocketException {
+      // fall through to the next host
+    } on HandshakeException {
+      // fall through to the next host
+    } on http.ClientException {
+      // fall through to the next host
+    }
+    final second = _nextBase();
+    if (second == null) {
+      return await attempt(first); // rethrow the original failure
+    }
+    final res = await attempt(second);
+    _pinBase(second);
+    return res;
   }
 
   /// [patient] false is for emergencies (an alert, a PIN, a location update): fail fast and let the phone keep the
@@ -476,18 +526,33 @@ class HttpSentriApi implements SentriApi {
     try {
       final end = DateTime.now().add(wakeBudget);
       while (DateTime.now().isBefore(end)) {
-        try {
-          final streamed = await _http.send(http.Request('GET', Uri.parse('$baseUrl/healthz'))).timeout(wakeProbe);
-          final res = await http.Response.fromStream(streamed).timeout(wakeProbe);
-          if (res.statusCode == 200) return true;
-        } on TimeoutException {
-          // still starting up
-        } on SocketException {
-          return false; // the phone itself is offline
-        } on HandshakeException {
-          return false;
-        } on http.ClientException {
-          // the connection dropped while the server was starting: ask again
+        // v90x: every candidate host is probed, not just the first, so a
+        // blocked onrender.com cannot strand a phone that could reach
+        // api.sentri.com.ng.
+        var answered = false;
+        for (final base in _candidates) {
+          try {
+            final streamed = await _http.send(http.Request('GET', Uri.parse('$base/healthz'))).timeout(wakeProbe);
+            final res = await http.Response.fromStream(streamed).timeout(wakeProbe);
+            if (res.statusCode == 200) {
+              _pinBase(base);
+              return true;
+            }
+            answered = true;
+          } on TimeoutException {
+            // still starting up: ask the next host too
+          } on SocketException {
+            return false; // the phone itself is offline
+          } on HandshakeException {
+            // this host is blocked/unreachable: the loop tries the next one
+          } on http.ClientException {
+            // the connection dropped while the server was starting: ask again
+          }
+        }
+        if (answered) {
+          // The server is awake and answered on some host; _pinBase already
+          // switched there. Nothing more to wait for.
+          return true;
         }
         await Future<void>.delayed(wakePause);
       }
