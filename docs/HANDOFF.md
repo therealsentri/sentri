@@ -4,7 +4,7 @@ Read this whole file before touching anything. It records what exists, what was 
 the traps already found, and the exact next steps. The owner (Vic) is non-technical, works only from an Android phone,
 and has limited AI credit, so be accurate, keep replies short and plain, and never ask him to paste secrets in chat.
 
-## CURRENT STATE - 14 December 2026 (v90w, live-verified). Read this first; sections 10-34 are history (they stop at v51).
+## CURRENT STATE - 14 December 2026 (v90x). Read this first; sections 10-34 are history (they stop at v51).
 
 **ROOT CAUSE of the "sign-up bug" (found live on the owner's itel P55 over adb, 11 Dec):**
 MTN Nigeria mobile data CANNOT reach `sentri-api.onrender.com` (Render's Cloudflare origin,
@@ -104,6 +104,31 @@ Fixed with a non-optional local `const memory` inside the `if (!usePostgres)` bl
   (The first 907 build attempt failed on the known Gradle network flake - 153/153 tests passed.)
 Render dashboard reachable via the app's preview browser (owner's session is logged in there) -
 deploys page shows every attempt; the deploy that ships is the one marked Live.
+
+**v90x (14 Dec, commits d45f5a9 + e88861f) - keepalive + dual-host app + contact fixes:**
+- The second device's 'server didn't answer' had TWO causes. (1) Render free spins down after
+  ~15 min idle (50s cold start). FIXED: .github/workflows/sentri-keepalive.yml pings
+  /healthz every 5 minutes (runs on GitHub, works even from networks that cannot reach Render).
+- (2) WORSE: *.onrender.com is UNREACHABLE on several Nigerian mobile networks - verified from
+  the PC's own MTN line: google.com 200, github 200, onrender.com TLS EOF instantly. The phone's
+  browser loads sentri.com.ng (Cloudflare) fine, so the API must live behind the same edge:
+  CNAME api -> sentri-api.onrender.com (proxied) in Cloudflare + custom domain api.sentri.com.ng
+  on the Render service. STILL PENDING OWNER ACTION (Cloudflare not logged in on this PC; the
+  Render settings UI showed no Custom Domains section for this blueprint-managed service).
+- App is now resilient either way (e88861f): HttpSentriApi keeps a candidate host list
+  (api.sentri.com.ng first-chance fallback, then onrender.com), pins whichever host answers,
+  retries on the next host after network-level failures; wake probing covers every host.
+  Once the domain is verified in Render, flip api.sentri.com.ng to PRIMARY (one-line change
+  in core/config.dart) and rebuild.
+- Contact add dial code fixed: local numbers (0706...) were normalised with the UI-locale
+  country (this itel is not Nigeria-regioned -> +1 706..., a US number). Now the country of
+  the account's own number (+234...) wins, then locale, then 234.
+- Remove-contact added: person sheet has a Remove button (PUT replaces the list; refuses the
+  last one). New i18n keys contacts.remove / contacts.min_one in all 19 languages.
+- Railway migration (owner asked): railway.com dashboard does not render in the preview
+  browser (repeated timeouts) and there is no session; needs owner login there or a Railway
+  token. Keepalive already covers the sleep problem on Render meanwhile.
+- v90x APK build green; Downloads APKs refreshed.
 
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
