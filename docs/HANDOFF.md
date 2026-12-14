@@ -152,6 +152,22 @@ deploys page shows every attempt; the deploy that ships is the one marked Live.
   the idToken in localStorage is not accepted by api.render.com (401). A real Render API key
   from the dashboard would work; the create-API-key dialog twice failed to produce a key.
 
+**v90y continued - verified on Vic's main phone over 4G data, and the sleep came back once more - now really handled:**
+- From the phone itself (adb): ping api.sentri.com.ng = 3/3 packets 0% loss (~170ms, Cloudflare edge);
+  ping sentri-api.onrender.com = 100% packet loss. THE BLOCK IS TOTAL on that mobile network.
+- But the Messages screen still said "couldn't load" -> the phone's browser on
+  api.sentri.com.ng/healthz showed RENDER'S "service waking up" page: the server was ASLEEP
+  AGAIN. Cause: GitHub throttles the */5 cron to ~70-80 min gaps (runs at 16:23, 17:55, 19:11,
+  20:31, 21:38, 22:52 UTC) -> free instance spun down between pings.
+- FIX: Cloudflare Worker cron trigger (free plan): PUT /accounts/{account}/workers/subdomain
+  (sentri-api-proxy-edged, required once) then PUT .../workers/scripts/sentri-api-proxy/schedules
+  with [{"cron":"*/5 * * * *"}] -> attached and confirmed. Cloudflare edge pings Render every
+  5 min, no GitHub throttling. The GH workflow stays as backup.
+- After waking the server: phone browser shows {"ok":true}; app Messages screen loads clean on
+  4G (no error). App session healed automatically through the new domain.
+- Lessons: (1) always wake the server BEFORE testing a phone; (2) verify from the phone itself,
+  not only from the PC - the PC network also cannot reach Render, which masked the sleep.
+
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
 zip-patch route; today changes are committed and pushed directly. GitHub Actions (`sentri-apk.yml`,
