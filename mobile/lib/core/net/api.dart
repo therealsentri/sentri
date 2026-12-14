@@ -414,18 +414,15 @@ class HttpSentriApi implements SentriApi {
     }
     // v90x: some Nigerian networks cannot open a connection to one host while
     // another host for the SAME server works (onrender.com is blocked where
-    // sentri.com.ng is not). A network-level failure (not a server answer)
-    // tries the next address before giving up.
+    // sentri.com.ng is not). v90y: ANY failure moves to the next host — the
+    // blocked-network case shows up as different exceptions per network
+    // (timeout, socket, TLS, client), and a dropped packet on MTN data
+    // surfaced as a plain SocketException that used to skip the fallback.
+    // HTTP answers never throw here, so nothing server-said-no falls back.
     final first = _base;
     try {
       return await attempt(first);
-    } on TimeoutException {
-      // fall through to the next host
-    } on SocketException {
-      // fall through to the next host
-    } on HandshakeException {
-      // fall through to the next host
-    } on http.ClientException {
+    } catch (_) {
       // fall through to the next host
     }
     final second = _nextBase();
@@ -528,7 +525,10 @@ class HttpSentriApi implements SentriApi {
       while (DateTime.now().isBefore(end)) {
         // v90x: every candidate host is probed, not just the first, so a
         // blocked onrender.com cannot strand a phone that could reach
-        // api.sentri.com.ng.
+        // api.sentri.com.ng. v90y: ANY failure moves to the next host — a
+        // network that silently drops packets to one address surfaces here as
+        // SocketException too, which used to be mistaken for "the phone itself
+        // is offline" and gave up without ever trying the working host.
         var answered = false;
         for (final base in _candidates) {
           try {
@@ -539,14 +539,8 @@ class HttpSentriApi implements SentriApi {
               return true;
             }
             answered = true;
-          } on TimeoutException {
-            // still starting up: ask the next host too
-          } on SocketException {
-            return false; // the phone itself is offline
-          } on HandshakeException {
-            // this host is blocked/unreachable: the loop tries the next one
-          } on http.ClientException {
-            // the connection dropped while the server was starting: ask again
+          } catch (_) {
+            // blocked, still starting up, or dropped: ask the next host
           }
         }
         if (answered) {

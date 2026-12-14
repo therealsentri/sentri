@@ -6,12 +6,14 @@ import 'package:flutter/foundation.dart';
 ///
 /// 10.0.2.2 is the host machine as seen from the Android emulator.
 class AppConfig {
-  static const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://sentri-api.onrender.com');
-  /// v90x: phones on several Nigerian mobile networks cannot reach *.onrender.com
-  /// at all (the TLS handshake to Render's edge dies), while sentri.com.ng on
-  /// Cloudflare loads fine. Once api.sentri.com.ng points at the same server, the
-  /// app tries it FIRST and falls back to the render.com address. Comma list.
-  static const apiFallbackUrls = String.fromEnvironment('API_FALLBACK_URLS', defaultValue: 'https://api.sentri.com.ng');
+  // v90y: api.sentri.com.ng is the PRIMARY address. It is served through
+  // Cloudflare's edge, which every Nigerian mobile network can reach, while
+  // *.onrender.com is TLS-blocked on several of them. The render.com address
+  // stays as a fallback for networks where Cloudflare is ever unreachable.
+  static const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://api.sentri.com.ng');
+  /// Comma list of addresses for the same server, tried in order when the
+  /// primary cannot be reached at all (network-level failure only).
+  static const apiFallbackUrls = String.fromEnvironment('API_FALLBACK_URLS', defaultValue: 'https://sentri-api.onrender.com');
   /// The server address to use. A release build refuses anything that is not HTTPS, so a mistake in the build
   /// settings can never send phone numbers or locations over an open connection.
   static String get safeApiBaseUrl {
