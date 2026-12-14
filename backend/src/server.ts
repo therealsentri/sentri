@@ -142,22 +142,26 @@ if (usePostgres) {
   }
 }
 if (!usePostgres) {
-  memoryStore = new MemorySosStore();
-  store = memoryStore;
-  inboxStore = new MemoryInbox(memoryStore);
+  // v90w: a non-optional local. The outer `memoryStore` is `possibly undefined`
+  // to TypeScript inside the closures below, and that error failed every Docker
+  // build since v90v (the fix never reached Render for 2 days).
+  const memory = new MemorySosStore();
+  memoryStore = memory;
+  store = memory;
+  inboxStore = new MemoryInbox(memory);
   const chat = new MemoryChat();
   // v90v: let the memory chat resolve peers from the contact lists, like
   // PgChat does. Without this, chat was dead on the memory-store fallback.
   chat.contactLists = () =>
-      memoryStore.contactListEntries().map(([owner, list]) => ({ owner, contacts: list }));
-  chat.findUserByPhone = (phone) => memoryStore.findUserByPhone(phone) ?? null;
+      memory.contactListEntries().map(([owner, list]) => ({ owner, contacts: list }));
+  chat.findUserByPhone = (phone) => memory.findUserByPhone(phone) ?? null;
   chat.addChatLink('demo-user', 'c1', 'demo-user-c1', 'Ada');
   chatStore = chat;
   shareStore = new MemoryShares();
   audit = new HashChainAudit(clock);
   // Empty on purpose: entries must come from verified official sources.
   directory = new InMemoryDirectory([], null);
-  users = new MemoryUserRepo(memoryStore);
+  users = new MemoryUserRepo(memory);
   otpStore = new MemoryOtpStore();
   scheduler = new TimerScheduler((e) => log.error({ err: e instanceof Error ? e.message : 'unknown' }, 'job failed'));
 }
