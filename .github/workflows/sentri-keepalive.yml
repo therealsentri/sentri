@@ -1,0 +1,30 @@
+name: Keep Sentri API awake
+
+# v90x: the Render free instance spins down after ~15 minutes without traffic,
+# and a cold start takes up to 50 seconds. On a real emergency that delay is
+# unacceptable: sign-in, alerts and chat all answered "server didn't answer".
+# A ping every 5 minutes keeps the instance warm. Public repo, so Actions
+# minutes are free. If we ever move the API elsewhere, just update the URL.
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping healthz
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 90 https://sentri-api.onrender.com/healthz; then
+              echo "warm at attempt $i"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning::server did not answer after 3 attempts - check Render"
+          exit 0

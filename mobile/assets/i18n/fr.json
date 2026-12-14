@@ -481,5 +481,7 @@
   "chat.cancel": "Annuler",
   "sos.offline": "Pas d’Internet. Votre urgence a été confiée aux téléphones voisins pour être relayée — l’alerte part dès que vous revenez en ligne.",
   "chat.delete": "Supprimer",
-  "chat.deleted": "Ce message a été supprimé."
+  "chat.deleted": "Ce message a été supprimé.",
+  "contacts.remove": "Retirer de ma liste",
+  "contacts.min_one": "Gardez au moins un contact sur votre liste"
 }

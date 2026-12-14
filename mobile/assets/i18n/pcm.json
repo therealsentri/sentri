@@ -481,5 +481,7 @@
   "chat.cancel": "Comot",
   "sos.offline": "No internet. Emergency don give nearby phones to carry am go — app alert go land once internet back.",
   "chat.delete": "Delete am",
-  "chat.deleted": "Dem don delete this message."
+  "chat.deleted": "Dem don delete this message.",
+  "contacts.remove": "Comot am from my list",
+  "contacts.min_one": "Make at least one contact dey your list"
 }

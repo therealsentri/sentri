@@ -481,5 +481,7 @@
   "chat.cancel": "Cancel",
   "sos.offline": "No internet. Your emergency has been handed to nearby phones to carry forward — and the app alert goes out the moment you are back online.",
   "chat.delete": "Delete",
-  "chat.deleted": "This message was deleted"
+  "chat.deleted": "This message was deleted",
+  "contacts.remove": "Remove from my list",
+  "contacts.min_one": "Keep at least one contact on your list"
 }

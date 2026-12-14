@@ -22,7 +22,12 @@ import '../sos/guardian_badges.dart';
 /// characters (saved on this phone only). Two people come from sign-up; the rest,
 /// up to ten in total, are added right here with the Add contact button.
 class ContactsScreen extends StatefulWidget {
-  const ContactsScreen({super.key, required this.api, required this.people, required this.i18n});
+  // v90x: ownPhone is this account's own E.164 number. Local-format numbers
+  // (0803…) must resolve to ITS country, not the phone's UI locale — on a
+  // locale set to en_US a Nigerian 0703… became +1 703…, a US number.
+  const ContactsScreen({super.key, required this.api, required this.people, required this.i18n, this.ownPhone = ''});
+
+  final String ownPhone;
   final SentriApi api;
   final ContactPeople people;
   final I18n i18n;
@@ -128,10 +133,14 @@ class _ContactsScreenState extends State<ContactsScreen> {
     }
     // A plain final local copy: the builder closure below must not receive the nullable.
     final List<ContactStatus> fresh = saved;
-    await showModalBottomSheet<bool>(
+    // v90x: local-format numbers belong to the country of the person's OWN
+    // number first (a Nigerian SIM types Nigerian numbers), then the phone's
+    // locale region, then Nigeria.
+    final dial = dialCodeFromE164(widget.ownPhone) ?? dialCodeForLocale(Platform.localeName) ?? '234';
+    await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => _AddSheet(api: widget.api, saved: fresh, appLocale: widget.i18n.code, i18n: widget.i18n),
+      builder: (context) => _AddSheet(api: widget.api, saved: fresh, appLocale: widget.i18n.code, i18n: widget.i18n, dial: dial),
     );
     _reload();
   }
@@ -146,15 +155,44 @@ class _ContactsScreenState extends State<ContactsScreen> {
   }
 
   Future<void> _editPerson(ContactStatus c) async {
-    final bad = await showModalBottomSheet<bool>(
+    final bad = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
       builder: (context) => _PersonSheet(phone: c.phone, existing: _people[c.phone], people: widget.people, i18n: widget.i18n),
     );
+    // v90x: the sheet can also ask to remove the person from the emergency
+    // list. The server list is replaced whole, so removal is a save without
+    // that number.
+    if (bad == 'removed') {
+      await _removeContact(c);
+      return;
+    }
     if (bad == true) {
       final fresh = await widget.people.load();
       if (mounted) setState(() => _people = fresh);
     }
+  }
+
+  Future<void> _removeContact(ContactStatus c) async {
+    final rest = [
+      for (final x in (_contacts ?? const <ContactStatus>[]))
+        if (x.phone != c.phone) (phone: x.phone, locale: x.locale),
+    ];
+    if (rest.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.i18n.t('contacts.min_one'))));
+      }
+      return;
+    }
+    try {
+      await widget.api.saveContacts(rest);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.i18n.t('common.error'))));
+      }
+      return;
+    }
+    _reload();
   }
 
   @override
@@ -395,6 +433,13 @@ class _PersonSheetState extends State<_PersonSheet> {
                   },
                   child: Text(t('contacts.save')),
                 ),
+                // v90x: a way out. Until now a number added by mistake stayed on
+                // the emergency list forever.
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size.fromHeight(44), foregroundColor: cs.error),
+                  onPressed: () => Navigator.of(context).pop('removed'),
+                  child: Text(t('contacts.remove')),
+                ),
               ],
             ),
           ),
@@ -407,11 +452,15 @@ class _PersonSheetState extends State<_PersonSheet> {
 /// The sheet for adding one more person: type a number, save, and the server
 /// re-saves the whole list with that number appended (existing answers kept).
 class _AddSheet extends StatefulWidget {
-  const _AddSheet({required this.api, required this.saved, required this.appLocale, required this.i18n});
+  const _AddSheet({required this.api, required this.saved, required this.appLocale, required this.i18n, required this.dial});
   final SentriApi api;
   final List<ContactStatus> saved;
   final String appLocale;
   final I18n i18n;
+
+  /// v90x: the dial code local-format numbers get, decided by the screen's
+  /// caller (own-number country first). Was guessed from the UI locale.
+  final String dial;
 
   @override
   State<_AddSheet> createState() => _AddSheetState();
@@ -468,10 +517,9 @@ class _AddSheetState extends State<_AddSheet> {
 
   Future<void> _save() async {
     // v40, global: local-format numbers (0803…, 020…) belong to the country this
-    // phone is in, not to one hardcoded dial code. The phone's own region decides;
-    // a number typed with its + code ignores all of this.
-    final dial = dialCodeForLocale(Platform.localeName) ?? '234';
-    final p = normalizePhone(_phone.text, countryCode: dial);
+    // phone is in, not to one hardcoded dial code. v90x: the caller decides —
+    // own-number country first; a number typed with its + code ignores all of this.
+    final p = normalizePhone(_phone.text, countryCode: widget.dial);
     // v90v: say exactly what was wrong. One vague message made a correct
     // refusal (own number) and a deadlock (one contact after a server wipe)
     // look like the same "number isn't valid" bug.

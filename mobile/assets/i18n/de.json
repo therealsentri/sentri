@@ -481,5 +481,7 @@
   "chat.cancel": "Abbrechen",
   "sos.offline": "Kein Internet. Dein Notruf wurde nahen Handys zur Weiterleitung übergeben — die App-Benachrichtigung geht raus, sobald du wieder online bist.",
   "chat.delete": "Löschen",
-  "chat.deleted": "Diese Nachricht wurde gelöscht."
+  "chat.deleted": "Diese Nachricht wurde gelöscht.",
+  "contacts.remove": "Aus meiner Liste entfernen",
+  "contacts.min_one": "Behalte mindestens einen Kontakt auf deiner Liste"
 }

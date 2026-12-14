@@ -481,5 +481,7 @@
   "chat.cancel": "İptal",
   "sos.offline": "İnternet yok. Acil durum yakındaki telefonlara iletildi — internet geri geldiğinde uygulama uyarısı da gider.",
   "chat.delete": "Sil",
-  "chat.deleted": "Bu mesaj silindi."
+  "chat.deleted": "Bu mesaj silindi.",
+  "contacts.remove": "Listemden çıkar",
+  "contacts.min_one": "Listenizde en az bir kişiyi tutun"
 }

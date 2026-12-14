@@ -481,5 +481,7 @@
   "chat.cancel": "Cancelar",
   "sos.offline": "Sem internet. Sua emergência foi repassada aos celulares próximos para ser levada adiante — o alerta chega quando você voltar a ficar on-line.",
   "chat.delete": "Excluir",
-  "chat.deleted": "Esta mensagem foi excluída."
+  "chat.deleted": "Esta mensagem foi excluída.",
+  "contacts.remove": "Remover da minha lista",
+  "contacts.min_one": "Mantenha pelo menos um contato na sua lista"
 }

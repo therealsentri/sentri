@@ -481,5 +481,7 @@
   "chat.cancel": "キャンセル",
   "sos.offline": "インターネットなし。緊急事態は近くのスマホへ引き渡され転送されます — 通信が戻ればアプリの警報も届きます。",
   "chat.delete": "削除",
-  "chat.deleted": "このメッセージは削除されました"
+  "chat.deleted": "このメッセージは削除されました",
+  "contacts.remove": "リストから削除",
+  "contacts.min_one": "リストには連絡先を1人以上残してください"
 }

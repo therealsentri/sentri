@@ -481,5 +481,7 @@
   "chat.cancel": "Batal",
   "sos.offline": "Tidak ada internet. Keadaan daruratmu diserahkan ke ponsel terdekat untuk diteruskan — notifikasi aplikasi keluar begitu daring kembali.",
   "chat.delete": "Hapus",
-  "chat.deleted": "Pesan ini telah dihapus."
+  "chat.deleted": "Pesan ini telah dihapus.",
+  "contacts.remove": "Hapus dari daftar saya",
+  "contacts.min_one": "Simpan setidaknya satu kontak di daftarmu"
 }

@@ -481,5 +481,7 @@
   "chat.cancel": "Fagilé",
   "sos.offline": "Ayelujara kò sí. Wọ́n ti fi ìkìlọ̀ pàjáwìrì rẹ fún àwọn fóònù tí ó súnmọ́ kí wọ́n fi tó síwájú — ìkìlọ̀ app yóò dé ìgbà tí ayelujara bá padà.",
   "chat.delete": "Para mé",
-  "chat.deleted": "Wọ́n ti parẹ́ ọ̀rọ̀ yìí."
+  "chat.deleted": "Wọ́n ti parẹ́ ọ̀rọ̀ yìí.",
+  "contacts.remove": "Yọ kúrò nínú àkárí mi",
+  "contacts.min_one": "Fi oọkan kéré jẹ́ kí ó wà nínú àkárí rẹ"
 }

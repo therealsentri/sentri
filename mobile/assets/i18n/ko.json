@@ -481,5 +481,7 @@
   "chat.cancel": "취소",
   "sos.offline": "인터넷 없음. 긴급 상황이 주변 휴대폰으로 전달되어 계속 전달됩니다 — 온라인으로 돌아오면 앱 알림도 갑니다.",
   "chat.delete": "삭제",
-  "chat.deleted": "이 메시지는 삭제되었습니다."
+  "chat.deleted": "이 메시지는 삭제되었습니다.",
+  "contacts.remove": "내 목록에서 제거",
+  "contacts.min_one": "목록에 연락처를 최소 한 명 남겨 두세요"
 }
