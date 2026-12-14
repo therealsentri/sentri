@@ -4,7 +4,7 @@ Read this whole file before touching anything. It records what exists, what was 
 the traps already found, and the exact next steps. The owner (Vic) is non-technical, works only from an Android phone,
 and has limited AI credit, so be accurate, keep replies short and plain, and never ask him to paste secrets in chat.
 
-## CURRENT STATE - 12 December 2026 (v90v). Read this first; sections 10-34 are history (they stop at v51).
+## CURRENT STATE - 14 December 2026 (v90w, live-verified). Read this first; sections 10-34 are history (they stop at v51).
 
 **ROOT CAUSE of the "sign-up bug" (found live on the owner's itel P55 over adb, 11 Dec):**
 MTN Nigeria mobile data CANNOT reach `sentri-api.onrender.com` (Render's Cloudflare origin,
@@ -86,6 +86,24 @@ website Sentri.Apk verified byte-for-byte (66,932,359). APK installed on the own
 CI run 49002371506 GREEN. Both APKs in Downloads; website Sentri.Apk verified (66,934,191).
 The phone was NOT connected when this finished - install Sentri-PAID.apk via adb at next
 connection and verify the Add-contact flow live.
+
+**v90w (14 Dec, commits 11520d9 + 249b142) - THE RENDER DEPLOY WAS BROKEN FOR 2 DAYS; fixed and verified LIVE:**
+Root cause of the stale live server: my v90v server.ts change had a TypeScript error
+(TS18048 'memoryStore' is possibly 'undefined' inside the chat-wiring closures). Render's Docker
+build failed in ~16s on EVERY push since v90v ("Exited with status 1 while building your code"),
+so the live server kept the pre-v90v code while local tsx (which does not type-check) masked it.
+Rule added: ALWAYS run `npx tsc --noEmit` in backend/ before pushing.
+Fixed with a non-optional local `const memory` inside the `if (!usePostgres)` block.
+**Verified on the LIVE server after deploy 249b142 (Render dashboard, auto-deploy works):**
+- ONE contact save on a wiped list -> HTTP 200 {count:1} (was 400 forever)
+- own number -> 400 {error:'own_number'} (app says it plainly)
+- offline chat e2e on live: A sends while B offline -> stored (pushOk false is fine) -> B comes
+  online -> reads the message -> B opens thread -> A's tick shows delivered+READ (green).
+- fresh dated APK build: pubspec version 0.1.0+907 (build 907). CI run 49218383127 GREEN.
+  Downloads\Sentri-PAID.apk (66,934,195 B) + Sentri-FREE.apk; website Sentri.Apk verified.
+  (The first 907 build attempt failed on the known Gradle network flake - 153/153 tests passed.)
+Render dashboard reachable via the app's preview browser (owner's session is logged in there) -
+deploys page shows every attempt; the deploy that ships is the one marked Live.
 
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
