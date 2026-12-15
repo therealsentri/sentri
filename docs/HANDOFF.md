@@ -212,6 +212,21 @@ NOT DONE YET (blocked by auth, NOT by tech):
    consider removing onrender.com from the app's fallback list once Railway is primary (split-brain risk if
    fallback host answers with a different DB).
 
+**v91 CUTOVER COMPLETE (16 Dec, ~01:00 WAT) - api.sentri.com.ng NOW SERVES RAILWAY.**
+- Owner logged into Cloudflare in the preview pane (his password, never seen by the agent); Google's bot-check had
+  blocked agent-driven logins, human input passed.
+- Worker `sentri-api-proxy` redeployed with ORIGIN=https://sentri-api-production.up.railway.app (route
+  api.sentri.com.ng/* unchanged, cron */2 unchanged -> now pings Railway's /healthz as a heartbeat).
+- CNAME api -> sentri-api-production.up.railway.app (proxied), PATCHed via dash same-origin API.
+- VERIFIED through api.sentri.com.ng: /healthz 200 with Postgres db info + `x-sentri-via: cf-worker`;
+  instant sign-up 200; contacts PUT {count:1}; contacts GET back. The app needs NO rebuild (base URL unchanged).
+- Render free service still exists as the app's fallback host (onrender.com) - keepalive cron pings it too
+  (harmless). Remove the fallback from core/net/api.dart only if it misbehaves (split-brain warning above).
+- STILL PENDING: real TELEGRAM_BOT_TOKEN/TELEGRAM_BOT_USERNAME (PWA sign-up only) + FCM_SERVICE_ACCOUNT_B64
+  (PUSH_PROVIDER=fcm) - locked in Render env while dashboard.render.com was unreachable from this PC; retry when
+  the PC network recovers or read them from the phone-side Render dashboard. Until then push notifications are off
+  (app polls inbox; messages still delivered) and website PWA sign-up via Telegram OTP will fail.
+
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
 zip-patch route; today changes are committed and pushed directly. GitHub Actions (`sentri-apk.yml`,
