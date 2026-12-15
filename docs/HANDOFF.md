@@ -178,6 +178,40 @@ Reminders that remain true until Railway: deploys still restart the instance (se
 downtime, memory store wiped), so a restart loses undelivered chat + sessions until the
 database exists.
 
+**v91 - RAILWAY MIGRATION (16 Dec 2026, ~00:00 WAT). Owner approved; signed in via Google OAuth in the preview browser.**
+Done and VERIFIED:
+- Project `sentri` (id 32f5c596-8e8f-4955-a8df-9befbd0227c6) in workspace "Eniowo Victor's Projects" (trial: $5.00 / 30 days).
+- Postgres 18 service ONLINE (railway internal, ams region, 500MB volume).
+- `sentri-api` service ONLINE: built from repo-root Dockerfile.backend (railway.toml + RAILWAY_DOCKERFILE_PATH; railway.json
+  config-as-code format is IGNORED by CLI v5 - use railway.toml). Public URL:
+  https://sentri-api-production.up.railway.app - /healthz returns 200 with db info (db_bytes, PostGIS tables).
+- Verified LIVE: instant sign-up 200; contacts PUT {count:1}; contacts GET; **full `railway restart` -> same contact
+  still there with same id** (the durability Render never had).
+- Env: NODE_ENV=development (mirror render.yaml; production mode would forbid mock SMS), STORE=postgres,
+  DATABASE_URL=${{Postgres.DATABASE_URL}}, OTP_PROVIDER=telegram, SMS_PROVIDER=mock, PUSH_PROVIDER=none (temp),
+  TRUST_PROXY_HOPS=1, PORT=8080, PUBLIC_BASE_URL=https://api.sentri.com.ng, plus fresh 64-hex secrets for
+  TOKEN_SECRET/JWT_SECRET/DATA_KEY/PHONE_HMAC_KEY/PIN_PEPPER/ADMIN_JWT_SECRET (rotated; memory store made them
+  worthless anyway; sessions silently re-create via session-heal).
+- Railway CLI auth: `railway login --browserless` pairing completed in the preview browser (works while dash login works).
+
+NOT DONE YET (blocked by auth, NOT by tech):
+1. **Cutover of api.sentri.com.ng**: Cloudflare session EXPIRED; re-login via Google hit "This browser or app may not
+   be secure" (Google bot-check on the identifier-first flow for CF's oidc.iam.cfapi.net). Railway's chooser-style flow
+   passed; CF's did not. Need either: owner logs into dash.cloudflare.com in a real browser once (60s), or retry
+   automation later. The change is ONE worker deploy: sentri-api-proxy `const ORIGIN` ->
+   'https://sentri-api-production.up.railway.app' (keep the worker route api.sentri.com.ng/* - it is the MTN-safe
+   front door), and optionally repoint the CNAME api -> sentri-api-production.up.railway.app (proxied).
+   Until then Render keeps serving (cron keepalive holds it warm) - nothing is broken meanwhile.
+2. **TELEGRAM_BOT_TOKEN + TELEGRAM_BOT_USERNAME real values + FCM_SERVICE_ACCOUNT_B64**: locked in Render's env
+   (dashboard.render.com UNREACHABLE from this PC all night - SSL EOF, flakes on and off; api.render.com rejects the
+   dash idToken). Railway currently has a format-valid PLACEHOLDER token -> ONLY the website PWA sign-up (Telegram
+   OTP path, /v1/auth/otp/*) is affected; mobile sign-up is /v1/auth/instant and does NOT use OTP ("no verification
+   code exists anywhere in the mobile flow"). Recover both from Render env when reachable; then set PUSH_PROVIDER=fcm.
+   FCM alternative: regenerate a service-account key in the Firebase project console (needs Google login too).
+3. After cutover: flip the worker cron keepalive ORIGIN (or leave it pinging Render as harmless second layer);
+   consider removing onrender.com from the app's fallback list once Railway is primary (split-brain risk if
+   fallback host answers with a different DB).
+
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
 zip-patch route; today changes are committed and pushed directly. GitHub Actions (`sentri-apk.yml`,
