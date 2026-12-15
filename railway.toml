@@ -1,0 +1,10 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "./Dockerfile.backend"
+
+[deploy]
+startCommand = "node dist/server.js"
+healthcheckPath = "/healthz"
+healthcheckTimeout = 180
+restartPolicyType = "ALWAYS"
+restartPolicyMaxRetries = 10
