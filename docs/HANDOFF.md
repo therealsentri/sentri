@@ -168,6 +168,16 @@ deploys page shows every attempt; the deploy that ships is the one marked Live.
 - Lessons: (1) always wake the server BEFORE testing a phone; (2) verify from the phone itself,
   not only from the PC - the PC network also cannot reach Render, which masked the sleep.
 
+**v90y final - NO-SLEEP PROOF (21:35-21:53 UTC 15 Dec):**
+Controlled test: no traffic of any kind for 18 minutes (longer than Render's 15-min idle
+spin-down limit). Probe then answered 200 instantly -> the Cloudflare Worker cron
+(sentri-api-proxy, */2 * * * *) is firing and keeping the free instance warm. The GitHub
+sentri-keepalive workflow remains as a second layer. railway.json committed for the
+planned Railway move (Dockerfile.backend, restart ALWAYS, /healthz healthcheck).
+Reminders that remain true until Railway: deploys still restart the instance (seconds of
+downtime, memory store wiped), so a restart loses undelivered chat + sessions until the
+database exists.
+
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
 zip-patch route; today changes are committed and pushed directly. GitHub Actions (`sentri-apk.yml`,
