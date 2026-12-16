@@ -6,14 +6,17 @@ import 'package:flutter/foundation.dart';
 ///
 /// 10.0.2.2 is the host machine as seen from the Android emulator.
 class AppConfig {
-  // v90y: api.sentri.com.ng is the PRIMARY address. It is served through
-  // Cloudflare's edge, which every Nigerian mobile network can reach, while
-  // *.onrender.com is TLS-blocked on several of them. The render.com address
-  // stays as a fallback for networks where Cloudflare is ever unreachable.
+  // v91: api.sentri.com.ng is the PRIMARY address (Cloudflare worker ->
+  // Railway). The Railway app's own address is the fallback: it serves the
+  // SAME database, and on 16 Dec MTN blackholed the Cloudflare edge IPs for
+  // the domain while railway.app answered directly (135 ms, 0% loss).
+  // onrender.com is gone from the list: it is blocked on Nigerian mobile data
+  // and it ran the old memory-store backend - a fallback that answers with a
+  // different database would create split-brain accounts.
   static const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://api.sentri.com.ng');
   /// Comma list of addresses for the same server, tried in order when the
   /// primary cannot be reached at all (network-level failure only).
-  static const apiFallbackUrls = String.fromEnvironment('API_FALLBACK_URLS', defaultValue: 'https://sentri-api.onrender.com');
+  static const apiFallbackUrls = String.fromEnvironment('API_FALLBACK_URLS', defaultValue: 'https://sentri-api-production.up.railway.app');
   /// The server address to use. A release build refuses anything that is not HTTPS, so a mistake in the build
   /// settings can never send phone numbers or locations over an open connection.
   static String get safeApiBaseUrl {

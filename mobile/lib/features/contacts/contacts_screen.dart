@@ -112,27 +112,21 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
   void _reload() => unawaited(_fetch());
 
-  /// Opens the add-contact sheet. It reads a fresh list from the server first,
-  /// because saving a contact sends the whole set again: people already on the
-  /// list keep their answers, and only the new number gets an invite.
+  /// Opens the add-contact sheet AT ONCE from the list already on screen
+  /// (v91: the old version fetched a fresh copy from the server BEFORE showing
+  /// the sheet, so on a slow network the button sat dead with no feedback for
+  /// up to the whole wake budget. The screen's own list is the server's last
+  /// answer for this user; the sheet's save sends the whole set again, so
+  /// nothing is lost by opening instantly).
   Future<void> _addContact() async {
-    List<ContactStatus>? saved;
-    try {
-      saved = await widget.api.listContacts();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.i18n.t('contacts.load_failed'))));
-      }
-      return;
-    }
-    if (!mounted) return;
+    // A plain final local copy: the builder closure below must not receive a
+    // nullable.
+    final List<ContactStatus> fresh = _contacts ?? const <ContactStatus>[];
     // Unlocked accounts keep the 5-contact safety limit; Premium removes it.
-    if (!PremiumState.freeBuild && !PremiumState.instance.premium && saved.length >= 5) {
+    if (!PremiumState.freeBuild && !PremiumState.instance.premium && fresh.length >= 5) {
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => UpgradeScreen(api: widget.api)));
       return;
     }
-    // A plain final local copy: the builder closure below must not receive the nullable.
-    final List<ContactStatus> fresh = saved;
     // v90x: local-format numbers belong to the country of the person's OWN
     // number first (a Nigerian SIM types Nigerian numbers), then the phone's
     // locale region, then Nigeria.
