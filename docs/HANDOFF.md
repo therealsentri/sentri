@@ -227,6 +227,29 @@ NOT DONE YET (blocked by auth, NOT by tech):
   the PC network recovers or read them from the phone-side Render dashboard. Until then push notifications are off
   (app polls inbox; messages still delivered) and website PWA sign-up via Telegram OTP will fail.
 
+**v91 final (16 Dec, ~17:45 WAT) - both APKs rebuilt and shipped; two real bugs fixed after live phone testing.**
+- LIVE BUG 1 (found on the owner's itel over adb, 00:47-00:50): the contacts screen froze with taps dead and the
+  "Checking for updates..." spinner stuck for minutes. Cause: MTN blackholed the Cloudflare edge IPs for
+  api.sentri.com.ng (ping 100% loss; 1.1.1.1 fine; sentri.com.ng too) while railway.app answered directly (135 ms,
+  0% loss). Both candidate hosts were down for the phone, so every call sat in the 240 s wake budget.
+- FIX 1: mobile/lib/core/config.dart - the fallback host is now https://sentri-api-production.up.railway.app (SAME
+  database as the worker target, no split-brain); onrender.com removed entirely (blocked on MTN + old memory store).
+- LIVE BUG 2: the Add-contact button did a full server fetch BEFORE opening the sheet, so on a slow network it sat
+  dead with no feedback. FIX 2: mobile/lib/features/contacts/contacts_screen.dart `_addContact` opens the sheet
+  AT ONCE from the list already on screen; the sheet's save still sends the whole set.
+- CI: paid run 49826627114 GREEN; free run 49833218601 GREEN (free's first attempt failed on Maven 429 rate
+  limiting while both builds ran - network flake, not code; rerun alone passed).
+- Downloads: Sentri-PAID.apk (66,951,331 B) + Sentri-FREE.apk (66,951,315 B), both pulled from the release assets
+  (artifact zip CDN was crawling at ~37 KB/s; release route was fast). The release assets Sentri.Apk /
+  sentri-VIC-FREE.apk were refreshed by the runs (updated 15:08/15:38 UTC) and gh-pages releases/latest.json
+  shows build 49833218601.
+- Phone install was NOT completed live: the phone dropped off USB again (it does this constantly). Install
+  Sentri-PAID.apk via `adb install -r` at next connection and sweep: contacts add (sheet opens instantly now),
+  inbox, test alert, map, health, police, travel, chat ticks.
+- STILL PENDING: real TELEGRAM_BOT_TOKEN/TELEGRAM_BOT_USERNAME (PWA sign-up only) + FCM_SERVICE_ACCOUNT_B64
+  (PUSH_PROVIDER=fcm) are locked in Render's env; dashboard.render.com remained unreachable from this PC all
+  night (SSL EOF). Mobile sign-up is unaffected (/v1/auth/instant, no OTP). Recover when Render is reachable.
+
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
 zip-patch route; today changes are committed and pushed directly. GitHub Actions (`sentri-apk.yml`,
