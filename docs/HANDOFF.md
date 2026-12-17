@@ -250,6 +250,22 @@ NOT DONE YET (blocked by auth, NOT by tech):
   (PUSH_PROVIDER=fcm) are locked in Render's env; dashboard.render.com remained unreachable from this PC all
   night (SSL EOF). Mobile sign-up is unaffected (/v1/auth/instant, no OTP). Recover when Render is reachable.
 
+**v91b (17 Dec 2026) - THE FREEZE FIX, properly. Both APKs rebuilt green + shipped.**
+Owner reported the other device STILL froze. Cause of the residue: the v91 failover existed but was SEQUENTIAL -
+on a network that blackholes api.sentri.com.ng (MTN vs the Cloudflare edge), every cold start paid a full 15 s
+wakeProbe on the dead host BEFORE the live Railway address was even tried, and the first requests fired straight
+at candidates[0]. Fixes in mobile/lib/core/net/api.dart (commit 3d8e7d2):
+- `_doWake` now probes ALL candidates IN PARALLEL and pins the first host that answers (Completer race). The
+  reachable host is pinned within its own round trip (~1 s on MTN) no matter how bad the other one is.
+- The constructor fires the race eagerly (`unawaited(_wake())`), and `_once` rides an in-flight race instead of
+  shooting the first request at a possibly-blackholed host.
+- CI: paid run 50051978804 GREEN (includes flutter analyze + tests), free run 50056834625 GREEN.
+- Downloads refreshed: Sentri-PAID.apk (66,951,587 B) / Sentri-FREE.apk (66,951,571 B) pulled from release assets
+  (artifact-zip CDN crawls at ~37 KB/s on this PC; the release route is fast). gh-pages releases/latest.json shows
+  build 50056834625.
+- BOTH devices must install these new APKs; any device still on a pre-98a249f build freezes whenever MTN blocks
+  the Cloudflare edge because it has no Railway address in its list at all.
+
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
 zip-patch route; today changes are committed and pushed directly. GitHub Actions (`sentri-apk.yml`,
