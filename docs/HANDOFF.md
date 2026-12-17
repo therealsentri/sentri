@@ -266,6 +266,30 @@ at candidates[0]. Fixes in mobile/lib/core/net/api.dart (commit 3d8e7d2):
 - BOTH devices must install these new APKs; any device still on a pre-98a249f build freezes whenever MTN blocks
   the Cloudflare edge because it has no Railway address in its list at all.
 
+**v91c (17 Dec evening) - "ALERT ME WHEN SOMEONE ADDS ME" IS LIVE. The owner's exact complaint, fixed and proven.**
+Complaints: (1) adding his own number showed "Not on Sentri", (2) the added person got NO alert. Found and fixed:
+- The invite system existed but was PASSIVE (invitesFor join) and NEVER had a delivery hook: onContactsSaved was
+  an optional dep that NOTHING implemented. Implemented in server.ts: every NEW contact entry whose phone matches
+  a registered user now gets an inbox item kind 'contact_added' ("{n} added you as their emergency contact. Open
+  Sentri to accept or decline.", all 7 locales in inbox/texts.ts) + a push when FCM is configured (still 'none'
+  until the Render FCM secret is recovered). Re-saves never re-alert (isNew gate).
+- The first deploy failed silently at the DB: inbox_items had a kind CHECK constraint (migration 006) without the
+  new kind - found in `railway logs` ("violates check constraint inbox_items_kind_check"). Migration 016 adds
+  'contact_added' to the allowed list.
+- PROVEN end-to-end via the live API through api.sentri.com.ng: A adds B (local-format number) -> B's inbox
+  IMMEDIATELY returns {kind:'contact_added', text:'Ada Three added you as their emergency contact...', from:'Ada
+  Three'} + the Accept/Decline invite, and A's contact list shows reachable:true ("On Sentri").
+- ALSO proven: 'On Sentri' detection works for correctly-signed-up accounts (local-format 09024804472 stored as
+  +2349024804472, reachable true). If a device still shows contacts as "Not on Sentri", that device is signed
+  into a WRONG-NUMBER account (created by the pre-v90x dial-code bug; e.g. +1-prefix). Such a device must sign
+  out/clear data and onboard once more with its real number - the current build normalizes correctly.
+- Server: deploy 5f4b7da3+ live, healthz 200. Backend tests: auth 25, inbox 24, engine 25, hostile 7, admin 29 -
+  all pass alone (full-suite parallel failures remain the known false positives).
+- The itel on-device screenshot of the alert was NOT captured: the phone dropped off USB again mid-sweep. When
+  it reconnects: open Messages -> the bell should show the contact_added alert from "Sentri Team" (test account
+  +2349990110077) plus the Accept/Decline invite. If it shows NOTHING, the device is on a wrong-number account:
+  pm clear + onboard once more.
+
 **Where it is:** branch `main`, repo `github.com/therealsentri/sentri`, local checkout
 `C:\Users\USER\Documents\Default Project\newrepo-stage`. Sections 2-3 name an older repo and the
 zip-patch route; today changes are committed and pushed directly. GitHub Actions (`sentri-apk.yml`,
