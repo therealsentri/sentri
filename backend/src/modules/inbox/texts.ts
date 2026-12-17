@@ -19,6 +19,7 @@ const T: Record<Locale, Record<InboxKind, string>> & Record<Locale, { someone: s
     share_start: '{n} is sharing their location with you. Open Sentri to follow along.',
     share_stop: '{n} stopped sharing their location with you.',
     health_alert: "{n}'s heart rate climbed unusually high, more than once. Open Sentri to check on them and see the hospitals near them.",
+    contact_added: '{n} added you as their emergency contact. Open Sentri to accept or decline.',
   },
   pcm: {
     someone: 'Person',
@@ -30,6 +31,7 @@ const T: Record<Locale, Record<InboxKind, string>> & Record<Locale, { someone: s
     share_start: '{n} dey share where e dey with you. Open Sentri to follow am.',
     share_stop: '{n} don stop to share where e dey.',
     health_alert: "{n} heartbeat don jump up high plenty times. Open Sentri check am and see hospital wey dey near am.",
+    contact_added: '{n} add you as dia emergency contact. Open Sentri to accept am or no accept am.',
   },
   ha: {
     someone: 'Wani',
@@ -41,6 +43,7 @@ const T: Record<Locale, Record<InboxKind, string>> & Record<Locale, { someone: s
     share_start: '{n} na raba maka wurin da yake. Buɗe Sentri ka bi sawunsa.',
     share_stop: '{n} ya daina raba maka wurin da yake.',
     health_alert: 'Bugun zuciyar {n} ya yi gagarumin hawa fiye da sau ɗaya. Buɗe Sentri ka tabbata da lafiyarsa ka ga asibitoci mafi kusa da shi.',
+    contact_added: '{n} ya saka ka a matsayin mai tuntuɓar gaggawa. Buɗe Sentri ka amince ko ka ƙi.',
   },
   yo: {
     someone: 'Ẹnìkan',
@@ -52,6 +55,7 @@ const T: Record<Locale, Record<InboxKind, string>> & Record<Locale, { someone: s
     share_start: '{n} ń pín ibi tí ó wà pẹ̀lú rẹ. Ṣí Sentri láti tẹ̀lé e.',
     share_stop: '{n} ti dáwọ́ pípín ibi tí ó wà dúró.',
     health_alert: 'Ìbú ọkàn {n} ti ga tó éwu léèméjì. Ṣí Sentri láti bò tó ọ kí o sì rí wọ́nì tí ó sún mọ́ ọn.',
+    contact_added: '{n} fi ọ sí gẹ́gẹ́ bí olùbáṣọ̀pọ̀ pàjáwìrì wọn. Ṣí Sentri láti gbà tàbí kọ̀.',
   },
   ig: {
     someone: 'Mmadụ',
@@ -63,6 +67,7 @@ const T: Record<Locale, Record<InboxKind, string>> & Record<Locale, { someone: s
     share_start: '{n} na-ekekọrịta ebe ọ nọ gị. Meghee Sentri iji soro ya.',
     share_stop: '{n} akwụsịla ịkekọrịta ebe ọ nọ.',
     health_alert: 'Aka obi {n} elielo nke ọma maka nke ọzọ. Meghee Sentri lelee ya ma hụ ụlọ ọgwụ dị ya nso.',
+    contact_added: '{n} tinyere gị dị ka onye njikọ mberede ha. Mepee Sentri i nabata ma ọ bụ jụ.',
   },
   // v40, global: French and Spanish, machine-drafted like the others. Every string
   // keeps the {n} name placeholder; the duress line keeps its "do NOT call" warning.
@@ -76,6 +81,7 @@ const T: Record<Locale, Record<InboxKind, string>> & Record<Locale, { someone: s
     share_start: '{n} partage sa position avec toi. Ouvre Sentri pour suivre en direct.',
     share_stop: '{n} a arrêté de partager sa position avec toi.',
     health_alert: 'La fréquence cardiaque de {n} a monté de façon inhabituelle, plus d’une fois. Ouvre Sentri pour prendre des nouvelles et voir les hôpitaux près d’elle.',
+    contact_added: '{n} vous a ajouté comme contact d’urgence. Ouvre Sentri pour accepter ou refuser.',
   },
   es: {
     someone: 'Alguien',
@@ -87,6 +93,7 @@ const T: Record<Locale, Record<InboxKind, string>> & Record<Locale, { someone: s
     share_start: '{n} está compartiendo su ubicación contigo. Abre Sentri para seguirla.',
     share_stop: '{n} dejó de compartir su ubicación contigo.',
     health_alert: 'La frecuencia cardíaca de {n} subió de forma inusual, más de una vez. Abre Sentri para comprobar cómo está y ver los hospitales cercanos.',
+    contact_added: '{n} te añadió como su contacto de emergencia. Abre Sentri para aceptar o rechazar.',
   },
 };
 

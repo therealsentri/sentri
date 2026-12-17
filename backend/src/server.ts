@@ -349,6 +349,26 @@ registerAuthRoutes(app, {
   defaultCountryCode: env.DEFAULT_COUNTRY_CODE,
   ipLimiter: new FixedWindowLimiter(20, 3_600_000, clock),
   authenticate: auth,
+  // v91: the moment someone adds a registered user as an emergency contact,
+  // that person gets an inbox alert ("{n} added you as their emergency
+  // contact") plus a push when FCM is configured — and the pending invite
+  // with Accept/Decline is already waiting in their inbox. Only NEW entries
+  // alert: re-saving the same list never re-notifies anyone.
+  onContactsSaved: async (uid, saved) => {
+    for (const c of saved) {
+      if (!c.isNew) continue;
+      try {
+        await notifier.sendToContact({
+          kind: 'contact_added',
+          sosId: null,
+          contact: { id: c.id, userId: uid, phone: c.phone, locale: c.locale, hasApp: false, priority: 0 },
+          repeat: 0,
+        });
+      } catch (err) {
+        log.warn({ err: String(err) }, 'contact_added alert failed');
+      }
+    }
+  },
   // The >5-contacts premium gate reads the same billing store the status
   // endpoint uses. On a billing failure we say YES — a billing outage must
   // never block someone's emergency-contact list.
