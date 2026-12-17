@@ -320,6 +320,13 @@ class HttpSentriApi implements SentriApi {
     _candidates
       ..add(baseUrl)
       ..addAll(fallbackBaseUrls.where((u) => u.isNotEmpty && u != baseUrl));
+    // v91: start the host race right away. When the app opens, its first
+    // screen fires an API call; without this the call would go to
+    // candidates[0] even while a network (MTN vs the Cloudflare edge) was
+    // busy blackholing it, and only recover after that attempt timed out.
+    // The race is deduplicated (_waking), cheap (one /healthz per host) and
+    // pins the answering host before most calls fire.
+    unawaited(_wake());
   }
 
   final String baseUrl;
@@ -419,6 +426,11 @@ class HttpSentriApi implements SentriApi {
     // (timeout, socket, TLS, client), and a dropped packet on MTN data
     // surfaced as a plain SocketException that used to skip the fallback.
     // HTTP answers never throw here, so nothing server-said-no falls back.
+    // v91: if a host race is already running (the constructor starts one), ride
+    // it instead of firing the first attempt at a host that may be blackholed -
+    // that wait is bounded by the race, which pins the reachable host in about
+    // a round trip.
+    if (_waking != null) await _wake();
     final first = _base;
     try {
       return await attempt(first);
@@ -523,29 +535,36 @@ class HttpSentriApi implements SentriApi {
     try {
       final end = DateTime.now().add(wakeBudget);
       while (DateTime.now().isBefore(end)) {
-        // v90x: every candidate host is probed, not just the first, so a
-        // blocked onrender.com cannot strand a phone that could reach
-        // api.sentri.com.ng. v90y: ANY failure moves to the next host — a
-        // network that silently drops packets to one address surfaces here as
-        // SocketException too, which used to be mistaken for "the phone itself
-        // is offline" and gave up without ever trying the working host.
-        var answered = false;
+        // v91: all candidate hosts are probed IN PARALLEL and the first one
+        // that answers wins. The old loop probed them one by one, so when a
+        // network silently drops packets to the first address (MTN blackholing
+        // the Cloudflare edge for api.sentri.com.ng on 16 Dec), every cold
+        // start paid the full [wakeProbe] timeout on the dead host before the
+        // live one was even tried - screens sat frozen for ~15-20 s each time.
+        // Racing means the reachable host is pinned within its own round-trip
+        // (~a second on MTN) no matter how badly the other one behaves.
+        final winner = Completer<String>();
+        var outstanding = 0;
         for (final base in _candidates) {
-          try {
-            final streamed = await _http.send(http.Request('GET', Uri.parse('$base/healthz'))).timeout(wakeProbe);
-            final res = await http.Response.fromStream(streamed).timeout(wakeProbe);
-            if (res.statusCode == 200) {
-              _pinBase(base);
-              return true;
+          outstanding++;
+          unawaited(() async {
+            try {
+              final streamed = await _http.send(http.Request('GET', Uri.parse('$base/healthz'))).timeout(wakeProbe);
+              final res = await http.Response.fromStream(streamed).timeout(wakeProbe);
+              if (res.statusCode == 200 && !winner.isCompleted) winner.complete(base);
+            } catch (_) {
+              // blocked, still starting up, or dropped: this host loses the round
+            } finally {
+              outstanding--;
+              // Every host of this round failed: say so and try again after a
+              // pause, within the overall budget.
+              if (outstanding == 0 && !winner.isCompleted) winner.complete('');
             }
-            answered = true;
-          } catch (_) {
-            // blocked, still starting up, or dropped: ask the next host
-          }
+          }());
         }
-        if (answered) {
-          // The server is awake and answered on some host; _pinBase already
-          // switched there. Nothing more to wait for.
+        final win = await winner.future;
+        if (win.isNotEmpty) {
+          _pinBase(win);
           return true;
         }
         await Future<void>.delayed(wakePause);
