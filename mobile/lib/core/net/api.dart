@@ -453,9 +453,9 @@ class HttpSentriApi implements SentriApi {
   /// scheduler does not skip slots, so the free hosting platform may sit cold-booting for over a minute;
   /// one failed wake cycle is then not proof the phone is offline, and giving up showed "something went
   /// wrong" on sign-in even though a few more seconds were all that was missing.
-  Future<http.Response> _call(String method, String path, {Object? body, bool auth = true, bool patient = true}) async {
+  Future<http.Response> _call(String method, String path, {Object? body, bool auth = true, bool patient = true, Duration? limit}) async {
     try {
-      return await _attempt(method, path, body, auth, patient);
+      return await _attempt(method, path, body, auth, patient, limit);
     } on _SessionUncertain catch (_) {
       // Not a network failure and not a 401: callers treat it like "try later".
       throw ApiUnreachable(StateError('session check inconclusive'));
@@ -467,18 +467,18 @@ class HttpSentriApi implements SentriApi {
       if (!await _wake()) {
         if (!await _wake()) rethrow;
       }
-      return _attempt(method, path, body, auth, patient);
+      return _attempt(method, path, body, auth, patient, limit);
     }
   }
 
-  Future<http.Response> _attempt(String method, String path, Object? body, bool auth, bool patient) async {
-    final limit = patient ? patientTimeout : timeout;
+  Future<http.Response> _attempt(String method, String path, Object? body, bool auth, bool patient, [Duration? limit]) async {
+    final t = limit ?? (patient ? patientTimeout : timeout);
     try {
-      var res = await _once(method, path, body, auth, limit);
+      var res = await _once(method, path, body, auth, t);
       if (res.statusCode == 401 && auth) {
         final r = await _refresh();
         if (r == _Refreshed.ok) {
-          res = await _once(method, path, body, auth, limit);
+          res = await _once(method, path, body, auth, t);
         } else if (r == _Refreshed.rejected) {
           // The strike is recorded inside the deduplicated refresh, so all the
           // calls that rode this one refusal count as a single confirmation.
@@ -889,11 +889,17 @@ class HttpSentriApi implements SentriApi {
         : null;
     // v90: patient on purpose — a sleeping free-tier server must be WOKEN,
     // not failed fast. This line was the real one-tick villain.
-    final j = _json(await _call('POST', '/v1/chat', body: {
-      'contactId': contactId,
-      'body': body,
-      if (m != null) 'media': m,
-    }));
+    final j = _json(await _call(
+      'POST',
+      '/v1/chat',
+      body: {
+        'contactId': contactId,
+        'body': body,
+        if (m != null) 'media': m,
+      },
+      // A 5-minute m4a is ~5 MB of base64: give the upload room on mobile data.
+      limit: m != null ? const Duration(seconds: 90) : null,
+    ));
     return j['id'] is String ? j['id'] as String : null;
   }
 
@@ -926,7 +932,7 @@ class HttpSentriApi implements SentriApi {
     // and use the SAME authenticated host the rest of the app is pinned to.
     try {
       final res = await http
-          .get(Uri.parse('$baseUrl/v1/chat/media/$id'), headers: chatMediaHeaders())
+          .get(Uri.parse(chatMediaUrl(id)), headers: chatMediaHeaders())
           .timeout(const Duration(seconds: 60));
       return res.statusCode >= 400 ? null : res.bodyBytes;
     } catch (_) {
@@ -937,7 +943,10 @@ class HttpSentriApi implements SentriApi {
   }
 
   @override
-  String chatMediaUrl(String id) => '$baseUrl/v1/chat/media/$id';
+  // v92: the host race pins the REACHABLE host in _base. Using the original
+  // baseUrl here sent media requests to a blackholed host on MTN, which is why
+  // photos were blank and voice notes showed 0:00 while text chat worked.
+  String chatMediaUrl(String id) => '$_base/v1/chat/media/$id';
 
   @override
   Map<String, String> chatMediaHeaders() =>
