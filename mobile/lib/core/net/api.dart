@@ -921,14 +921,17 @@ class HttpSentriApi implements SentriApi {
 
   @override
   Future<List<int>?> fetchChatMedia(String id) async {
+    // A photo or a voice note can be several MB. The ordinary 20 s patient
+    // timeout is too short on mobile data; give media its own generous budget
+    // and use the SAME authenticated host the rest of the app is pinned to.
     try {
-      final res = await _call('GET', '/v1/chat/media/$id');
+      final res = await http
+          .get(Uri.parse('$baseUrl/v1/chat/media/$id'), headers: chatMediaHeaders())
+          .timeout(const Duration(seconds: 60));
       return res.statusCode >= 400 ? null : res.bodyBytes;
-    } on ApiUnreachable {
-      return null;
-    } on ApiHttpError {
-      // 401 after a token rotation, 404 for a local outbox id: a patient
-      // placeholder in the chat is better than an uncaught error.
+    } catch (_) {
+      // 401 after a token rotation, 404 for a local outbox id, offline: a
+      // patient placeholder in the chat is better than an uncaught error.
       return null;
     }
   }

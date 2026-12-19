@@ -721,6 +721,8 @@ class _VoiceBubbleState extends State<_VoiceBubble> {
   @override
   void dispose() {
     unawaited(_disposePlayer());
+    final f = _file;
+    if (f != null) unawaited(f.delete().catchError((_) => f));
     super.dispose();
   }
 

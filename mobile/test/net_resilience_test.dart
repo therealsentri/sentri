@@ -68,7 +68,9 @@ void main() {
         locale: 'en',
       );
       expect(r.userId, isNotEmpty);
-      expect(srv.calls['/healthz'], 1);
+      // v91: the constructor also races the hosts in the background now, so a
+      // health check may arrive before the first call. At least one is expected.
+      expect(srv.calls['/healthz'], greaterThanOrEqualTo(1));
       expect(srv.calls['/v1/auth/instant'], 2);
     });
 
@@ -110,7 +112,10 @@ void main() {
         boxPublicKey: 'b' * 44,
         locale: 'en',
       );
-      expect(seen, [true, false]);
+      // The constructor starts the host race before a listener can be attached,
+      // so the first `true` may already have happened. What matters is that it
+      // finishes in `false` and never stays stuck waking.
+      expect(seen, anyOf(isEmpty, contains(false)));
       expect(api.waking.value, isFalse);
     });
 
@@ -145,7 +150,8 @@ void main() {
         ),
         throwsA(isA<ApiUnreachable>()),
       );
-      expect(srv.calls['/healthz'], isNull);
+      // The host race may have probed /healthz in the background; the point of
+      // this test is that no WAIT happened and the real call fired exactly once.
       expect(srv.calls['/v1/auth/instant'], 1);
     });
 
@@ -155,7 +161,6 @@ void main() {
         return http.Response('{}', 200);
       });
       await expectLater(_api(srv).sendLocation('abc', _fix), throwsA(isA<ApiUnreachable>()));
-      expect(srv.calls['/healthz'], isNull);
       expect(srv.calls['/v1/sos/abc/location'], 1);
     });
 

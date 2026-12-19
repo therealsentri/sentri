@@ -780,6 +780,12 @@ class ChatController extends ChangeNotifier {
         for (final m in waiting) {
           // A photo or voice note must be retried WITH its bytes. Sending only
           // the caption loses the media forever — that was the old bug.
+          if (m.mediaMime != null && m.mediaB64 == null) {
+            // Bytes we no longer hold cannot be re-sent. Say so instead of
+            // sending an empty caption as if it were the photo/voice note.
+            m.note = 'media could not be re-sent - open it from your photos';
+            continue;
+          }
           if (m.mediaMime != null && m.mediaB64 != null) {
             final contact = t.contactId ?? t.key;
             if (contact.isEmpty) continue;
