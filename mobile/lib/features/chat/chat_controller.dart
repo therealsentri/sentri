@@ -27,6 +27,12 @@ class ChatMessage {
     this.read = false,
     this.edited = false,
     this.mediaMime,
+
+    /// Local copy of the media bytes for a message that has not reached the
+    /// server yet. Kept so a retry can actually re-send the photo/voice note
+    /// (sending only the caption was why media never arrived offline).
+    /// Cleared once the server confirms it holds the bytes.
+    this.mediaB64,
     this.pendingEdit,
     this.deleted = false,
     this.pendingDelete = false,
@@ -56,6 +62,7 @@ class ChatMessage {
 
   /// v88: a photo / voice-note rides this message when set.
   String? mediaMime;
+  String? mediaB64;
 
   /// v88: an edit written while offline, to push to the server on refresh.
   String? pendingEdit;
@@ -72,7 +79,7 @@ class ChatMessage {
   String? note;
 
   /// Copy with a fresh id (used when the server rebinds the outbox id).
-  ChatMessage copyWith({String? id}) => ChatMessage(
+  ChatMessage copyWith({String? id, String? mediaB64, bool? clearMediaB64}) => ChatMessage(
         id: id ?? this.id,
         body: body,
         at: at,
@@ -82,7 +89,10 @@ class ChatMessage {
         read: read,
         edited: edited,
         mediaMime: mediaMime,
+        mediaB64: clearMediaB64 == true ? null : (mediaB64 ?? this.mediaB64),
         pendingEdit: pendingEdit,
+        deleted: deleted,
+        pendingDelete: pendingDelete,
         note: note,
       );
 
@@ -96,6 +106,7 @@ class ChatMessage {
         'read': read,
         'edited': edited,
         'mediaMime': mediaMime,
+        if (mediaB64 != null) 'mediaB64': mediaB64,
         'pendingEdit': pendingEdit,
         'deleted': deleted,
         'pendingDelete': pendingDelete,
@@ -112,6 +123,7 @@ class ChatMessage {
         read: j['read'] == true,
         edited: j['edited'] == true,
         mediaMime: j['mediaMime'] is String ? j['mediaMime'] as String : null,
+        mediaB64: j['mediaB64'] is String ? j['mediaB64'] as String : null,
         pendingEdit: j['pendingEdit'] is String ? j['pendingEdit'] as String : null,
         deleted: j['deleted'] == true,
         pendingDelete: j['pendingDelete'] == true,
@@ -467,6 +479,7 @@ class ChatController extends ChangeNotifier {
       at: DateTime.now(),
       mine: true,
       mediaMime: mime,
+      mediaB64: base64Encode(bytes),
     );
     // v90p: WhatsApp-style — a media bubble carries no filler label. The
     // voice note shows its own player; the photo shows itself.
@@ -476,6 +489,8 @@ class ChatController extends ChangeNotifier {
     try {
       final id = await api.sendChat(thread.contactId!, m.body, mediaMime: mime, mediaBytes: bytes);
       if (id != null && id.isNotEmpty) {
+        // The server has the bytes now: drop the local copy so storage stays small.
+        m.mediaB64 = null;
         _rebindLocalId(thread, m, id);
         notifyListeners();
         unawaited(_persistLocal());
@@ -763,6 +778,31 @@ class ChatController extends ChangeNotifier {
       for (final t in threads.values) {
         final waiting = t.messages.where((m) => m.mine && !m.delivered && m.id.startsWith('me-')).toList();
         for (final m in waiting) {
+          // A photo or voice note must be retried WITH its bytes. Sending only
+          // the caption loses the media forever — that was the old bug.
+          if (m.mediaMime != null && m.mediaB64 != null) {
+            final contact = t.contactId ?? t.key;
+            if (contact.isEmpty) continue;
+            try {
+              final id = await api.sendChat(
+                contact,
+                m.body,
+                mediaMime: m.mediaMime,
+                mediaBytes: base64Decode(m.mediaB64!),
+              );
+              if (id != null && id.isNotEmpty) {
+                m.mediaB64 = null;
+                _rebindLocalId(t, m, id);
+                m.note = null;
+                unawaited(_persistLocal());
+                continue;
+              }
+              m.note = 'media is waiting for the server - retrying';
+            } catch (e) {
+              m.note = _reason(e);
+            }
+            continue;
+          }
           await _deliver(t, m);
         }
         // Queued edits: push once the server answers again.

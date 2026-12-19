@@ -31,6 +31,8 @@ object VoiceNotes {
             r.setAudioSamplingRate(48000)
             r.setAudioEncodingBitRate(128_000)
             r.setAudioChannels(1)
+            // A runaway recording would make the base64 upload impossible.
+            r.setMaxDuration(300_000)
             r.setOutputFile(f.absolutePath)
             r.prepare()
             r.start()
@@ -55,7 +57,15 @@ object VoiceNotes {
         if (r == null || p == null) return null
         return try {
             r.stop()
-            p
+            // A recording that never captured audio is not a voice note. Report
+            // it honestly instead of sending an empty m4a the other phone
+            // cannot play (the old "0:00" bubble).
+            if (File(p).length() < 1024) {
+                File(p).delete()
+                null
+            } else {
+                p
+            }
         } catch (_: Throwable) {
             File(p).delete()
             null

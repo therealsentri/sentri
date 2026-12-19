@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -603,44 +606,77 @@ Color darken(Color c, [double amount = 0.35]) {
   );
 }
 
-/// v88: a photo attached to the message. Streams straight from the server with
-/// the same auth header the app uses everywhere; a failed download keeps the
-/// chat intact with a patient placeholder.
-class _PhotoBubble extends StatelessWidget {
+/// v92: a photo attached to the message. The bytes are fetched through the
+/// app's own authenticated API (or from the local outbox), then shown from
+/// memory. A raw network image URL with headers used to fail on some phones and
+/// left a blank bubble; from memory it cannot.
+class _PhotoBubble extends StatefulWidget {
   const _PhotoBubble({required this.m, required this.chat});
 
   final ChatMessage m;
   final ChatController chat;
 
   @override
+  State<_PhotoBubble> createState() => _PhotoBubbleState();
+}
+
+class _PhotoBubbleState extends State<_PhotoBubble> {
+  late Future<List<int>?> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<List<int>?> _load() async {
+    final b64 = widget.m.mediaB64;
+    if (b64 != null && b64.isNotEmpty) {
+      try {
+        return base64Decode(b64);
+      } catch (_) {}
+    }
+    return widget.chat.api.fetchChatMedia(widget.m.id);
+  }
+
+  Widget _box(Widget child) => Container(
+        width: 220,
+        height: 170,
+        color: Colors.black26,
+        alignment: Alignment.center,
+        child: child,
+      );
+
+  @override
   Widget build(BuildContext context) {
-    final url = chat.api.chatMediaUrl(m.id);
-    if (url.isEmpty) return const Icon(Icons.image_outlined, color: Colors.white, size: 26);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: Image.network(
-          url,
-          headers: chat.api.chatMediaHeaders(),
-          fit: BoxFit.cover,
-          width: 220,
-          height: 170,
-          errorBuilder: (_, __, ___) => Container(
-            width: 220,
-            height: 120,
-            color: Colors.black26,
-            child: const Icon(Icons.image_not_supported_outlined, color: Colors.white70, size: 30),
-          ),
-          loadingBuilder: (context, child, progress) => progress == null
-              ? child
-              : Container(
-                  width: 220,
-                  height: 170,
-                  color: Colors.black26,
-                  alignment: Alignment.center,
-                  child: const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+        child: FutureBuilder<List<int>?>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return _box(const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)));
+            }
+            final bytes = snap.data;
+            if (bytes == null || bytes.isEmpty) {
+              return _box(Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.image_not_supported_outlined, color: Colors.white70, size: 28),
+                TextButton(
+                  onPressed: () => setState(() => _future = _load()),
+                  child: const Text('Tap to load photo', style: TextStyle(fontSize: 11, color: Colors.white70)),
                 ),
+              ]));
+            }
+            return Image.memory(
+              Uint8List.fromList(bytes),
+              fit: BoxFit.cover,
+              width: 220,
+              height: 170,
+              errorBuilder: (_, __, ___) => _box(const Icon(Icons.image_not_supported_outlined, color: Colors.white70, size: 28)),
+            );
+          },
         ),
       ),
     );
@@ -662,6 +698,25 @@ class _VoiceBubble extends StatefulWidget {
 
 class _VoiceBubbleState extends State<_VoiceBubble> {
   VideoPlayerController? _player;
+  File? _file;
+  late Future<List<int>?> _future;
+  String? _problem;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<List<int>?> _load() async {
+    final b64 = widget.m.mediaB64;
+    if (b64 != null && b64.isNotEmpty) {
+      try {
+        return base64Decode(b64);
+      } catch (_) {}
+    }
+    return widget.chat.api.fetchChatMedia(widget.m.id);
+  }
 
   @override
   void dispose() {
@@ -683,23 +738,37 @@ class _VoiceBubbleState extends State<_VoiceBubble> {
       if (mounted) setState(() {});
       return;
     }
-    final url = widget.chat.api.chatMediaUrl(widget.m.id);
-    if (url.isEmpty) return;
+    _problem = null;
     try {
-      final p = VideoPlayerController.networkUrl(Uri.parse(url), httpHeaders: widget.chat.api.chatMediaHeaders());
+      // A LOCAL file gives the player a real duration (streaming the URL used
+      // to show 0:00 when the host could not serve byte ranges).
+      var file = _file;
+      if (file == null || !await file.exists()) {
+        final bytes = await _future;
+        if (bytes == null || bytes.isEmpty) {
+          _problem = 'voice note unavailable - tap to retry';
+          if (mounted) setState(() {});
+          return;
+        }
+        file = File('${Directory.systemTemp.path}/sentri-voice-${widget.m.id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '_')}.m4a');
+        await file.writeAsBytes(bytes, flush: true);
+        _file = file;
+      }
+      final p = VideoPlayerController.file(file);
       await p.initialize();
       _player = p;
       await p.play();
       p.addListener(() {
-        if (mounted && !(p.value.isInitialized)) setState(() {});
-        if (mounted && p.value.position >= p.value.duration && !p.value.isPlaying) {
+        if (!mounted) return;
+        if (!p.value.isInitialized) return;
+        if (p.value.duration > Duration.zero && p.value.position >= p.value.duration && !p.value.isPlaying) {
           unawaited(_disposePlayer());
         }
-        if (mounted) setState(() {});
+        setState(() {});
       });
       if (mounted) setState(() {});
-    } catch (_) {
-      // A note that will not play right now stays a patient bubble.
+    } catch (e) {
+      _problem = 'voice note could not be played - tap to retry';
       if (mounted) setState(() {});
     }
   }
@@ -719,7 +788,15 @@ class _VoiceBubbleState extends State<_VoiceBubble> {
         width: 210,
         child: Row(children: [
           GestureDetector(
-            onTap: _toggle,
+            onTap: () {
+              if (_problem != null) {
+                _file = null;
+                _problem = null;
+                setState(() => _future = _load());
+                return;
+              }
+              unawaited(_toggle());
+            },
             child: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill, size: 30, color: widget.accent),
           ),
           const SizedBox(width: 10),
@@ -740,9 +817,12 @@ class _VoiceBubbleState extends State<_VoiceBubble> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            total > Duration.zero ? _clockFmt(total) : _clockFmt(pos),
-            style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.75)),
+          Flexible(
+            child: Text(
+              _problem ?? (total > Duration.zero ? _clockFmt(total) : _clockFmt(pos)),
+              maxLines: 2,
+              style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.75)),
+            ),
           ),
         ]),
       ),

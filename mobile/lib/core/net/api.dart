@@ -926,6 +926,10 @@ class HttpSentriApi implements SentriApi {
       return res.statusCode >= 400 ? null : res.bodyBytes;
     } on ApiUnreachable {
       return null;
+    } on ApiHttpError {
+      // 401 after a token rotation, 404 for a local outbox id: a patient
+      // placeholder in the chat is better than an uncaught error.
+      return null;
     }
   }
 

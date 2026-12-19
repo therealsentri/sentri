@@ -17,12 +17,14 @@ class FakeChatApi extends FakeApi {
   FakeChatApi({this.pushWorks = true});
   bool pushWorks;
   final handedOver = <Map<String, String>>[];
+  final mediaSent = <List<int>>[];
   final acks = <List<String>>[];
   final Map<String, List<Map<String, dynamic>>> byContact = {};
 
   @override
   Future<String?> sendChat(String contactId, String body, {String? mediaMime, List<int>? mediaBytes}) async {
     if (!pushWorks) return null; // offline: the handover did not happen
+    if (mediaBytes != null) mediaSent.add(mediaBytes);
     final id = 'srv-${handedOver.length + 1}';
     handedOver.add({'contactId': contactId, 'body': body, 'id': id});
     (byContact[contactId] ??= []).add({
@@ -315,6 +317,38 @@ void main() {
     final m = t.messages.single;
     expect(m.mediaMime, 'image/jpeg');
     expect(m.delivered, isFalse);
+  });
+
+  test('v92 media: an offline photo keeps its bytes and re-sends them WITH the media on reconnect', () async {
+    final api = FakeChatApi(pushWorks: false);
+    final chat = ChatController(api: api, store: MemoryKeyValueStore());
+    final t = ChatThread(key: 'contact-1', title: 'Ada', contactId: 'contact-1');
+    chat.threads['contact-1'] = t;
+    final bytes = <int>[1, 2, 3, 4, 5];
+    expect(await chat.sendMedia(t, bytes: bytes, mime: 'image/jpeg', caption: 'look'), 'waiting');
+    final m = t.messages.single;
+    expect(m.mediaB64, base64Encode(bytes)); // the bytes are kept, not thrown away
+    expect(api.mediaSent, isEmpty);
+    api.pushWorks = true;
+    await chat.refresh();
+    expect(api.mediaSent, [bytes]);
+    final sent = t.messages.single;
+    expect(sent.id, 'srv-1');
+    expect(sent.mediaB64, isNull); // the server has them now
+    expect(sent.body, 'look');
+  });
+
+  test('v92 media: local bytes survive a restart in the chat outbox', () async {
+    final store = MemoryKeyValueStore();
+    final m = ChatMessage(
+      id: 'me-1', body: '', at: DateTime.now(), mine: true,
+      mediaMime: 'audio/mp4', mediaB64: base64Encode(<int>[9, 8, 7]),
+    );
+    final copy = ChatMessage.fromJson(m.toJson());
+    expect(copy.mediaMime, 'audio/mp4');
+    expect(copy.mediaB64, base64Encode(<int>[9, 8, 7]));
+    expect(copy.copyWith(id: 'srv-9').mediaB64, m.mediaB64);
+    expect(copy.copyWith(clearMediaB64: true).mediaB64, isNull);
   });
 
   test('v90 a stubborn one-tick waiting message carries an honest reason', () async {
