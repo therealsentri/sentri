@@ -8,6 +8,7 @@ import { signAccessToken, verifyAccessToken, type AccessClaims } from './jwt.js'
 import type { OtpService } from './otp.js';
 import { ContactError, FREE_MAX_CONTACTS, LiveSosError, LocaleSchema, MAX_CONTACTS, normalizePhone, validateContacts } from './phone.js';
 import type { SavedContact, UserRepo } from './pg-user-repo.js';
+import type { UserDataStore } from './user-data.js';
 
 export const ACCESS_TTL_SEC = 15 * 60;
 
@@ -44,6 +45,8 @@ export interface AuthRouteDeps {
    *  Gates the >5-contacts premium limit. Absent or failing = allowed, so a
    *  billing outage can never lock a paying user out of their safety list. */
   premiumOf?: (userId: string) => Promise<boolean>;
+  /** Encrypted backup of phone-only data (exercise, awards, avatar, settings). */
+  userData?: UserDataStore;
 }
 
 const Key32 = z
@@ -203,6 +206,30 @@ export function registerAuthRoutes(app: FastifyInstance, d: AuthRouteDeps): void
       })
       .parse(req.body);
     await d.users.updateProfile(me.sub, b);
+    return reply.code(204).send();
+  });
+
+  // v92f: phone-only data (exercise history, awards, avatar, themes, settings)
+  // backed up to Postgres so a reinstall restores every detail.
+  app.get('/v1/me/data', async (req, reply) => {
+    const me = d.authenticate.device(req);
+    if (!me) return reply.code(401).send(unauthorized);
+    if (!d.userData) return reply.send({ data: {}, at: 0 });
+    return reply.send(await d.userData.read(me.sub) ?? { data: {}, at: 0 });
+  });
+
+  app.put('/v1/me/data', { bodyLimit: 2_000_000 }, async (req, reply) => {
+    const me = d.authenticate.device(req);
+    if (!me) return reply.code(401).send(unauthorized);
+    if (!d.userData) return reply.code(204).send();
+    const b = z
+      .object({
+        data: z.record(z.string().max(120), z.string().max(200_000)),
+        at: z.number().int().min(0).max(9_000_000_000_000_000),
+      })
+      .parse(req.body);
+    if (Object.keys(b.data).length > 250) return reply.code(413).send({ error: 'too_much_data' });
+    await d.userData.write(me.sub, { data: b.data, at: b.at });
     return reply.code(204).send();
   });
 

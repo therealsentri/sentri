@@ -235,6 +235,11 @@ abstract class SentriApi {
   String chatMediaUrl(String id) => '';
   Map<String, String> chatMediaHeaders() => const {};
 
+  /// v92f: encrypted backup of phone-only data (exercise, awards, avatar,
+  /// themes, settings) so a reinstall restores every detail.
+  Future<Map<String, dynamic>?> fetchUserData() async => null;
+  Future<bool> saveUserData(Map<String, String> data, DateTime at) async => false;
+
   /// Conversations: last message, who wrote it, unread counts, pending-out ids.
   Future<List<Map<String, dynamic>>> chatThreads() async => const [];
 
@@ -951,6 +956,25 @@ class HttpSentriApi implements SentriApi {
   @override
   Map<String, String> chatMediaHeaders() =>
       session.accessToken == null ? const {} : {'authorization': 'Bearer ${session.accessToken}'};
+
+  @override
+  Future<Map<String, dynamic>?> fetchUserData() async {
+    try {
+      return _json(await _call('GET', '/v1/me/data')) as Map<String, dynamic>?;
+    } catch (_) {
+      return null; // offline or signed out: the phone copy stays authoritative
+    }
+  }
+
+  @override
+  Future<bool> saveUserData(Map<String, String> data, DateTime at) async {
+    try {
+      await _call('PUT', '/v1/me/data', body: {'data': data, 'at': at.millisecondsSinceEpoch});
+      return true;
+    } catch (_) {
+      return false; // retry on the next app open
+    }
+  }
 
   @override
   Future<List<Map<String, dynamic>>> chatThreads() async => [

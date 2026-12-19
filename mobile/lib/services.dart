@@ -15,6 +15,7 @@ import 'core/profile.dart';
 import 'core/settings.dart';
 import 'core/theme.dart';
 import 'core/storage/key_value_store.dart';
+import 'core/user_data_backup.dart';
 import 'core/timers.dart';
 import 'features/battery/battery.dart';
 import 'features/battery/low_battery_alerter.dart';
@@ -66,6 +67,7 @@ class AppServices {
     required this.profile,
     required this.waking,
     required this.offline,
+    required this.userBackup,
   });
 
   final KeyValueStore store;
@@ -109,6 +111,9 @@ class AppServices {
   /// Wi-Fi Direct). Emergency alerts, queued messages and acknowledgements
   /// all flow through here when the data network is down.
   final OfflineMesh offline;
+
+  /// v92f: encrypted cloud backup of phone-only preferences and history.
+  final UserDataBackup userBackup;
 
   /// The police directory, loaded once; the SOS screen and alert screens use it to show who to call.
   final Future<PoliceDirectory> police = rootBundle.loadString('assets/directory/police_directory.json').then(PoliceDirectory.parse).catchError((_) => PoliceDirectory(const []));
@@ -183,6 +188,10 @@ class AppServices {
       // the app is not open still posts a notification, with the sender's name.
       onIncomingMessage: (m) => unawaited(showOfflineChatNote(m.sender, m.body, emergency: m.isEmergency || m.kind == 'offline')),
     );
+
+    // v92f: everything that lives only on this phone is backed up to the
+    // encrypted server record, so a reinstall restores it.
+    final userBackup = UserDataBackup(store: store, api: api);
 
     final sos = SosController(
       api: api,
@@ -280,6 +289,7 @@ class AppServices {
       profile: profile,
       waking: httpApi.waking,
       offline: offline,
+      userBackup: userBackup,
     );
     _liveServices = s;
     // Start waking a sleeping server now, so it is ready by the time the person taps anything.
@@ -295,6 +305,9 @@ class AppServices {
     // One replay, once, on app start. Native no longer sends "resume" on every
     // service restart / keep-alive tick, so a stored alert cannot loop.
     if (settings.onboarded) unawaited(sos.resumePending().catchError((e, s) => debugPrint('resume: $e\n$s')));
+    // v92f: restore phone-only history/preferences from the encrypted backup
+    // and upload anything this phone knows that the server does not yet have.
+    if (settings.onboarded) unawaited(userBackup.sync());
     bool wasOffline = true;
     DateTime? lastConnectivityAction;
     _net = Connectivity().onConnectivityChanged.listen((r) {
@@ -310,6 +323,7 @@ class AppServices {
       // v81: a returning connection is a chance to deliver anything that was
       // waiting on the offline mesh.
       unawaited(offline.retryPending());
+      unawaited(userBackup.sync());
       final a = api;
       if (a is HttpSentriApi) unawaited(a.prewarm());
       unawaited(inbox.refresh());

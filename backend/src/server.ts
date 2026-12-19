@@ -13,6 +13,7 @@ import { MemoryUserRepo } from './modules/auth/memory-user-repo.js';
 import { MemoryOtpStore, OtpService, type OtpStore } from './modules/auth/otp.js';
 import { PgUserRepo, type UserRepo } from './modules/auth/pg-user-repo.js';
 import { makeAuthenticator, registerAuthRoutes } from './modules/auth/routes.js';
+import { MemoryUserData, PgUserData, type UserDataStore } from './modules/auth/user-data.js';
 import { SmsBudgetGuard } from './modules/budget/budget.js';
 import { InMemoryDirectory, type Directory } from './modules/dispatch/directory.js';
 import { LogOnlyChannel, PoliceDispatcher, SmsDispatchChannel } from './modules/dispatch/dispatcher.js';
@@ -101,6 +102,7 @@ const fc = new FieldCrypto(env.DATA_KEY ?? '00'.repeat(32), env.PHONE_HMAC_KEY ?
 let memoryStore: MemorySosStore | undefined;
 // v85: the chat post office.Memory when no database (dev), Postgres in production.
 let chatStore!: ChatStore;
+let userDataStore!: UserDataStore;
 
 // v90m: boot must NEVER die on a sick database. If Postgres is unreachable
 // (free-tier database suspended, expired, or full), migrations hang or throw
@@ -121,6 +123,7 @@ if (usePostgres) {
   store = new PgSosStore(pool, fc);
   inboxStore = new PgInbox(pool, fc);
   chatStore = new PgChat(pool, fc);
+  userDataStore = new PgUserData(pool, fc);
   shareStore = new PgShares(pool);
   audit = new PgAudit(pool, clock);
   directory = new PgDirectory(pool);
@@ -157,6 +160,7 @@ if (!usePostgres) {
   chat.findUserByPhone = (phone) => memory.findUserByPhone(phone) ?? null;
   chat.addChatLink('demo-user', 'c1', 'demo-user-c1', 'Ada');
   chatStore = chat;
+  userDataStore = new MemoryUserData();
   shareStore = new MemoryShares();
   audit = new HashChainAudit(clock);
   // Empty on purpose: entries must come from verified official sources.
@@ -349,6 +353,7 @@ registerAuthRoutes(app, {
   defaultCountryCode: env.DEFAULT_COUNTRY_CODE,
   ipLimiter: new FixedWindowLimiter(20, 3_600_000, clock),
   authenticate: auth,
+  userData: userDataStore,
   // v91: the moment someone adds a registered user as an emergency contact,
   // that person gets an inbox alert ("{n} added you as their emergency
   // contact") plus a push when FCM is configured — and the pending invite

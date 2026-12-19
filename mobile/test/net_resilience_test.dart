@@ -154,7 +154,7 @@ void main() {
       // this test is that no WAIT happened and the real call fired exactly once.
       // The host race tries the fallback host too when the first is offline;
       // both attempts fail immediately. The point is no waiting, not one call.
-      expect(srv.calls['/v1/auth/instant'], inRange(1, 3));
+      expect(srv.calls['/v1/auth/instant'], anyOf(1, 2));
     });
 
     test('an alert or a location update never waits: it fails fast so the phone can keep it and retry', () async {
@@ -163,7 +163,7 @@ void main() {
         return http.Response('{}', 200);
       });
       await expectLater(_api(srv).sendLocation('abc', _fix), throwsA(isA<ApiUnreachable>()));
-      expect(srv.calls['/v1/sos/abc/location'], inRange(1, 3));
+      expect(srv.calls['/v1/sos/abc/location'], anyOf(1, 2));
     });
 
     test('prewarm never throws, even when the server stays down', () async {
