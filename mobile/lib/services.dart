@@ -375,6 +375,10 @@ class AppServices {
         unawaited(offline.start());
         unawaited(_push.start());
         unawaited(chat.start());
+        // A fresh install finishes sign-up HERE, not at app start: this is the
+        // moment a returning phone number restores its backed-up history and
+        // preferences from the encrypted server copy.
+        unawaited(userBackup.sync());
       }
       _wasOnboarded = settings.onboarded;
     };

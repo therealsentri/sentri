@@ -121,6 +121,18 @@ class FakeApi implements SentriApi {
   @override
   Map<String, String> chatMediaHeaders() => const {'authorization': 'Bearer test'};
 
+  /// Test copy of the encrypted cloud backup: survives "reinstall" in tests.
+  final Map<String, String> cloudData = {};
+  @override
+  Future<Map<String, dynamic>?> fetchUserData() async => {'data': Map<String, String>.from(cloudData), 'at': 0};
+  @override
+  Future<bool> saveUserData(Map<String, String> data, DateTime at) async {
+    cloudData
+      ..clear()
+      ..addAll(data);
+    return true;
+  }
+
   @override
   Future<List<Map<String, dynamic>>> chatThreads() async {
     _check();
