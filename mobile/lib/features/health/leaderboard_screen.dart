@@ -90,7 +90,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
   Widget build(BuildContext context) {
     final t = widget.i18n.t;
     final meIndex = _rows.indexWhere((r) => r['me'] == true);
-    final rank = meIndex < 0 ? 0 : meIndex + 1;
+    // The server owns competition ranking (ties share a place); fall back to the
+    // array position only with an older backend answer.
+    final rank = meIndex < 0 ? 0 : ((_rows[meIndex]['rank'] as num?)?.toInt() ?? meIndex + 1);
     final mine = meIndex < 0 ? null : _rows[meIndex];
     final podium = _rows.take(3).toList();
     final ordered = podium.length >= 2 ? [podium[1], podium[0], if (podium.length > 2) podium[2]] : podium;
@@ -171,7 +173,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
               builder: (context, _) => SizedBox(
                 height: 238,
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  for (final r in ordered) _pillar(context, r, _rows.indexOf(r) + 1),
+                  for (final r in ordered) _pillar(context, r, (r['rank'] as num?)?.toInt() ?? _rows.indexOf(r) + 1),
                 ]),
               ),
             ),
