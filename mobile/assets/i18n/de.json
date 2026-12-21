@@ -485,7 +485,14 @@
   "contacts.remove": "Aus meiner Liste entfernen",
   "contacts.min_one": "Behalte mindestens einen Kontakt auf deiner Liste",
   "leaderboard.title": "Rangliste",
-  "leaderboard.standing": "Du bist Platz 5",
+  "leaderboard.standing": "Du bist Platz #{n}",
   "leaderboard.empty": "Noch keine Freunde auf der Liste — lade deine Notfallkontakte ein.",
-  "leaderboard.badges": "Fitness-Abzeichen"
+  "leaderboard.badges": "Fitness-Abzeichen",
+  "leaderboard.you": "Du",
+  "leaderboard.km": "km",
+  "leaderboard.steps": "Schritte",
+  "leaderboard.wear": "Tragen",
+  "leaderboard.show_friend": "Freund zeigen",
+  "leaderboard.rank": "Rang",
+  "leaderboard.top": "Top-Freunde"
 }

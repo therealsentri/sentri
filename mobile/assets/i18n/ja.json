@@ -485,7 +485,14 @@
   "contacts.remove": "リストから削除",
   "contacts.min_one": "リストには連絡先を1人以上残してください",
   "leaderboard.title": "リーダーボード",
-  "leaderboard.standing": "あなたは5位です",
+  "leaderboard.standing": "あなたは#{n}位です",
   "leaderboard.empty": "まだ友達がいません — 緊急連絡先を招待してください。",
-  "leaderboard.badges": "運動 medals"
+  "leaderboard.badges": "運動 medals",
+  "leaderboard.you": "あなた",
+  "leaderboard.km": "km",
+  "leaderboard.steps": "歩",
+  "leaderboard.wear": "着ける",
+  "leaderboard.show_friend": "友達に見せる",
+  "leaderboard.rank": "順位",
+  "leaderboard.top": "トップフレンド"
 }

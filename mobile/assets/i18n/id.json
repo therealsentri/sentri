@@ -485,7 +485,14 @@
   "contacts.remove": "Hapus dari daftar saya",
   "contacts.min_one": "Simpan setidaknya satu kontak di daftarmu",
   "leaderboard.title": "Papan peringkat",
-  "leaderboard.standing": "Kamu di peringkat 5",
+  "leaderboard.standing": "Kamu di peringkat #{n}",
   "leaderboard.empty": "Belum ada teman di papan — undang kontak daruratmu.",
-  "leaderboard.badges": "Medali olahraga"
+  "leaderboard.badges": "Medali olahraga",
+  "leaderboard.you": "Kamu",
+  "leaderboard.km": "km",
+  "leaderboard.steps": "langkah",
+  "leaderboard.wear": "Pakai",
+  "leaderboard.show_friend": "Tunjukkan ke teman",
+  "leaderboard.rank": "Peringkat",
+  "leaderboard.top": "Teman terbaik"
 }

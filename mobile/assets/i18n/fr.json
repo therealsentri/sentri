@@ -485,7 +485,14 @@
   "contacts.remove": "Retirer de ma liste",
   "contacts.min_one": "Gardez au moins un contact sur votre liste",
   "leaderboard.title": "Classement",
-  "leaderboard.standing": "Vous êtes 5e",
+  "leaderboard.standing": "Vous êtes #{n}e au classement",
   "leaderboard.empty": "Aucun ami au classement — invitez vos contacts d’urgence.",
-  "leaderboard.badges": "Médailles d’exercice"
+  "leaderboard.badges": "Médailles d’exercice",
+  "leaderboard.you": "Vous",
+  "leaderboard.km": "km",
+  "leaderboard.steps": "pas",
+  "leaderboard.wear": "Le porter",
+  "leaderboard.show_friend": "Montrer à un ami",
+  "leaderboard.rank": "Rang",
+  "leaderboard.top": "Meilleurs amis"
 }

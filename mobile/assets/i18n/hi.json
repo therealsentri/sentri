@@ -485,7 +485,14 @@
   "contacts.remove": "मेरी सूची से हटाएँ",
   "contacts.min_one": "अपनी सूची में कम से कम एक संपर्क रखें",
   "leaderboard.title": "लीडरबोर्ड",
-  "leaderboard.standing": "आप 5वें स्थान पर हैं",
+  "leaderboard.standing": "आप #{n}वें स्थान पर हैं",
   "leaderboard.empty": "अभी कोई दोस्त नहीं — अपने आपदा संपर्कों को आमंत्रित करें।",
-  "leaderboard.badges": "व्यायाम पदक"
+  "leaderboard.badges": "व्यायाम पदक",
+  "leaderboard.you": "आप",
+  "leaderboard.km": "किमी",
+  "leaderboard.steps": "कदम",
+  "leaderboard.wear": "पहनें",
+  "leaderboard.show_friend": "दोस्त को दिखाएँ",
+  "leaderboard.rank": "पद",
+  "leaderboard.top": "शीर्ष मित्र"
 }

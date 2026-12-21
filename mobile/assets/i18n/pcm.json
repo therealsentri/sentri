@@ -485,7 +485,14 @@
   "contacts.remove": "Comot am from my list",
   "contacts.min_one": "Make at least one contact dey your list",
   "leaderboard.title": "Leaderboard",
-  "leaderboard.standing": "You dey number 5",
+  "leaderboard.standing": "You dey number #{n}",
   "leaderboard.empty": "No friend dey board yet — invite your emergency contacts.",
-  "leaderboard.badges": "Exercise medals"
+  "leaderboard.badges": "Exercise medals",
+  "leaderboard.you": "You",
+  "leaderboard.km": "km",
+  "leaderboard.steps": "steps",
+  "leaderboard.wear": "Wear am",
+  "leaderboard.show_friend": "Show friend",
+  "leaderboard.rank": "Rank",
+  "leaderboard.top": "Best friends"
 }

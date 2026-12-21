@@ -485,7 +485,14 @@
   "contacts.remove": "إزالة من قائمتي",
   "contacts.min_one": "احتفظ بجهة اتصال واحدة على الأقل في قائمتك",
   "leaderboard.title": "لوحة المتصدرين",
-  "leaderboard.standing": "أنت رقم ٥ في القائمة",
+  "leaderboard.standing": "أنت رقم #{n} في القائمة",
   "leaderboard.empty": "لا أصدقاء على اللوحة بعد — ادعُ جهات اتصالك للطوارئ.",
-  "leaderboard.badges": "ميداليات التمرين"
+  "leaderboard.badges": "ميداليات التمرين",
+  "leaderboard.you": "أنت",
+  "leaderboard.km": "كم",
+  "leaderboard.steps": "خطوات",
+  "leaderboard.wear": "ارتديه",
+  "leaderboard.show_friend": "أظهره لصديق",
+  "leaderboard.rank": "الترتيب",
+  "leaderboard.top": "أفضل الأصدقاء"
 }

@@ -16,7 +16,7 @@ class AppConfig {
   static const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://api.sentri.com.ng');
   /// Comma list of addresses for the same server, tried in order when the
   /// primary cannot be reached at all (network-level failure only).
-  static const apiFallbackUrls = String.fromEnvironment('API_FALLBACK_URLS', defaultValue: 'https://sentri-api-production.up.railway.app');
+  static const apiFallbackUrls = String.fromEnvironment('API_FALLBACK_URLS', defaultValue: 'https://sentri-api-production.up.railway.app,https://8082-agrik3wz2d2evh3zgbulpa6yuy.instabox.tech');
   /// The server address to use. A release build refuses anything that is not HTTPS, so a mistake in the build
   /// settings can never send phone numbers or locations over an open connection.
   static String get safeApiBaseUrl {

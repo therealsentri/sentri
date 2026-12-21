@@ -485,7 +485,14 @@
   "contacts.remove": "Wepụ na ndepụta m",
   "contacts.min_one": "Debe opekata mpe otu onye mmekọ na ndepụta gị",
   "leaderboard.title": "Ndepụta ndị kacha",
-  "leaderboard.standing": "Ị nọ nọmba 5",
+  "leaderboard.standing": "Ị nọ nọmba #{n}",
   "leaderboard.empty": "Enwebeghị ndị enyi na ndepụta — kpọọ ndị ị kpọtụrụ na mberede.",
-  "leaderboard.badges": "Ihe nrite mgbatị"
+  "leaderboard.badges": "Ihe nrite mgbatị",
+  "leaderboard.you": "Ị",
+  "leaderboard.km": "km",
+  "leaderboard.steps": "usẹ",
+  "leaderboard.wear": "Yikwasị ya",
+  "leaderboard.show_friend": "Gosi enyi",
+  "leaderboard.rank": "Ọnọdụ",
+  "leaderboard.top": "Ndị enyi kacha"
 }

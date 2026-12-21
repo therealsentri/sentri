@@ -485,7 +485,14 @@
   "contacts.remove": "Ondoa kwenye orodha yangu",
   "contacts.min_one": "Washa angalau anwani moja kwenye orodha yako",
   "leaderboard.title": "Ubao wa viongozi",
-  "leaderboard.standing": "Uko namba 5",
+  "leaderboard.standing": "Uko namba #{n}",
   "leaderboard.empty": "Hakuna marafiki bado — wakaribishe watu wako wa dharura.",
-  "leaderboard.badges": "Medali za mazoezi"
+  "leaderboard.badges": "Medali za mazoezi",
+  "leaderboard.you": "Wewe",
+  "leaderboard.km": "km",
+  "leaderboard.steps": "hatua",
+  "leaderboard.wear": "Vaa",
+  "leaderboard.show_friend": "Onyesha rafiki",
+  "leaderboard.rank": "Nafasi",
+  "leaderboard.top": "Marafiki bora"
 }

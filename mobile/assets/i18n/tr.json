@@ -485,7 +485,14 @@
   "contacts.remove": "Listemden çıkar",
   "contacts.min_one": "Listenizde en az bir kişiyi tutun",
   "leaderboard.title": "Liderlik tablosu",
-  "leaderboard.standing": "5. sıradasın",
+  "leaderboard.standing": "#{n}. sıradasın",
   "leaderboard.empty": "Henüz arkadaş yok — acil kişilerini davet et.",
-  "leaderboard.badges": "Egzersiz madalyaları"
+  "leaderboard.badges": "Egzersiz madalyaları",
+  "leaderboard.you": "Sen",
+  "leaderboard.km": "km",
+  "leaderboard.steps": "adım",
+  "leaderboard.wear": "Tak",
+  "leaderboard.show_friend": "Arkadaşa göster",
+  "leaderboard.rank": "Sıra",
+  "leaderboard.top": "En iyi arkadaşlar"
 }

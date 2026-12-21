@@ -60,13 +60,19 @@ export function registerSocialRoutes(app: FastifyInstance, d: SocialRouteDeps): 
     const uid = await d.authenticate(req);
     if (!uid) return reply.code(401).send({ error: 'unauthorized' });
     const links = await d.chat.chatContacts(uid);
-    const ids = [uid, ...links.map((l) => l.peerId)];
+    // The caller is part of the ranking too — not just accepted contacts — even
+    // before they have pushed a progress update. De-duplicate ids so a self-link
+    // cannot produce two "me" rows.
+    const ids = [...new Set([uid, ...links.map((l) => l.peerId)])];
     const list = await d.store.progressFor(ids);
+    if (!list.some((p) => p.userId === uid)) {
+      list.push({ userId: uid, weekKm: 0, monthKm: 0, yearKm: 0, steps: 0, badges: [], at: 0 });
+    }
     const names = new Map(links.map((l) => [l.peerId, l.contactId]));
     const period = typeof (req.query as Record<string, unknown>).period === 'string'
       ? String((req.query as Record<string, unknown>).period) : 'week';
     const key = period === 'month' ? 'monthKm' : period === 'year' ? 'yearKm' : 'weekKm';
-    const rows = list
+    const sorted = list
       .map((p) => ({
         id: p.userId === uid ? 'me' : (names.get(p.userId) ?? p.userId),
         name: p.userId === uid ? 'You' : (names.get(p.userId) ?? 'Contact'),
@@ -76,6 +82,9 @@ export function registerSocialRoutes(app: FastifyInstance, d: SocialRouteDeps): 
         me: p.userId === uid,
       }))
       .sort((a, b) => b.km - a.km);
+    // Competition ranking: ties share a position and the next rank skips.
+    // This gives the caller a stable, real rank instead of an array index.
+    const rows = sorted.map((row) => ({ ...row, rank: 1 + sorted.filter((o) => o.km > row.km).length }));
     return reply.send({ period, rows });
   });
 }

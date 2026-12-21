@@ -485,7 +485,14 @@
   "contacts.remove": "내 목록에서 제거",
   "contacts.min_one": "목록에 연락처를 최소 한 명 남겨 두세요",
   "leaderboard.title": "리더보드",
-  "leaderboard.standing": "당신은 5위입니다",
+  "leaderboard.standing": "당신은 #{n}위입니다",
   "leaderboard.empty": "아직 친구가 없습니다 — 비상 연락처를 초대하세요.",
-  "leaderboard.badges": "운동 메달"
+  "leaderboard.badges": "운동 메달",
+  "leaderboard.you": "당신",
+  "leaderboard.km": "km",
+  "leaderboard.steps": "걸음",
+  "leaderboard.wear": "착용하기",
+  "leaderboard.show_friend": "친구에게 보여주기",
+  "leaderboard.rank": "순위",
+  "leaderboard.top": "최고 친구들"
 }

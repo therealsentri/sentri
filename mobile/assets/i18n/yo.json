@@ -485,7 +485,14 @@
   "contacts.remove": "Yọ kúrò nínú àkárí mi",
   "contacts.min_one": "Fi oọkan kéré jẹ́ kí ó wà nínú àkárí rẹ",
   "leaderboard.title": "Àtẹ oludari",
-  "leaderboard.standing": "O wa ni ipo 5",
+  "leaderboard.standing": "O wa ni ipo #{n}",
   "leaderboard.empty": "Kò sí ọ̀rẹ́ síbẹ̀ — pe àwọn ẹni pajawiri rẹ.",
-  "leaderboard.badges": "Àwọn ẹ̀bùn ìdárayá"
+  "leaderboard.badges": "Àwọn ẹ̀bùn ìdárayá",
+  "leaderboard.you": "Ìwọ",
+  "leaderboard.km": "km",
+  "leaderboard.steps": "ìgbésẹ̀",
+  "leaderboard.wear": "Wọ́ ọ",
+  "leaderboard.show_friend": "Fi hàn ọ̀rẹ́",
+  "leaderboard.rank": "Ipò",
+  "leaderboard.top": "Àwọn ọ̀rẹ́ tó dára jù"
 }

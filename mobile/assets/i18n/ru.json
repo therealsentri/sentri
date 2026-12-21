@@ -485,7 +485,14 @@
   "contacts.remove": "Убрать из моего списка",
   "contacts.min_one": "Оставьте хотя бы один контакт в списке",
   "leaderboard.title": "Таблица лидеров",
-  "leaderboard.standing": "Вы на 5 месте",
+  "leaderboard.standing": "Вы на #{n} месте",
   "leaderboard.empty": "Пока нет друзей — пригласите аварийные контакты.",
-  "leaderboard.badges": "Медали за упражнения"
+  "leaderboard.badges": "Медали за упражнения",
+  "leaderboard.you": "Вы",
+  "leaderboard.km": "км",
+  "leaderboard.steps": "шагов",
+  "leaderboard.wear": "Надеть",
+  "leaderboard.show_friend": "Показать другу",
+  "leaderboard.rank": "Место",
+  "leaderboard.top": "Лучшие друзья"
 }

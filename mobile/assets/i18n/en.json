@@ -485,7 +485,14 @@
   "contacts.remove": "Remove from my list",
   "contacts.min_one": "Keep at least one contact on your list",
   "leaderboard.title": "Leaderboard",
-  "leaderboard.standing": "You're #5 on the board",
+  "leaderboard.standing": "You're #{n} on the board",
   "leaderboard.empty": "No friends on the board yet — invite your emergency contacts.",
-  "leaderboard.badges": "Exercise medals"
+  "leaderboard.badges": "Exercise medals",
+  "leaderboard.you": "You",
+  "leaderboard.km": "km",
+  "leaderboard.steps": "steps",
+  "leaderboard.wear": "Wear it",
+  "leaderboard.show_friend": "Show a friend",
+  "leaderboard.rank": "Rank",
+  "leaderboard.top": "Top friends"
 }
