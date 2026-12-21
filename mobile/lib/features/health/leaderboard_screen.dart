@@ -115,7 +115,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
         children: [
           // Rank card: the real number, the chosen character, real totals.
           Transform.translate(
-            offset: Offset(0, -(_scroll.clamp(0, 60)) * 0.12),
+            offset: Offset(0, -(_scroll.clamp(0.0, 60.0).toDouble()) * 0.12),
             child: Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
