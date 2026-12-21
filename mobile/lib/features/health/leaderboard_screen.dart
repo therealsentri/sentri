@@ -257,7 +257,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(place == 1 ? Icons.emoji_events : Icons.military_tech, color: Colors.white, size: place == 1 ? 22 : 18),
               Text('#$place', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17)),
-              Text('${km.toStringAsFixed(1)} ${t('leaderboard.km')}', style: const TextStyle(color: Colors.white70, fontSize: 10)),
+              Text('${km.toStringAsFixed(1)} ${widget.i18n.t('leaderboard.km')}', style: const TextStyle(color: Colors.white70, fontSize: 10)),
             ]),
           ),
         ]),
