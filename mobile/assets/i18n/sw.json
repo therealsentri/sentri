@@ -483,5 +483,9 @@
   "chat.delete": "Futa",
   "chat.deleted": "Ujumbe huu umefutwa.",
   "contacts.remove": "Ondoa kwenye orodha yangu",
-  "contacts.min_one": "Washa angalau anwani moja kwenye orodha yako"
+  "contacts.min_one": "Washa angalau anwani moja kwenye orodha yako",
+  "leaderboard.title": "Ubao wa viongozi",
+  "leaderboard.standing": "Uko namba 5",
+  "leaderboard.empty": "Hakuna marafiki bado — wakaribishe watu wako wa dharura.",
+  "leaderboard.badges": "Medali za mazoezi"
 }

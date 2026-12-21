@@ -483,5 +483,9 @@
   "chat.delete": "ሰርዝ",
   "chat.deleted": "ይህ መልእክት ተሰርዟል።",
   "contacts.remove": "ከዝርዝሜ ማስወገድ",
-  "contacts.min_one": "ቢያንስ አንድ እውቂያ በዝርዝርህ ላይ አቆይ"
+  "contacts.min_one": "ቢያንስ አንድ እውቂያ በዝርዝርህ ላይ አቆይ",
+  "leaderboard.title": "የመሪዎች ሰንጠረዥ",
+  "leaderboard.standing": "በ5ኛ ደረጃ ላይ ነህ",
+  "leaderboard.empty": "ገና ጓደኞች የሉም — የድንገተኛ እውቂያዎችህን ጋብዝ።",
+  "leaderboard.badges": "የአካል ብቃት ሜዳሊያዎች"
 }

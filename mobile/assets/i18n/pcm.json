@@ -483,5 +483,9 @@
   "chat.delete": "Delete am",
   "chat.deleted": "Dem don delete this message.",
   "contacts.remove": "Comot am from my list",
-  "contacts.min_one": "Make at least one contact dey your list"
+  "contacts.min_one": "Make at least one contact dey your list",
+  "leaderboard.title": "Leaderboard",
+  "leaderboard.standing": "You dey number 5",
+  "leaderboard.empty": "No friend dey board yet — invite your emergency contacts.",
+  "leaderboard.badges": "Exercise medals"
 }

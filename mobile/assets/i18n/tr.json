@@ -483,5 +483,9 @@
   "chat.delete": "Sil",
   "chat.deleted": "Bu mesaj silindi.",
   "contacts.remove": "Listemden çıkar",
-  "contacts.min_one": "Listenizde en az bir kişiyi tutun"
+  "contacts.min_one": "Listenizde en az bir kişiyi tutun",
+  "leaderboard.title": "Liderlik tablosu",
+  "leaderboard.standing": "5. sıradasın",
+  "leaderboard.empty": "Henüz arkadaş yok — acil kişilerini davet et.",
+  "leaderboard.badges": "Egzersiz madalyaları"
 }

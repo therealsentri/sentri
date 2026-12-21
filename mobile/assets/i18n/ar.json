@@ -483,5 +483,9 @@
   "chat.delete": "حذف",
   "chat.deleted": "تم حذف هذه الرسالة.",
   "contacts.remove": "إزالة من قائمتي",
-  "contacts.min_one": "احتفظ بجهة اتصال واحدة على الأقل في قائمتك"
+  "contacts.min_one": "احتفظ بجهة اتصال واحدة على الأقل في قائمتك",
+  "leaderboard.title": "لوحة المتصدرين",
+  "leaderboard.standing": "أنت رقم ٥ في القائمة",
+  "leaderboard.empty": "لا أصدقاء على اللوحة بعد — ادعُ جهات اتصالك للطوارئ.",
+  "leaderboard.badges": "ميداليات التمرين"
 }

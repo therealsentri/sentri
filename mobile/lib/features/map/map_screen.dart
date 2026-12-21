@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import '../../core/config.dart';
 
 import '../../core/settings.dart';
+import '../../core/widgets/avatar_icons.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/net/api.dart';
 import '../billing/premium_state.dart';
@@ -265,6 +266,12 @@ class MapScreenState extends State<MapScreen> {
   bool _nearBusy = false;
   LatLng? _nearFetchedAt;
 
+  /// v93: the last place each accepted emergency contact popped up, with the
+  /// character they chose and the moment it happened. Only real server data.
+  List<Map<String, dynamic>> _presence = const [];
+  DateTime? _presenceSentAt;
+  Timer? _presenceTimer;
+
   /// Gyms are premium; everything else nearby (hospitals, police, fuel) is free.
   bool get _gymsAllowed => PremiumState.freeBuild || PremiumState.instance.premium;
 
@@ -273,6 +280,10 @@ class MapScreenState extends State<MapScreen> {
     super.initState();
     unawaited(_update());
     _timer = Timer.periodic(widget.refresh, (_) => unawaited(_update()));
+    _presenceTimer = Timer.periodic(const Duration(minutes: 2), (_) {
+      unawaited(_refreshPresence());
+    });
+    unawaited(_refreshPresence());
     _startRefinement();
     // While a location share runs, every new breadcrumb repaints the trail -
     // and feeds the night layer's heat (v42).
@@ -316,6 +327,7 @@ class MapScreenState extends State<MapScreen> {
   void dispose() {
     if (_shareListener != null) widget.share?.removeListener(_shareListener!);
     _timer?.cancel();
+    _presenceTimer?.cancel();
     _chatTimer?.cancel();
     unawaited(_posSub?.cancel());
     unawaited(_refineSub?.cancel());
@@ -371,7 +383,29 @@ class MapScreenState extends State<MapScreen> {
       _nearFetchedAt = here;
       unawaited(_fetchNearby(here));
     }
+    // Tell the people who accepted me where I popped up (throttled).
+    final last = _presenceSentAt;
+    if (last == null || DateTime.now().difference(last) > const Duration(minutes: 2)) {
+      _presenceSentAt = DateTime.now();
+      unawaited(widget.api.sendPresence(f.lat, f.lon, _presenceSentAt!, _place?.label ?? ''));
+    }
   }
+
+  Future<void> _refreshPresence() async {
+    final list = await widget.api.contactsPresence();
+    if (!mounted) return;
+    setState(() => _presence = list);
+  }
+
+  static String _ago(DateTime at) {
+    final m = DateTime.now().difference(at).inMinutes;
+    if (m < 1) return 'now';
+    if (m < 60) return '$m min';
+    if (m < 1440) return '${m ~/ 60} hr';
+    return '${m ~/ 1440} d';
+  }
+
+  int _avatarIndex(String id) => id.hashCode.abs() % SentriAvatarPainter.count;
 
   /// The phone's own lookup first (the same names Google Maps shows), then the server.
   Future<void> _lookupPlace(double lat, double lon) async {
@@ -1352,6 +1386,45 @@ class MapScreenState extends State<MapScreen> {
                             ],
                           ),
                         ),
+                    ],
+                  ),
+                // v93: accepted contacts as their chosen characters, with the
+                // name and how long ago they were last seen — like the reference.
+                if (_presence.isNotEmpty)
+                  MarkerLayer(
+                    markers: [
+                      for (final p in _presence) ...[
+                        if (p['lat'] is num && p['lon'] is num)
+                          Marker(
+                            point: LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()),
+                            width: 96,
+                            height: 100,
+                            alignment: Alignment.bottomCenter,
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: dark ? const Color(0xDD18174D) : const Color(0xE6FFFFFF),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '${p['name'] ?? 'Contact'} · ${_ago(DateTime.fromMillisecondsSinceEpoch((p['at'] as num?)?.toInt() ?? 0))}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: dark ? Colors.white : const Color(0xFF2B2B3A)),
+                                ),
+                              ),
+                              SentriAvatar(index: _avatarIndex('${p['id'] ?? p['name'] ?? ''}'), size: 42),
+                              if ((p['message'] as String? ?? '').isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(color: const Color(0xCC0E08A3), borderRadius: BorderRadius.circular(7)),
+                                  child: Text(p['message'] as String, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 9, color: Colors.white)),
+                                ),
+                            ]),
+                          ),
+                      ],
                     ],
                   ),
                 if (f != null)

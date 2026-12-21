@@ -483,5 +483,9 @@
   "chat.delete": "削除",
   "chat.deleted": "このメッセージは削除されました",
   "contacts.remove": "リストから削除",
-  "contacts.min_one": "リストには連絡先を1人以上残してください"
+  "contacts.min_one": "リストには連絡先を1人以上残してください",
+  "leaderboard.title": "リーダーボード",
+  "leaderboard.standing": "あなたは5位です",
+  "leaderboard.empty": "まだ友達がいません — 緊急連絡先を招待してください。",
+  "leaderboard.badges": "運動 medals"
 }

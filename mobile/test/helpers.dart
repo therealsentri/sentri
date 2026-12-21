@@ -132,6 +132,18 @@ class FakeApi implements SentriApi {
       ..addAll(data);
     return true;
   }
+  final List<Map<String, dynamic>> presence = [];
+  @override
+  Future<bool> sendPresence(double lat, double lon, DateTime at, String message) async {
+    presence.add({'lat': lat, 'lon': lon, 'at': at.millisecondsSinceEpoch, 'message': message});
+    return true;
+  }
+  @override
+  Future<List<Map<String, dynamic>>> contactsPresence() async => List<Map<String, dynamic>>.from(presence);
+  @override
+  Future<bool> sendProgress(Map<String, num> values, List<String> badges, DateTime at) async => true;
+  @override
+  Future<List<Map<String, dynamic>>> leaderboard(String period) async => const [];
 
   @override
   Future<List<Map<String, dynamic>>> chatThreads() async {

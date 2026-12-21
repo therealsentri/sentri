@@ -483,5 +483,9 @@
   "chat.delete": "Удалить",
   "chat.deleted": "Сообщение удалено.",
   "contacts.remove": "Убрать из моего списка",
-  "contacts.min_one": "Оставьте хотя бы один контакт в списке"
+  "contacts.min_one": "Оставьте хотя бы один контакт в списке",
+  "leaderboard.title": "Таблица лидеров",
+  "leaderboard.standing": "Вы на 5 месте",
+  "leaderboard.empty": "Пока нет друзей — пригласите аварийные контакты.",
+  "leaderboard.badges": "Медали за упражнения"
 }

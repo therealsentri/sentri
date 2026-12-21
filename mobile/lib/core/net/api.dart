@@ -240,6 +240,12 @@ abstract class SentriApi {
   Future<Map<String, dynamic>?> fetchUserData() async => null;
   Future<bool> saveUserData(Map<String, String> data, DateTime at) async => false;
 
+  /// v93: where accepted contacts last popped up, and their exercise progress.
+  Future<bool> sendPresence(double lat, double lon, DateTime at, String message) async => false;
+  Future<List<Map<String, dynamic>>> contactsPresence() async => const [];
+  Future<bool> sendProgress(Map<String, num> values, List<String> badges, DateTime at) async => false;
+  Future<List<Map<String, dynamic>>> leaderboard(String period) async => const [];
+
   /// Conversations: last message, who wrote it, unread counts, pending-out ids.
   Future<List<Map<String, dynamic>>> chatThreads() async => const [];
 
@@ -973,6 +979,50 @@ class HttpSentriApi implements SentriApi {
       return true;
     } catch (_) {
       return false; // retry on the next app open
+    }
+  }
+
+  @override
+  Future<bool> sendPresence(double lat, double lon, DateTime at, String message) async {
+    try {
+      await _call('PUT', '/v1/me/presence', body: {
+        'lat': lat, 'lon': lon, 'at': at.millisecondsSinceEpoch, 'message': message,
+      }, patient: false);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> contactsPresence() async {
+    try {
+      final j = _json(await _call('GET', '/v1/contacts/presence'));
+      return [for (final p in (j['people'] as List? ?? const [])) if (p is Map<String, dynamic>) p];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<bool> sendProgress(Map<String, num> values, List<String> badges, DateTime at) async {
+    try {
+      await _call('PUT', '/v1/me/progress', body: {
+        ...values, 'badges': badges, 'at': at.millisecondsSinceEpoch,
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> leaderboard(String period) async {
+    try {
+      final j = _json(await _call('GET', '/v1/leaderboard?period=$period'));
+      return [for (final r in (j['rows'] as List? ?? const [])) if (r is Map<String, dynamic>) r];
+    } catch (_) {
+      return const [];
     }
   }
 

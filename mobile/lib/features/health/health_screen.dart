@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/net/api.dart';
 import '../../core/settings.dart' show AppSettings, HeartTake;
 import '../../core/widgets/flat.dart';
 import '../checkin/checkin_controller.dart';
@@ -22,6 +23,7 @@ import '../photos/photo_water.dart';
 import 'awards.dart';
 import 'exercise_controller.dart';
 import 'health_controller.dart';
+import 'leaderboard_screen.dart';
 import 'route_builder.dart';
 import 'workout_screen.dart';
 import '../devices/watch_screen.dart';
@@ -42,12 +44,16 @@ class HealthScreen extends StatefulWidget {
     required this.awards,
     required this.checkin,
     this.onRoute,
+    this.api,
   });
   final HealthController health;
   final I18n i18n;
   final ExerciseController exercise;
   final AwardStore awards;
   final CheckInController checkin;
+
+  /// v93: server link for the friends' leaderboard. Null in tests.
+  final SentriApi? api;
 
   /// Plans a route to a place on the app's map and switches to the Map tab.
   final void Function(NearbyPlace place)? onRoute;
@@ -76,7 +82,22 @@ class _HealthScreenState extends State<HealthScreen> {
     return ListenableBuilder(
       listenable: Listenable.merge([widget.health, widget.exercise, widget.awards, widget.checkin]),
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: Text(t('tabs.health'))),
+        appBar: AppBar(
+          title: Text(t('tabs.health')),
+          actions: [
+            if (widget.api != null)
+              IconButton(
+                tooltip: t('leaderboard.title'),
+                icon: const Icon(Icons.emoji_events_outlined),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => LeaderboardScreen(
+                    api: widget.api!, i18n: widget.i18n,
+                    exercise: widget.exercise, awards: widget.awards,
+                  ),
+                )),
+              ),
+          ],
+        ),
         body: NotificationListener<ScrollNotification>(
           // The scroll offset drives the banner's parallax: the photo slides
           // slower than the list, like the police tab's cover.

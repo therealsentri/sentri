@@ -483,5 +483,9 @@
   "chat.delete": "Goge",
   "chat.deleted": "An goge wannan saƙon.",
   "contacts.remove": "Cire daga jerina",
-  "contacts.min_one": "Ajiya akalla tuntuɓi ɗaya a jerinka"
+  "contacts.min_one": "Ajiya akalla tuntuɓi ɗaya a jerinka",
+  "leaderboard.title": "Jer wa ƙididdiga",
+  "leaderboard.standing": "Kana matsayi na 5",
+  "leaderboard.empty": "Babu abokai a jerin tukuna — gayyaci abokan taimako.",
+  "leaderboard.badges": "Lambobin motsa jiki"
 }

@@ -483,5 +483,9 @@
   "chat.delete": "Delete",
   "chat.deleted": "This message was deleted",
   "contacts.remove": "Remove from my list",
-  "contacts.min_one": "Keep at least one contact on your list"
+  "contacts.min_one": "Keep at least one contact on your list",
+  "leaderboard.title": "Leaderboard",
+  "leaderboard.standing": "You're #5 on the board",
+  "leaderboard.empty": "No friends on the board yet — invite your emergency contacts.",
+  "leaderboard.badges": "Exercise medals"
 }

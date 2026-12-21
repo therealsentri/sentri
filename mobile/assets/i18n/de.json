@@ -483,5 +483,9 @@
   "chat.delete": "Löschen",
   "chat.deleted": "Diese Nachricht wurde gelöscht.",
   "contacts.remove": "Aus meiner Liste entfernen",
-  "contacts.min_one": "Behalte mindestens einen Kontakt auf deiner Liste"
+  "contacts.min_one": "Behalte mindestens einen Kontakt auf deiner Liste",
+  "leaderboard.title": "Rangliste",
+  "leaderboard.standing": "Du bist Platz 5",
+  "leaderboard.empty": "Noch keine Freunde auf der Liste — lade deine Notfallkontakte ein.",
+  "leaderboard.badges": "Fitness-Abzeichen"
 }

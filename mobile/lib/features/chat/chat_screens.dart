@@ -96,7 +96,7 @@ class _ChatHomeScreenState extends State<ChatHomeScreen> {
 
 /// The contact's profile picture: the SAME character they wear on the
 /// Emergency contacts screen (v88). Falls back to the initial circle.
-Widget _chatAvatar(ChatThread thread, {double radius = 22}) {
+Widget _chatAvatar(ChatThread thread, {double radius = 28}) {
   final badge = thread.badge.isEmpty ? null : badgeById(thread.badge);
   if (badge == null) {
     return CircleAvatar(
@@ -219,7 +219,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       builder: (context, _) => Scaffold(
         appBar: AppBar(
           title: Row(children: [
-            _chatAvatar(widget.thread, radius: 16),
+            _chatAvatar(widget.thread, radius: 22),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -245,7 +245,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             child: Text(
               widget.thread.contactId == null ? t('chat.nearby_only') : t('chat.free_note'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, height: 1.4, color: Flat.muted(context)),
+              style: TextStyle(fontSize: 13.5, height: 1.4, color: Flat.muted(context)),
             ),
           ),
           Expanded(
@@ -296,7 +296,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     decoration: InputDecoration(
                       hintText: t('chat.type_hint'),
                       filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                     ),
                     onChanged: (v) => setState(() {}),
@@ -550,7 +550,7 @@ class _Bubble extends StatelessWidget {
       if (message.body.isNotEmpty)
         Text(
           message.body,
-          style: const TextStyle(fontSize: 14.5, height: 1.35, color: Colors.white),
+          style: const TextStyle(fontSize: 17, height: 1.4, color: Colors.white),
         ),
       Row(mainAxisSize: MainAxisSize.min, children: [
         if (message.edited) ...[
@@ -574,8 +574,8 @@ class _Bubble extends StatelessWidget {
         ),
     ];
     final bubble = Container(
-      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.84),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.only(
           topLeft: const Radius.circular(18),

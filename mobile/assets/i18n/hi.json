@@ -483,5 +483,9 @@
   "chat.delete": "हटाएँ",
   "chat.deleted": "यह मैसेज हटा दिया गया",
   "contacts.remove": "मेरी सूची से हटाएँ",
-  "contacts.min_one": "अपनी सूची में कम से कम एक संपर्क रखें"
+  "contacts.min_one": "अपनी सूची में कम से कम एक संपर्क रखें",
+  "leaderboard.title": "लीडरबोर्ड",
+  "leaderboard.standing": "आप 5वें स्थान पर हैं",
+  "leaderboard.empty": "अभी कोई दोस्त नहीं — अपने आपदा संपर्कों को आमंत्रित करें।",
+  "leaderboard.badges": "व्यायाम पदक"
 }

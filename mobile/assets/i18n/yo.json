@@ -483,5 +483,9 @@
   "chat.delete": "Para mé",
   "chat.deleted": "Wọ́n ti parẹ́ ọ̀rọ̀ yìí.",
   "contacts.remove": "Yọ kúrò nínú àkárí mi",
-  "contacts.min_one": "Fi oọkan kéré jẹ́ kí ó wà nínú àkárí rẹ"
+  "contacts.min_one": "Fi oọkan kéré jẹ́ kí ó wà nínú àkárí rẹ",
+  "leaderboard.title": "Àtẹ oludari",
+  "leaderboard.standing": "O wa ni ipo 5",
+  "leaderboard.empty": "Kò sí ọ̀rẹ́ síbẹ̀ — pe àwọn ẹni pajawiri rẹ.",
+  "leaderboard.badges": "Àwọn ẹ̀bùn ìdárayá"
 }

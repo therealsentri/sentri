@@ -14,6 +14,8 @@ import { MemoryOtpStore, OtpService, type OtpStore } from './modules/auth/otp.js
 import { PgUserRepo, type UserRepo } from './modules/auth/pg-user-repo.js';
 import { makeAuthenticator, registerAuthRoutes } from './modules/auth/routes.js';
 import { MemoryUserData, PgUserData, type UserDataStore } from './modules/auth/user-data.js';
+import { MemorySocial, PgSocial, type SocialStore } from './modules/social/social.js';
+import { registerSocialRoutes } from './modules/social/routes.js';
 import { SmsBudgetGuard } from './modules/budget/budget.js';
 import { InMemoryDirectory, type Directory } from './modules/dispatch/directory.js';
 import { LogOnlyChannel, PoliceDispatcher, SmsDispatchChannel } from './modules/dispatch/dispatcher.js';
@@ -103,6 +105,7 @@ let memoryStore: MemorySosStore | undefined;
 // v85: the chat post office.Memory when no database (dev), Postgres in production.
 let chatStore!: ChatStore;
 let userDataStore!: UserDataStore;
+let socialStore!: SocialStore;
 
 // v90m: boot must NEVER die on a sick database. If Postgres is unreachable
 // (free-tier database suspended, expired, or full), migrations hang or throw
@@ -124,6 +127,7 @@ if (usePostgres) {
   inboxStore = new PgInbox(pool, fc);
   chatStore = new PgChat(pool, fc);
   userDataStore = new PgUserData(pool, fc);
+  socialStore = new PgSocial(pool);
   shareStore = new PgShares(pool);
   audit = new PgAudit(pool, clock);
   directory = new PgDirectory(pool);
@@ -161,6 +165,7 @@ if (!usePostgres) {
   chat.addChatLink('demo-user', 'c1', 'demo-user-c1', 'Ada');
   chatStore = chat;
   userDataStore = new MemoryUserData();
+  socialStore = new MemorySocial();
   shareStore = new MemoryShares();
   audit = new HashChainAudit(clock);
   // Empty on purpose: entries must come from verified official sources.
@@ -407,6 +412,14 @@ registerChatRoutes(app, {
   authenticate: async (req) => auth.userId(req),
   limiter: new FixedWindowLimiter(90, 60_000, clock),
   ackLimiter: new FixedWindowLimiter(120, 60_000, clock),
+});
+
+// v93: where contacts last popped up, and the friends' exercise leaderboard.
+registerSocialRoutes(app, {
+  store: socialStore,
+  chat: chatStore,
+  authenticate: async (req) => auth.userId(req),
+  limiter: new FixedWindowLimiter(60, 60_000, clock),
 });
 
 // The website's alert subscriptions (Web Push). Only possible with Postgres,

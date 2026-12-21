@@ -483,5 +483,9 @@
   "chat.delete": "Hapus",
   "chat.deleted": "Pesan ini telah dihapus.",
   "contacts.remove": "Hapus dari daftar saya",
-  "contacts.min_one": "Simpan setidaknya satu kontak di daftarmu"
+  "contacts.min_one": "Simpan setidaknya satu kontak di daftarmu",
+  "leaderboard.title": "Papan peringkat",
+  "leaderboard.standing": "Kamu di peringkat 5",
+  "leaderboard.empty": "Belum ada teman di papan — undang kontak daruratmu.",
+  "leaderboard.badges": "Medali olahraga"
 }

@@ -230,6 +230,7 @@ class _TabsState extends State<_Tabs> {
                 exercise: s.exercise,
                 awards: s.awards,
                 checkin: s.checkin,
+                api: s.api,
                 onRoute: (place) {
                   _mapKey.currentState?.routeTo(LatLng(place.lat, place.lon), place.name);
                   setState(() => _tab = 1);
