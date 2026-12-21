@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -11,7 +11,7 @@ import '../../core/widgets/flat.dart';
 import 'awards.dart';
 import 'exercise_controller.dart';
 
-/// v93+: the playful friends' leaderboard from the reference — an animated
+/// v93+: the playful friends' leaderboard from the reference â€” an animated
 /// podium of the people who accepted each other as emergency contacts, real
 /// exercise medals, Week/Month/Year, and a rank card that shows the TRUE rank.
 /// Nothing is invented: every row comes from the server's own records.
@@ -122,7 +122,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
                     Text(t('leaderboard.rank').toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
                     const SizedBox(height: 2),
                     Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Text(rank == 0 ? '—' : '#$rank',
+                      Text(rank == 0 ? 'â€”' : '#$rank',
                           style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w900, height: 1.0)),
                       if (rank > 0) ...[
                         const SizedBox(width: 8),
@@ -189,7 +189,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
           else if (_rows.isEmpty)
             Container(
               padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(color: Flat.soft(context), borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: Flat.card(context), borderRadius: BorderRadius.circular(20)),
               child: Column(children: [
                 const Icon(Icons.emoji_events_outlined, size: 44, color: Color(0xFF0E08A3)),
                 const SizedBox(height: 10),
@@ -205,7 +205,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(28),
                   gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                      colors: [const Color(0xFF0E08A3).withValues(alpha: 0.06), Flat.soft(context)]),
+                      colors: [const Color(0xFF0E08A3).withValues(alpha: 0.06), Flat.card(context)]),
                 ),
                 child: SizedBox(
                   height: 280,
@@ -275,7 +275,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
     final h = (isFirst ? 132.0 : place == 2 ? 96.0 : 76.0) + 50.0 * (km / maxKm).clamp(0.0, 1.0);
     final color = switch (place) { 1 => const Color(0xFFF4C542), 2 => const Color(0xFFB8C7D9), _ => const Color(0xFFD89A63) };
     final dark = switch (place) { 1 => const Color(0xFFC98A00), 2 => const Color(0xFF7E8EA3), _ => const Color(0xFFB06A3A) };
-    final medal = switch (place) { 1 => '🥇', 2 => '🥈', _ => '🥉' };
+    final medal = switch (place) { 1 => 'ðŸ¥‡', 2 => 'ðŸ¥ˆ', _ => 'ðŸ¥‰' };
     final avatarSize = isFirst ? 62.0 : 50.0;
     return Expanded(
       child: Padding(
@@ -334,7 +334,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: isMe ? const Color(0xFF0E08A3).withValues(alpha: 0.08) : Flat.soft(context),
+        color: isMe ? const Color(0xFF0E08A3).withValues(alpha: 0.08) : Flat.card(context),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: isMe ? const Color(0xFF0E08A3).withValues(alpha: 0.35) : Colors.transparent, width: 1.4),
       ),
@@ -371,7 +371,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
             ),
           ),
           const SizedBox(height: 3),
-          Text('${r['steps'] ?? 0} ${widget.i18n.t('leaderboard.steps')} · ${r['badges'] is List ? (r['badges'] as List).length : 0} badges',
+          Text('${r['steps'] ?? 0} ${widget.i18n.t('leaderboard.steps')} Â· ${r['badges'] is List ? (r['badges'] as List).length : 0} badges',
               style: TextStyle(fontSize: 11, color: Flat.muted(context))),
         ])),
         const SizedBox(width: 10),
@@ -407,3 +407,4 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
     );
   }
 }
+
