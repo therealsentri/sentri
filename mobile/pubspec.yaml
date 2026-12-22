@@ -1,7 +1,7 @@
 name: sentri
 description: Sentri - one hidden action sends your live location to people you trust.
 publish_to: none
-version: 0.1.0+920  # v101: restore emergency contacts from server, delete whole chats, scrollable leaderboard sections. +920 = phone shows build 920
+version: 0.1.0+921  # v102: leaderboard lower bar pops route + switches tab from Home too. +921 = phone shows build 921
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

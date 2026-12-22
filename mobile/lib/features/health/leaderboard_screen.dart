@@ -282,7 +282,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
               icons: const [Icons.home_outlined, Icons.map_outlined, Icons.monitor_heart_outlined, Icons.local_police_outlined],
               selected: const [Icons.home, Icons.map, Icons.monitor_heart, Icons.local_police],
               index: 2,
-              onTap: (i) => widget.onOpenTab?.call(i),
+              onTap: (i) async {
+                // This screen is a pushed route: switching the tab underneath
+                // does nothing unless we also close this route first.
+                if (mounted) Navigator.of(context).maybePop();
+                await Future<void>.delayed(const Duration(milliseconds: 180));
+                if (mounted) widget.onOpenTab?.call(i);
+              },
             ),
           ),
         ]),
