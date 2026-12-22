@@ -26,8 +26,8 @@ class ContactNames {
     return name;
   }
 
-  /// contactId -> saved nickname from the phone's people store.
-  Future<Map<String, String>> contactIdToName() async {
+  /// Normalised phone -> saved nickname from `people.v1`.
+  Future<Map<String, String>> phoneNames() async {
     final people = await ContactPeople(store).load();
     final byPhone = <String, String>{};
     for (final p in people.values) {
@@ -38,6 +38,12 @@ class ContactNames {
       // Also index by the raw phone key as saved.
       byPhone[p.phone.trim()] = name;
     }
+    return byPhone;
+  }
+
+  /// contactId -> saved nickname from the phone's people store.
+  Future<Map<String, String>> contactIdToName() async {
+    final byPhone = await phoneNames();
     final cached = await api.cachedContacts() ?? const <ContactStatus>[];
     final out = <String, String>{};
     for (final c in cached) {

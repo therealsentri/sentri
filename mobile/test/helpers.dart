@@ -467,4 +467,13 @@ class FakeBridge implements NativeBridge {
 
   @override
   Future<double> voiceNoteLevel() async => 0;
+
+  @override
+  Future<bool> sendEmergencySms(String phone, String body) async => false;
+
+  @override
+  Future<void> startLocalSiren() async {}
+
+  @override
+  Future<void> stopLocalSiren() async {}
 }

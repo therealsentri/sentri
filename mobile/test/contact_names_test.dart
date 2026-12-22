@@ -35,7 +35,7 @@ void main() {
       {'p': '+2348033333333', 'n': '', 'b': ''},
     ]));
     final names = ContactNames(store, FakeApi());
-    expect(await names.load(), {
+    expect(await names.phoneNames(), {
       '+2348031111111': 'Ada',
       '+2348032222222': 'Bob',
     });
@@ -49,7 +49,7 @@ void main() {
     ]);
     final names = ContactNames(store, api);
     expect(await names.contactIdToName(), {uuidA: 'Ada'});
-    expect(names.displayFor(uuidA, uuidA), 'Ada');
+    expect(names.displayFor(uuidA, uuidA, await names.contactIdToName()), 'Ada');
   });
 
   test('label prefers saved nickname, then clean server name, then Contact, and never leaks a UUID', () async {
@@ -80,12 +80,12 @@ void main() {
 
   test('displayFor rejects empty, UUID-shaped and phone-like server names', () {
     final names = ContactNames(MemoryKeyValueStore(), FakeApi());
-    expect(names.displayFor('me', 'You', isMe: true), 'You');
-    expect(names.displayFor('c1', uuidA), 'Contact');
-    expect(names.displayFor('c1', ''), 'Contact');
-    expect(names.displayFor('c1', '+2348031111111'), 'Contact');
-    expect(names.displayFor('c1', '08031111111'), 'Contact');
-    expect(names.displayFor('c1', '  Grace  '), 'Grace');
-    expect(names.displayFor(null, null), 'Contact');
+    expect(names.displayFor('me', 'You', const {}, isMe: true), 'You');
+    expect(names.displayFor('c1', uuidA, const {}), 'Contact');
+    expect(names.displayFor('c1', '', const {}), 'Contact');
+    expect(names.displayFor('c1', '+2348031111111', const {}), 'Contact');
+    expect(names.displayFor('c1', '08031111111', const {}), 'Contact');
+    expect(names.displayFor('c1', '  Grace  ', const {}), 'Grace');
+    expect(names.displayFor(null, null, const {}), 'Contact');
   });
 }

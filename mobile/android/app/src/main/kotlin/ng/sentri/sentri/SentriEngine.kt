@@ -252,7 +252,7 @@ object SentriEngine {
                     setSound(alarmUri, attrs)
                     enableVibration(true)
                     vibrationPattern = pattern
-                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
                     setShowBadge(false)
                 },
             )
@@ -270,7 +270,7 @@ object SentriEngine {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setSound(alarmUri, attrs)
+            .setSound(alarmUri)
             .setVibrate(pattern)
             .setContentIntent(open)
             .build()
