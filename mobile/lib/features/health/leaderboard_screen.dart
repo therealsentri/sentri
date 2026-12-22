@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/contact_names.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/net/api.dart';
 import '../../core/widgets/avatar_icons.dart';
@@ -16,11 +17,12 @@ import 'exercise_controller.dart';
 /// exercise medals, Week/Month/Year, and a rank card that shows the TRUE rank.
 /// Nothing is invented: every row comes from the server's own records.
 class LeaderboardScreen extends StatefulWidget {
-  const LeaderboardScreen({super.key, required this.api, required this.i18n, required this.exercise, required this.awards});
+  const LeaderboardScreen({super.key, required this.api, required this.i18n, required this.exercise, required this.awards, this.contactNames});
   final SentriApi api;
   final I18n i18n;
   final ExerciseController exercise;
   final AwardStore awards;
+  final ContactNames? contactNames;
 
   @override
   State<LeaderboardScreen> createState() => _LeaderboardScreenState();
@@ -60,7 +62,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
       'yearKm': sum(startYear),
       'steps': widget.exercise.history.fold<int>(0, (a, r) => a + r.steps),
     }, [for (final a in widget.awards.awards) a.kind.name], now);
-    final rows = await widget.api.leaderboard(_period);
+    final raw = await widget.api.leaderboard(_period);
+    final rows = widget.contactNames == null ? raw : await widget.contactNames!.label(raw);
     if (!mounted) return;
     setState(() { _rows = rows; _loading = false; });
     unawaited(_rise.forward(from: 0));

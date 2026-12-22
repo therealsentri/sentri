@@ -9,12 +9,31 @@ export interface SocialRouteDeps {
   chat: ChatStore;
   authenticate: (req: FastifyRequest) => Promise<string | null>;
   limiter: FixedWindowLimiter;
+  /** Real human name from `users.name_enc`; never a UUID or a phone number. */
+  displayName: (userId: string) => Promise<string | null>;
 }
 
 const StringId = z.string().min(1).max(64);
 
+// Names stored as a UUID or a raw phone number are not display names — show 'Contact' instead.
+const UUID_SHAPED = /^[0-9a-f-]{36}$/i;
+const PHONE_SHAPED = /^\+?\d[\d\s\-().]{6,}$/;
+
+function cleanDisplayName(raw: string | null | undefined): string | null {
+  const name = (raw ?? '').trim();
+  if (!name || UUID_SHAPED.test(name) || PHONE_SHAPED.test(name)) return null;
+  return name;
+}
+
 /** Presence and leaderboard for people who accepted each other as contacts. */
 export function registerSocialRoutes(app: FastifyInstance, d: SocialRouteDeps): void {
+  const humanName = async (userId: string): Promise<string> => {
+    try {
+      return cleanDisplayName(await d.displayName(userId)) ?? 'Contact';
+    } catch {
+      return 'Contact';
+    }
+  };
   app.put('/v1/me/presence', async (req, reply) => {
     const uid = await d.authenticate(req);
     if (!uid) return reply.code(401).send({ error: 'unauthorized' });
@@ -35,8 +54,15 @@ export function registerSocialRoutes(app: FastifyInstance, d: SocialRouteDeps): 
     const links = await d.chat.chatContacts(uid);
     const list = await d.store.presenceFor(links.map((l) => l.peerId));
     const names = new Map(links.map((l) => [l.peerId, l.contactId]));
+    const resolved = new Map(await Promise.all(
+      list.map(async (p) => [p.userId, p.userId === uid ? 'You' : await humanName(p.userId)] as const),
+    ));
     return reply.send({
-      people: list.map((p) => ({ ...p, name: names.get(p.userId) ?? '', id: names.get(p.userId) ?? p.userId })),
+      people: list.map((p) => ({
+        ...p,
+        name: resolved.get(p.userId) ?? 'Contact',
+        id: names.get(p.userId) ?? p.userId,
+      })),
     });
   });
 
@@ -69,13 +95,18 @@ export function registerSocialRoutes(app: FastifyInstance, d: SocialRouteDeps): 
       list.push({ userId: uid, weekKm: 0, monthKm: 0, yearKm: 0, steps: 0, badges: [], at: 0 });
     }
     const names = new Map(links.map((l) => [l.peerId, l.contactId]));
+    const resolved = new Map(await Promise.all(
+      [...new Set(list.map((p) => p.userId))]
+        .filter((id) => id !== uid)
+        .map(async (id) => [id, await humanName(id)] as const),
+    ));
     const period = typeof (req.query as Record<string, unknown>).period === 'string'
       ? String((req.query as Record<string, unknown>).period) : 'week';
     const key = period === 'month' ? 'monthKm' : period === 'year' ? 'yearKm' : 'weekKm';
     const sorted = list
       .map((p) => ({
         id: p.userId === uid ? 'me' : (names.get(p.userId) ?? p.userId),
-        name: p.userId === uid ? 'You' : (names.get(p.userId) ?? 'Contact'),
+        name: p.userId === uid ? 'You' : (resolved.get(p.userId) ?? 'Contact'),
         km: Number(p[key]),
         steps: p.steps,
         badges: p.badges,

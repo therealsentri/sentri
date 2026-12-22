@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/config.dart';
+import '../../core/contact_names.dart';
 
 import '../../core/settings.dart';
 import '../../core/widgets/avatar_icons.dart';
@@ -53,6 +54,15 @@ class _SearchHit {
 
 bool _sameWord(String a, String b) => a.trim().toLowerCase() == b.trim().toLowerCase();
 
+/// Never print a raw contact id, UUID or phone number as a marker label.
+String _safePersonName(String? raw) {
+  final s = (raw ?? '').trim();
+  if (s.isEmpty) return 'Contact';
+  if (RegExp(r'^[0-9a-f-]{36}$', caseSensitive: false).hasMatch(s)) return 'Contact';
+  if (RegExp(r'^\+?\d[\d\s\-().]{6,}$').hasMatch(s)) return 'Contact';
+  return s;
+}
+
 // ---- base layers, Strava-style ----
 // Four honest, free base maps. Standard is the app's usual street map; Satellite
 // and Hybrid use Google's worldwide imagery (it covers every country
@@ -94,11 +104,14 @@ const _cartoNightUrl = 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png?k
 /// long-press the map to drop a point. Nearby named places are written on the map, the way
 /// Google Maps and Organic Maps show them.
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key, required this.location, required this.api, required this.i18n, this.placeLookup, this.onPlace, this.refresh = const Duration(seconds: 6), this.police, this.settings, this.share});
+  const MapScreen({super.key, required this.location, required this.api, required this.i18n, this.placeLookup, this.onPlace, this.refresh = const Duration(seconds: 6), this.police, this.settings, this.share, this.contactNames});
   final LocationSource location;
   final SentriApi api;
   final I18n i18n;
   final AppSettings? settings;
+
+  /// Optional resolver for human contact names (saved nicknames + server names).
+  final ContactNames? contactNames;
 
   /// The live location sharing, when the app shell has it: while a share runs,
   /// the map draws its breadcrumb trail and says how the person is travelling
@@ -392,7 +405,9 @@ class MapScreenState extends State<MapScreen> {
   }
 
   Future<void> _refreshPresence() async {
-    final list = await widget.api.contactsPresence();
+    final raw = await widget.api.contactsPresence();
+    final resolver = widget.contactNames;
+    final list = resolver == null ? raw : await resolver.label(raw);
     if (!mounted) return;
     setState(() => _presence = list);
   }
@@ -1408,7 +1423,7 @@ class MapScreenState extends State<MapScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  '${p['name'] ?? 'Contact'} · ${_ago(DateTime.fromMillisecondsSinceEpoch((p['at'] as num?)?.toInt() ?? 0))}',
+                                  '${_safePersonName(p['name']?.toString())} · ${_ago(DateTime.fromMillisecondsSinceEpoch((p['at'] as num?)?.toInt() ?? 0))}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: dark ? Colors.white : const Color(0xFF2B2B3A)),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'core/contact_names.dart';
 import 'core/emergency.dart';
 import 'core/updater.dart';
 import 'core/theme.dart';
@@ -220,7 +221,7 @@ class _TabsState extends State<_Tabs> {
       index: _tab,
       children: [
         HomeScreen(sos: s.sos, settings: s.settings, i18n: s.i18n, bridge: s.bridge, api: s.api, inbox: s.inbox, share: s.share, checkin: s.checkin, police: s.police, people: s.people, profile: s.profile, exercise: s.exercise, location: s.location, offline: s.offline, chat: s.chat),
-        MapScreen(key: _mapKey, location: s.location, api: s.api, i18n: s.i18n, placeLookup: const DevicePlaceLookup(), onPlace: (p) => _state = p?.state, police: _directoryFuture, settings: s.settings, share: s.share),
+        MapScreen(key: _mapKey, location: s.location, api: s.api, i18n: s.i18n, placeLookup: const DevicePlaceLookup(), onPlace: (p) => _state = p?.state, police: _directoryFuture, settings: s.settings, share: s.share, contactNames: ContactNames(s.store, s.api)),
         // Free users never mount the premium Health screen: its water alarms
         // and network calls stay behind the paywall.
         PremiumState.freeBuild || PremiumState.instance.premium
@@ -231,6 +232,7 @@ class _TabsState extends State<_Tabs> {
                 awards: s.awards,
                 checkin: s.checkin,
                 api: s.api,
+                contactNames: ContactNames(s.store, s.api),
                 onRoute: (place) {
                   _mapKey.currentState?.routeTo(LatLng(place.lat, place.lon), place.name);
                   setState(() => _tab = 1);

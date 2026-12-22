@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/i18n/i18n.dart';
@@ -249,23 +253,26 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             ),
           ),
           Expanded(
-            child: widget.thread.messages.isEmpty
-                ? Center(child: Text(t('chat.say_hello'), style: TextStyle(color: Flat.muted(context))))
-                : ListView.builder(
-                    reverse: true,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    itemCount: widget.thread.messages.length,
-                    itemBuilder: (context, i) {
-                      // reversed list: newest at index 0
-                      final m = widget.thread.messages[widget.thread.messages.length - 1 - i];
-                      return GestureDetector(
-                        // v90: long-press opens the message actions (edit /
-                        // delete). Deleted messages offer nothing further.
-                        onLongPress: m.deleted ? null : () => _messageActions(m),
-                        child: _Bubble(message: m, chat: widget.chat, theme: _theme, i18n: widget.i18n),
-                      );
-                    },
-                  ),
+            child: Stack(children: [
+              Positioned.fill(child: CustomPaint(painter: _ChatDoodlePainter(color: _theme.accent))),
+              widget.thread.messages.isEmpty
+                  ? Center(child: Text(t('chat.say_hello'), style: TextStyle(color: Flat.muted(context))))
+                  : ListView.builder(
+                      reverse: true,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      itemCount: widget.thread.messages.length,
+                      itemBuilder: (context, i) {
+                        // reversed list: newest at index 0
+                        final m = widget.thread.messages[widget.thread.messages.length - 1 - i];
+                        return GestureDetector(
+                          // v90: long-press opens the message actions (edit /
+                          // delete). Deleted messages offer nothing further.
+                          onLongPress: m.deleted ? null : () => _messageActions(m),
+                          child: _Bubble(message: m, chat: widget.chat, theme: _theme, i18n: widget.i18n),
+                        );
+                      },
+                    ),
+            ]),
           ),
           if (_recording)
             Padding(
@@ -647,6 +654,13 @@ class _PhotoBubbleState extends State<_PhotoBubble> {
         child: child,
       );
 
+  Future<void> _open(List<int> bytes) async {
+    final tag = 'chat-photo-${widget.m.id}';
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _PhotoViewer(bytes: Uint8List.fromList(bytes), name: 'sentri-${widget.m.id}.jpg', heroTag: tag),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -669,14 +683,70 @@ class _PhotoBubbleState extends State<_PhotoBubble> {
                 ),
               ]));
             }
-            return Image.memory(
-              Uint8List.fromList(bytes),
-              fit: BoxFit.cover,
-              width: 220,
-              height: 170,
-              errorBuilder: (_, __, ___) => _box(const Icon(Icons.image_not_supported_outlined, color: Colors.white70, size: 28)),
+            return GestureDetector(
+              onTap: () => unawaited(_open(bytes)),
+              child: Hero(
+                tag: 'chat-photo-${widget.m.id}',
+                child: Image.memory(
+                  Uint8List.fromList(bytes),
+                  fit: BoxFit.cover,
+                  width: 220,
+                  height: 170,
+                  errorBuilder: (_, __, ___) => _box(const Icon(Icons.image_not_supported_outlined, color: Colors.white70, size: 28)),
+                ),
+              ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _PhotoViewer extends StatelessWidget {
+  const _PhotoViewer({required this.bytes, required this.name, required this.heroTag});
+  final Uint8List bytes;
+  final String name;
+  final String heroTag;
+
+  Future<void> _save(BuildContext context) async {
+    try {
+      await Gal.putImageBytes(bytes, name: name);
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo saved to gallery')));
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save photo: $e')));
+    }
+  }
+
+  Future<void> _share(BuildContext context) async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/$name');
+      await file.writeAsBytes(bytes, flush: true);
+      await Share.shareXFiles([XFile(file.path)], text: 'Sentri photo');
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not share photo: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: const Text('Photo'),
+        actions: [
+          IconButton(icon: const Icon(Icons.download_rounded), tooltip: 'Save', onPressed: () => unawaited(_save(context))),
+          IconButton(icon: const Icon(Icons.share_rounded), tooltip: 'Share', onPressed: () => unawaited(_share(context))),
+        ],
+      ),
+      body: Center(
+        child: InteractiveViewer(
+          minScale: 0.8,
+          maxScale: 5,
+          child: Hero(tag: heroTag, child: Image.memory(bytes, fit: BoxFit.contain)),
         ),
       ),
     );
@@ -832,4 +902,61 @@ class _VoiceBubbleState extends State<_VoiceBubble> {
   }
 
   static String _clockFmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+}
+
+class _ChatDoodlePainter extends CustomPainter {
+  _ChatDoodlePainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color.withValues(alpha: 0.06)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    final fill = Paint()
+      ..color = color.withValues(alpha: 0.035)
+      ..style = PaintingStyle.fill;
+    final rnd = math.Random(7); // stable pattern
+    for (var i = 0; i < 28; i++) {
+      final x = rnd.nextDouble() * size.width;
+      final y = rnd.nextDouble() * size.height;
+      final s = 10.0 + rnd.nextDouble() * 18.0;
+      final kind = i % 5;
+      switch (kind) {
+        case 0:
+          canvas.drawCircle(Offset(x, y), s * 0.45, paint);
+        case 1:
+          final path = Path()
+            ..moveTo(x, y + s * 0.25)
+            ..cubicTo(x - s * 0.5, y - s * 0.1, x - s * 0.25, y - s * 0.55, x, y - s * 0.2)
+            ..cubicTo(x + s * 0.25, y - s * 0.55, x + s * 0.5, y - s * 0.1, x, y + s * 0.25)
+            ..close();
+          canvas.drawPath(path, paint);
+        case 2:
+          final path = Path();
+          for (var k = 0; k < 5; k++) {
+            final a = -math.pi / 2 + k * (math.pi * 2 / 5);
+            final r = k.isEven ? s * 0.45 : s * 0.2;
+            final px = x + math.cos(a) * r;
+            final py = y + math.sin(a) * r;
+            if (k == 0) { path.moveTo(px, py); } else { path.lineTo(px, py); }
+          }
+          path.close();
+          canvas.drawPath(path, paint);
+        case 3:
+          final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, y), width: s, height: s * 0.7), const Radius.circular(6));
+          canvas.drawRRect(r, paint);
+          canvas.drawCircle(Offset(x - s * 0.2, y), 1.5, fill);
+          canvas.drawCircle(Offset(x, y), 1.5, fill);
+          canvas.drawCircle(Offset(x + s * 0.2, y), 1.5, fill);
+        default:
+          canvas.drawLine(Offset(x - s * 0.3, y), Offset(x + s * 0.3, y), paint);
+          canvas.drawLine(Offset(x, y - s * 0.3), Offset(x, y + s * 0.3), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChatDoodlePainter oldDelegate) => oldDelegate.color != color;
 }

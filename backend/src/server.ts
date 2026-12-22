@@ -418,6 +418,7 @@ registerChatRoutes(app, {
 registerSocialRoutes(app, {
   store: socialStore,
   chat: chatStore,
+  displayName: (userId) => chatStore.displayName(userId),
   authenticate: async (req) => auth.userId(req),
   limiter: new FixedWindowLimiter(60, 60_000, clock),
 });

@@ -10,12 +10,15 @@ import { FakeClock, harness } from './helpers.js';
 
 const SECRET = 's'.repeat(32);
 
-/** Only chatContacts is used by the social routes; the rest of ChatStore is irrelevant here. */
-function fakeChat(links: { contactId: string; peerId: string }[]): ChatStore {
-  return { chatContacts: async (ownerId: string) => links.filter((l) => ownerId === 'me') } as unknown as ChatStore;
+/** Only chatContacts and displayName are used by the social routes. */
+function fakeChat(links: { contactId: string; peerId: string }[], names: Record<string, string | null> = {}): ChatStore {
+  return {
+    chatContacts: async (ownerId: string) => links.filter((l) => ownerId === 'me'),
+    displayName: async (userId: string) => names[userId] ?? null,
+  } as unknown as ChatStore;
 }
 
-async function rig(links: { contactId: string; peerId: string }[] = []) {
+async function rig(links: { contactId: string; peerId: string }[] = [], names: Record<string, string | null> = {}) {
   const clock = new FakeClock();
   const h = await harness();
   const auth = makeAuthenticator(SECRET, clock.fn);
@@ -25,9 +28,11 @@ async function rig(links: { contactId: string; peerId: string }[] = []) {
     startLimiter: new FixedWindowLimiter(100, 60_000, clock.fn),
   });
   const store = new MemorySocial();
+  const chat = fakeChat(links, names);
   registerSocialRoutes(app, {
     store,
-    chat: fakeChat(links),
+    chat,
+    displayName: (userId) => chat.displayName(userId),
     authenticate: auth.userId,
     limiter: new FixedWindowLimiter(100, 60_000, clock.fn),
   });
@@ -42,7 +47,7 @@ type Board = {
   rows: { id: string; name: string; km: number; steps: number; badges: string[]; me: boolean; rank: number }[];
 };
 
-const board = async (res: Awaited<ReturnType<ReturnType<typeof rig>['get']>>): Promise<Board> => res.json() as Board;
+const board = async (res: Awaited<ReturnType<Awaited<ReturnType<typeof rig>>['get']>>): Promise<Board> => res.json() as Board;
 
 describe('social leaderboard HTTP API', () => {
   it('requires authentication', async () => {
@@ -109,5 +114,70 @@ describe('social leaderboard HTTP API', () => {
     expect(week.rows.find((x) => x.me)).toMatchObject({ km: 1, rank: 2 });
     expect(month.rows.find((x) => x.me)).toMatchObject({ km: 99, rank: 1 });
     expect(year.rows.find((x) => x.me)).toMatchObject({ km: 2, rank: 2 });
+  });
+
+  it('shows human names on the leaderboard instead of contact UUIDs', async () => {
+    const uuidA = '11111111-2222-4333-8444-555555555555';
+    const uuidB = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    const r = await rig(
+      [
+        { contactId: uuidA, peerId: 'ada' },
+        { contactId: uuidB, peerId: 'bob' },
+      ],
+      { ada: 'Ada Okafor', bob: 'Bob Smith' },
+    );
+    await r.store.putProgress({ userId: 'ada', weekKm: 20, monthKm: 20, yearKm: 20, steps: 1, badges: [], at: 1 });
+    await r.store.putProgress({ userId: 'bob', weekKm: 10, monthKm: 10, yearKm: 10, steps: 1, badges: [], at: 1 });
+
+    const b = await board(await r.get());
+    expect(b.rows.map((x) => x.name)).toEqual(['Ada Okafor', 'Bob Smith', 'You']);
+    expect(b.rows.map((x) => x.id)).toEqual([uuidA, uuidB, 'me']);
+    for (const row of b.rows) expect(row.name).not.toMatch(/^[0-9a-f-]{36}$/i);
+  });
+
+  it('falls back to Contact for null, empty or UUID-shaped display names on the leaderboard', async () => {
+    const uuidContact = '11111111-2222-4333-8444-555555555555';
+    const r = await rig(
+      [
+        { contactId: uuidContact, peerId: 'ada' },
+        { contactId: 'c-bob', peerId: 'bob' },
+        { contactId: 'c-cy', peerId: 'cy' },
+        { contactId: 'c-dan', peerId: 'dan' },
+      ],
+      { ada: null, bob: '', cy: uuidContact, dan: '  Dan  ' },
+    );
+    await r.store.putProgress({ userId: 'ada', weekKm: 40, monthKm: 40, yearKm: 40, steps: 1, badges: [], at: 1 });
+    await r.store.putProgress({ userId: 'bob', weekKm: 30, monthKm: 30, yearKm: 30, steps: 1, badges: [], at: 1 });
+    await r.store.putProgress({ userId: 'cy', weekKm: 20, monthKm: 20, yearKm: 20, steps: 1, badges: [], at: 1 });
+    await r.store.putProgress({ userId: 'dan', weekKm: 10, monthKm: 10, yearKm: 10, steps: 1, badges: [], at: 1 });
+
+    const b = await board(await r.get());
+    expect(b.rows.map((x) => x.name)).toEqual(['Contact', 'Contact', 'Contact', 'Dan', 'You']);
+    for (const row of b.rows) expect(row.name).not.toMatch(/^[0-9a-f-]{36}$/i);
+  });
+
+  it('shows human names on contacts/presence, falling back to Contact for null or UUID names', async () => {
+    const uuidA = '11111111-2222-4333-8444-555555555555';
+    const uuidB = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    const r = await rig(
+      [
+        { contactId: uuidA, peerId: 'ada' },
+        { contactId: uuidB, peerId: 'bob' },
+        { contactId: 'c-cy', peerId: 'cy' },
+      ],
+      { ada: 'Ada Okafor', bob: uuidB, cy: null },
+    );
+    await r.store.putPresence({ userId: 'ada', lat: 6.5, lon: 3.3, at: 1, message: 'hi' });
+    await r.store.putPresence({ userId: 'bob', lat: 6.5, lon: 3.3, at: 2, message: '' });
+    await r.store.putPresence({ userId: 'cy', lat: 6.5, lon: 3.3, at: 3, message: '' });
+
+    const res = await r.get('/v1/contacts/presence');
+    const people = res.json() as { people: { id: string; name: string; lat: number; lon: number; at: number; message: string }[] };
+    expect(people.people.map((p) => [p.id, p.name])).toEqual([
+      [uuidA, 'Ada Okafor'],
+      [uuidB, 'Contact'],
+      ['c-cy', 'Contact'],
+    ]);
+    for (const p of people.people) expect(p.name).not.toMatch(/^[0-9a-f-]{36}$/i);
   });
 });

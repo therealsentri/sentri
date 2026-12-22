@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config.dart';
+import '../../core/contact_names.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/net/api.dart';
 import '../../core/settings.dart' show AppSettings, HeartTake;
@@ -45,6 +46,7 @@ class HealthScreen extends StatefulWidget {
     required this.checkin,
     this.onRoute,
     this.api,
+    this.contactNames,
   });
   final HealthController health;
   final I18n i18n;
@@ -54,6 +56,7 @@ class HealthScreen extends StatefulWidget {
 
   /// v93: server link for the friends' leaderboard. Null in tests.
   final SentriApi? api;
+  final ContactNames? contactNames;
 
   /// Plans a route to a place on the app's map and switches to the Map tab.
   final void Function(NearbyPlace place)? onRoute;
@@ -93,6 +96,7 @@ class _HealthScreenState extends State<HealthScreen> {
                   builder: (_) => LeaderboardScreen(
                     api: widget.api!, i18n: widget.i18n,
                     exercise: widget.exercise, awards: widget.awards,
+                    contactNames: widget.contactNames,
                   ),
                 )),
               ),

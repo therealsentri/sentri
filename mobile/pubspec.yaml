@@ -1,7 +1,7 @@
 name: sentri
 description: Sentri - one hidden action sends your live location to people you trust.
 publish_to: none
-version: 0.1.0+909  # v95b: leaderboard UI rebuilt (podium/rank/progress) + compile fix. +909 = phone shows build 909
+version: 0.1.0+910  # v96: saved-name fix, photo tap/download, chat doodle background, fast-send bounds. +910 = phone shows build 910
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -26,6 +26,7 @@ dependencies:
   flutter_local_notifications: ^17.2.3
   timezone: ^0.9.4
   share_plus: ^10.0.2
+  gal: ^2.3.0
   connectivity_plus: ^6.0.5
   health: 13.3.1
   url_launcher: ^6.3.0
