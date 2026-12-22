@@ -325,7 +325,7 @@ class SosController extends ChangeNotifier {
   }
 
   Future<void> _stopSiren() async {
-    if (!_sirenRunning && onSirenStop == null) return;
+    if (!_sirenRunning) return;
     _sirenRunning = false;
     try {
       await onSirenStop?.call();
@@ -440,6 +440,9 @@ class SosController extends ChangeNotifier {
       } on ApiUnreachable {
         if (epoch != _epoch) return;
         _locFailures++;
+        _serverOk = false; // data dropped mid-alert: the server is no longer confirming
+        _waiting = true;
+        notifyListeners();
         _noteFailure();
         // Data dropped mid-alert (or there is no sos id yet): the offline SMS
         // rail still runs, bounded to one attempt per contact for this alert.

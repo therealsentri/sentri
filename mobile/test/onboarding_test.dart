@@ -38,11 +38,11 @@ void main() {
       expect(r.api.instantCalls, 1);
     });
 
-    test('an EXISTING number also signs straight in — no code screen exists any more', () async {
+    test('an EXISTING number asks only for the previous emergency code - no OTP', () async {
       final r = _rig();
       r.api.instantTaken = true;
       await r.c.submitPhone('08031234567');
-      expect(r.c.step, OnboardingStep.contacts);
+      expect(r.c.step, OnboardingStep.returningCode);
       expect(r.c.errorKey, isNull);
       expect(r.api.verifyCalls, 0);
       expect(r.api.otpRequests, 0);

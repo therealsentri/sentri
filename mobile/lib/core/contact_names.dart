@@ -35,8 +35,6 @@ class ContactNames {
       if (name.isEmpty) continue;
       final norm = normalizePhone(p.phone) ?? p.phone.replaceAll(RegExp(r'[\s\-().]'), '');
       byPhone[norm] = name;
-      // Also index by the raw phone key as saved.
-      byPhone[p.phone.trim()] = name;
     }
     return byPhone;
   }
@@ -44,6 +42,13 @@ class ContactNames {
   /// contactId -> saved nickname from the phone's people store.
   Future<Map<String, String>> contactIdToName() async {
     final byPhone = await phoneNames();
+    final people = await ContactPeople(store).load();
+    for (final p in people.values) {
+      final name = p.name.trim();
+      if (name.isNotEmpty && p.phone.trim() != (normalizePhone(p.phone) ?? '')) {
+        byPhone[p.phone.trim()] = name;
+      }
+    }
     final cached = await api.cachedContacts() ?? const <ContactStatus>[];
     final out = <String, String>{};
     for (final c in cached) {
