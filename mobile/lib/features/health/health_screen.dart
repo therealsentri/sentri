@@ -50,6 +50,7 @@ class HealthScreen extends StatefulWidget {
     this.onOpenMap,
     this.onOpenChats,
     this.onOpenShop,
+    this.onOpenTab,
   });
   final HealthController health;
   final I18n i18n;
@@ -63,6 +64,7 @@ class HealthScreen extends StatefulWidget {
   final VoidCallback? onOpenMap;
   final VoidCallback? onOpenChats;
   final VoidCallback? onOpenShop;
+  final ValueChanged<int>? onOpenTab;
 
   /// Plans a route to a place on the app's map and switches to the Map tab.
   final void Function(NearbyPlace place)? onRoute;
@@ -106,6 +108,7 @@ class _HealthScreenState extends State<HealthScreen> {
                     onOpenMap: widget.onOpenMap,
                     onOpenChats: widget.onOpenChats,
                     onOpenShop: widget.onOpenShop,
+                    onOpenTab: widget.onOpenTab,
                   ),
                 )),
               ),

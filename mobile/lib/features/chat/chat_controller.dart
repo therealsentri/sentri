@@ -8,6 +8,7 @@ import '../../core/net/api.dart';
 import '../../core/phone.dart';
 import '../../core/storage/key_value_store.dart';
 import '../offline/offline_mesh.dart';
+import 'chat_themes.dart';
 
 /// One chat bubble.
 ///
@@ -177,7 +178,7 @@ class ChatThread {
 ///  3. Nothing invents a delivery. A message that could not leave shows
 ///     "waiting" and goes out on the next refresh or when a radio comes back.
 class ChatController extends ChangeNotifier {
-  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = '', this.voiceStart, this.voiceStop, this.voiceLevel}) {
+  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = '', this.voiceStart, this.voiceStop, this.voiceLevel, this.onIncomingMessage}) {
     // COMPOSE, never overwrite: the shell already hangs the lock-screen
     // notification on this callback. The chat adds the conversation routing
     // to the SAME hook so both keep working.
@@ -203,6 +204,10 @@ class ChatController extends ChangeNotifier {
   /// Live microphone level (0..1) while a voice note is recording, for the
   /// frequency bar meter in the chat UI.
   final Future<double> Function()? voiceLevel;
+
+  /// Called for a newly arrived message from someone else, so the app can post
+  /// a WhatsApp-style conversation notification even without FCM.
+  final void Function(String sender, String body)? onIncomingMessage;
 
   Future<double> currentVoiceLevel() async {
     try {
@@ -246,9 +251,11 @@ class ChatController extends ChangeNotifier {
 
   static const _storeKey = 'chat.threads.v1';
   static const _themeKey = 'chat.themes.v1';
+  static const _backgroundKey = 'chat.backgrounds.v1';
 
   final Map<String, ChatThread> threads = {};
   final Map<String, String> themeOf = {};
+  final Map<String, ChatBackground> backgroundOf = {};
   bool _loading = false;
   Timer? _ticker;
 
@@ -300,11 +307,49 @@ class ChatController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  // ------------------------------------------------------------- wallpaper
+
+  /// v99: the wallpaper for one conversation, defaulting to the dark doodle
+  /// pattern. Stored separately from the bubble themes so either can change
+  /// without touching the other.
+  ChatBackground backgroundFor(String threadKey) =>
+      backgroundOf[threadKey] ?? kDefaultChatBackground;
+
+  void setBackground(String threadKey, ChatBackground background) {
+    backgroundOf[threadKey] = background;
+    unawaited(_persistBackgrounds());
+    notifyListeners();
+  }
+
+  Future<void> _loadBackgrounds() async {
+    try {
+      final raw = await store.read(_backgroundKey);
+      if (raw == null) return;
+      final j = jsonDecode(raw);
+      if (j is Map<String, dynamic>) {
+        for (final e in j.entries) {
+          if (e.value is Map<String, dynamic>) {
+            backgroundOf[e.key] = ChatBackground.fromJson(e.value as Map<String, dynamic>);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistBackgrounds() async {
+    try {
+      await store.write(_backgroundKey, jsonEncode({
+            for (final e in backgroundOf.entries) e.key: e.value.toJson(),
+          }));
+    } catch (_) {}
+  }
+
   // ------------------------------------------------------------- lifecycle
 
   Future<void> start() async {
     await _loadLocal();
     await _loadThemes();
+    await _loadBackgrounds();
     await _syncContactThreads();
     _ticker?.cancel();
     // The chat refreshes while the app lives. 15 s is messenger-gentle on
@@ -402,10 +447,75 @@ class ChatController extends ChangeNotifier {
     } catch (_) {
       // No cached contacts: the chat list simply waits for the first sync.
     }
+    // Any thread for a saved contact uses the saved name, never a raw number.
+    for (final t in threads.values) {
+      if (t.phone.isEmpty) continue;
+      final name = names[t.phone] ?? names[normalizePhone(t.phone) ?? ''];
+      if (name != null) t.title = name;
+    }
     // The server refresh may also have added contact threads; index their
     // phone hashes the same way (server threads know their peer only by id,
     // so the hash index comes from the local cache alone).
+    _dedupeThreadsByPhone();
     notifyListeners();
+  }
+
+  /// One person = one thread, even if the contact id changed after a
+  /// re-registration or the server listed a thread under a different id.
+  /// Merges any duplicates that share a normalised phone number so a saved
+  /// contact never shows up twice (once by name, once as a raw phone number).
+  void _dedupeThreadsByPhone() {
+    final byPhone = <String, ChatThread>{};
+    for (final t in List<ChatThread>.from(threads.values)) {
+      if (t.phone.isEmpty) continue;
+      final key = normalizePhone(t.phone) ?? t.phone.replaceAll(RegExp(r'[\s\-().]'), '');
+      final other = byPhone[key];
+      if (other == null) {
+        byPhone[key] = t;
+        _phoneHashThread[phoneHash(key)] = t;
+        continue;
+      }
+      // Prefer an accepted contact thread over a nearby-only one, then the one
+      // that has a server contact id.
+      ChatThread keep = other;
+      ChatThread drop = t;
+      if (t.nearbyOnly && !other.nearbyOnly) { keep = other; drop = t; }
+      else if (other.nearbyOnly && !t.nearbyOnly) { keep = t; drop = other; }
+      else if ((other.contactId ?? '').isEmpty && (t.contactId ?? '').isNotEmpty) { keep = t; drop = other; }
+      final phoneLike = RegExp(r'^\+?\d[\d\s\-().]{6,}$');
+      if (phoneLike.hasMatch(keep.title) && !phoneLike.hasMatch(drop.title) && drop.title.isNotEmpty) {
+        keep.title = drop.title;
+      }
+      if ((keep.contactId ?? '').isEmpty && (drop.contactId ?? '').isNotEmpty) keep.contactId = drop.contactId;
+      if (keep.badge.isEmpty) keep.badge = drop.badge;
+      keep.unread += drop.unread;
+      for (final m in drop.messages) {
+        if (!keep.messages.any((x) => x.id == m.id)) keep.messages.add(m);
+      }
+      threads.remove(drop.key);
+      byPhone[key] = keep;
+      _phoneHashThread[phoneHash(key)] = keep;
+    }
+  }
+
+  Future<Map<String, String>> _contactIdPhones() async {
+    try {
+      final raw = await store.read(_contactsCacheKey);
+      if (raw == null) return const {};
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const {};
+      final out = <String, String>{};
+      for (final c in decoded) {
+        if (c is! Map<String, dynamic>) continue;
+        final id = '${c['id'] ?? ''}';
+        if (id.isEmpty) continue;
+        final phone = normalizePhone('${c['phone'] ?? ''}');
+        if (phone != null) out[id] = phone;
+      }
+      return out;
+    } catch (_) {
+      return const {};
+    }
   }
 
   final Map<String, ChatThread> _phoneHashThread = {};
@@ -765,12 +875,13 @@ class ChatController extends ChangeNotifier {
       try {
         final serverThreads = await api.chatThreads();
         final savedNames = serverThreads.isEmpty ? const <String, String>{} : await _peopleNames();
+        final idPhones = serverThreads.isEmpty ? const <String, String>{} : await _contactIdPhones();
         final uuidLike = RegExp(r'^[0-9a-f-]{36}$', caseSensitive: false);
         final phoneLike = RegExp(r'^\+?\d[\d\s\-().]{6,}$');
         String labelFor(String contactId, Object? peerName) {
           final clean = (peerName?.toString() ?? '').trim();
           if (clean.isNotEmpty && !uuidLike.hasMatch(clean) && !phoneLike.hasMatch(clean)) return clean;
-          final phone = threads[contactId]?.phone;
+          final phone = threads[contactId]?.phone ?? idPhones[contactId];
           if (phone != null && savedNames[phone] != null) return savedNames[phone]!;
           return 'Contact';
         }
@@ -778,12 +889,17 @@ class ChatController extends ChangeNotifier {
           final contactId = '${st['contactId'] ?? ''}';
           if (contactId.isEmpty) continue;
           final title = labelFor(contactId, st['peerName']);
+          final phone = idPhones[contactId] ?? '';
           final t = threads.putIfAbsent(
             contactId,
-            () => ChatThread(key: contactId, title: title, contactId: contactId),
+            () => ChatThread(key: contactId, title: title, contactId: contactId, phone: phone),
           );
-          if (t.title.isEmpty || t.title == contactId || uuidLike.hasMatch(t.title)) t.title = title;
+          if (t.phone.isEmpty && phone.isNotEmpty) t.phone = phone;
+          final saved = t.phone.isNotEmpty ? savedNames[t.phone] : null;
+          if (saved != null) t.title = saved;
+          else if (t.title.isEmpty || t.title == contactId || uuidLike.hasMatch(t.title)) t.title = title;
         }
+        _dedupeThreadsByPhone();
         // A contact who just accepted appears even offline-cached threads refresh later.
       } catch (_) {}
 
@@ -894,6 +1010,9 @@ class ChatController extends ChangeNotifier {
             at: DateTime.fromMillisecondsSinceEpoch(atMs),
             mine: mine,
           );
+      if (!mine && !existing.containsKey(id) && body.trim().isNotEmpty && j['deletedAt'] == null) {
+        onIncomingMessage?.call(t.title, body.trim());
+      }
       // The server is the truth for delivered ticks on my own messages.
       if (mine && (j['deliveredAt'] as num?) != null) m.delivered = true;
       if (mine && (j['readAt'] as num?) != null) {

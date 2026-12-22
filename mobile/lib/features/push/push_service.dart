@@ -15,6 +15,10 @@ import 'firebase_config.dart';
 
 final _local = FlutterLocalNotificationsPlugin();
 
+/// Set by the app shell so tapping a WhatsApp-style chat notification opens
+/// the conversation directly.
+void Function(String? payload)? onNotificationTap;
+
 /// Every contact-facing notification vibrates in the same alarm rhythm, with the app
 /// open or closed: SOS and duress, but also "Ada started sharing her location" - a
 /// push Vic can miss silently while the phone is in a pocket. The channel plays at
@@ -201,9 +205,10 @@ Future<void> _ensureLocal() async {
   if (_localReady) return;
   _localReady = true;
   try {
-    await _local.initialize(const InitializationSettings(
-      android: AndroidInitializationSettings('@drawable/ic_stat_sentri'),
-      iOS: DarwinInitializationSettings(),
+    await _local.initialize(InitializationSettings(
+      android: const AndroidInitializationSettings('@drawable/ic_stat_sentri'),
+      iOS: const DarwinInitializationSettings(),
+      onDidReceiveNotificationResponse: (r) => onNotificationTap?.call(r.payload),
     ));
   } catch (_) {
     // Nothing about this may break scheduling; the plugin can still be usable.
@@ -592,35 +597,46 @@ NotificationDetails _shareStartDetails() {
 Future<void> showOfflineChatNote(String from, String body, {bool emergency = false}) async {
   final text = body.trim();
   if (text.isEmpty) return;
+  final sender = from.isEmpty ? 'Sentri' : from;
+  // WhatsApp-style: ONE conversation notification per sender, updated on each
+  // new message instead of creating a separate notification for every text.
+  final id = ('sentri.chat.$sender').hashCode & 0x7fffffff;
+  final style = MessagingStyleInformation(
+    Person(name: 'You'),
+    messages: [Message(text, DateTime.now(), Person(name: sender))],
+    conversationTitle: sender,
+    groupConversation: false,
+  );
   try {
+    await _ensureLocal();
     await _local.show(
-      ('offline.${from.isEmpty ? 'broadcast' : from}.$text').hashCode & 0x7fffffff,
-      from.isEmpty ? 'Sentri' : from,
+      id,
+      sender,
       text,
-      emergency
-          ? NotificationDetails(
-              android: AndroidNotificationDetails(
-                'sentri_offline_chat',
-                'Offline messages',
-                channelDescription: 'Messages that arrived over Bluetooth or Wi-Fi Direct while the app was not open.',
-                importance: Importance.max,
-                priority: Priority.max,
-                enableVibration: true,
-                vibrationPattern: _alarmPattern,
-              ),
-              iOS: const DarwinNotificationDetails(interruptionLevel: InterruptionLevel.critical),
-            )
-          : NotificationDetails(
-              android: AndroidNotificationDetails(
-                _offlineChatChannel.id,
-                _offlineChatChannel.name,
-                channelDescription: _offlineChatChannel.description,
-                importance: Importance.high,
-                priority: Priority.high,
-                enableVibration: true,
-              ),
-              iOS: const DarwinNotificationDetails(interruptionLevel: InterruptionLevel.active),
-            ),
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          emergency ? 'sentri_offline_chat' : _offlineChatChannel.id,
+          emergency ? 'Offline messages' : _offlineChatChannel.name,
+          channelDescription: _offlineChatChannel.description,
+          importance: emergency ? Importance.max : Importance.high,
+          priority: emergency ? Priority.max : Priority.high,
+          enableVibration: true,
+          vibrationPattern: emergency ? _alarmPattern : null,
+          category: AndroidNotificationCategory.message,
+          style: AndroidNotificationStyle.messaging,
+          styleInformation: style,
+          groupKey: 'sentri_chats',
+          setAsGroupSummary: false,
+          channelShowBadge: true,
+          autoCancel: true,
+          visibility: NotificationVisibility.public,
+        ),
+        iOS: DarwinNotificationDetails(
+          interruptionLevel: emergency ? InterruptionLevel.critical : InterruptionLevel.active,
+          categoryIdentifier: 'sentri_chat',
+        ),
+      ),
+      payload: sender,
     );
   } catch (_) {
     // A notification must never break the chat.

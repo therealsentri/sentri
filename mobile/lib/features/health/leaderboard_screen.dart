@@ -10,6 +10,7 @@ import '../../core/net/api.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/avatar_icons.dart';
 import '../../core/widgets/flat.dart';
+import '../../core/widgets/pill_nav.dart';
 import 'awards.dart';
 import 'exercise_controller.dart';
 
@@ -29,6 +30,7 @@ class LeaderboardScreen extends StatefulWidget {
     this.onOpenMap,
     this.onOpenChats,
     this.onOpenShop,
+    this.onOpenTab,
   });
   final SentriApi api;
   final I18n i18n;
@@ -38,6 +40,7 @@ class LeaderboardScreen extends StatefulWidget {
   final VoidCallback? onOpenMap;
   final VoidCallback? onOpenChats;
   final VoidCallback? onOpenShop;
+  final ValueChanged<int>? onOpenTab;
 
   @override
   State<LeaderboardScreen> createState() => _LeaderboardScreenState();
@@ -274,9 +277,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
             left: 0, right: 0, bottom: 0,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               _badgesCard(context, earned),
-              const SizedBox(height: 10),
-              _bottomPill(context),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
+              SentriPillNav(
+                labels: const ['Home', 'Map', 'Health', 'Police'],
+                icons: const [Icons.home_outlined, Icons.map_outlined, Icons.monitor_heart_outlined, Icons.local_police_outlined],
+                selected: const [Icons.home, Icons.map, Icons.monitor_heart, Icons.local_police],
+                index: 2,
+                onTap: (i) => widget.onOpenTab?.call(i),
+              ),
             ]),
           ),
         ]),
@@ -419,43 +427,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
             );
           },
         )),
-      ]),
-    );
-  }
-
-  Widget _bottomPill(BuildContext context) {
-    final items = [
-      ('Map', Icons.place_outlined, widget.onOpenMap),
-      ('Leaderboard', Icons.bar_chart_rounded, null),
-      ('Chats', Icons.chat_bubble_outline, widget.onOpenChats),
-      ('Shop', Icons.storefront_outlined, widget.onOpenShop),
-    ];
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 14),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 16)],
-      ),
-      child: Row(children: [
-        for (final item in items)
-          Expanded(child: GestureDetector(
-            onTap: item.$3,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              decoration: BoxDecoration(
-                color: item.$2 == Icons.bar_chart_rounded ? const Color(0xFFEFEFF4) : Colors.transparent,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(item.$2, size: 19, color: item.$2 == Icons.bar_chart_rounded ? const Color(0xFF17181C) : const Color(0xFF9A9AA6)),
-                const SizedBox(height: 3),
-                Text(item.$1, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700,
-                    color: item.$2 == Icons.bar_chart_rounded ? const Color(0xFF17181C) : const Color(0xFF9A9AA6))),
-              ]),
-            ),
-          )),
       ]),
     );
   }

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/contact_names.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/emergency.dart';
 import '../../core/profile.dart';
@@ -17,7 +18,9 @@ import '../support/support_screen.dart';
 import '../billing/premium_state.dart';
 import '../chat/chat_controller.dart';
 import '../billing/upgrade_screen.dart';
+import '../health/awards.dart';
 import '../health/exercise_controller.dart';
+import '../health/leaderboard_screen.dart';
 import '../inbox/inbox_controller.dart';
 import '../location/location.dart';
 import '../police/police_directory.dart';
@@ -72,7 +75,7 @@ Future<void> _openPremiumScreen(BuildContext context, SentriApi api, Widget Func
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.sos, required this.settings, required this.i18n, required this.bridge, required this.api, required this.inbox, required this.share, required this.checkin, required this.police, required this.people, required this.profile, required this.exercise, required this.location, this.offline, this.chat});
+  const HomeScreen({super.key, required this.sos, required this.settings, required this.i18n, required this.bridge, required this.api, required this.inbox, required this.share, required this.checkin, required this.police, required this.people, required this.profile, required this.exercise, required this.location, this.offline, this.chat, this.awards, this.contactNames, this.onOpenTab});
   final SentriApi api;
   final InboxController inbox;
   final ShareController share;
@@ -94,6 +97,11 @@ class HomeScreen extends StatefulWidget {
 
   /// Names and drawn characters for the emergency contacts.
   final ContactPeople people;
+
+  /// v99: the leaderboard is reachable straight from the Home top bar.
+  final AwardStore? awards;
+  final ContactNames? contactNames;
+  final ValueChanged<int>? onOpenTab;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -216,6 +224,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     onLanguage: (c) async {
                       await widget.i18n.setLanguage(c);
                       await s.update(language: c);
+                    },
+                    onLeaderboard: widget.awards == null ? null : () {
+                      Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => LeaderboardScreen(
+                          api: widget.api, i18n: widget.i18n,
+                          exercise: widget.exercise, awards: widget.awards!,
+                          contactNames: widget.contactNames,
+                          onOpenTab: widget.onOpenTab,
+                        ),
+                      ));
                     },
                   ),
                   // The person's own face and name greet them, like the flat reference:

@@ -11,6 +11,7 @@ import 'core/updater.dart';
 import 'core/theme.dart';
 import 'core/widgets/brand.dart'; // SplashView lives here
 import 'core/widgets/flat.dart';
+import 'core/widgets/pill_nav.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'features/home/home_screen.dart';
@@ -22,6 +23,7 @@ import 'features/police/police_directory.dart';
 import 'features/police/police_screen.dart';
 import 'features/health/health_screen.dart';
 import 'features/chat/chat_screens.dart';
+import 'features/push/push_service.dart' as push;
 import 'features/onboarding/onboarding_controller.dart';
 import 'features/onboarding/onboarding_screens.dart';
 import 'features/sos/sos_controller.dart';
@@ -204,6 +206,14 @@ class _TabsState extends State<_Tabs> {
   @override
   void initState() {
     super.initState();
+    // Tapping a WhatsApp-style chat notification opens the conversation list.
+    push.onNotificationTap = (payload) {
+      if (!mounted) return;
+      setState(() => _tab = 0);
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ChatHomeScreen(chat: widget.services.chat, i18n: widget.services.i18n),
+      ));
+    };
     // The same parsed directory backs the Police tab and aims the map's directions at the closest
     // command's post. Loading it once here keeps both users on one parse.
     _directoryFuture = rootBundle.loadString('assets/directory/police_directory.json').then((raw) => PoliceDirectory.parse(raw)).catchError((_) => PoliceDirectory(const []));
@@ -221,7 +231,7 @@ class _TabsState extends State<_Tabs> {
     final buildBody = (BuildContext context, Widget? _) => IndexedStack(
       index: _tab,
       children: [
-        HomeScreen(sos: s.sos, settings: s.settings, i18n: s.i18n, bridge: s.bridge, api: s.api, inbox: s.inbox, share: s.share, checkin: s.checkin, police: s.police, people: s.people, profile: s.profile, exercise: s.exercise, location: s.location, offline: s.offline, chat: s.chat),
+        HomeScreen(sos: s.sos, settings: s.settings, i18n: s.i18n, bridge: s.bridge, api: s.api, inbox: s.inbox, share: s.share, checkin: s.checkin, police: s.police, people: s.people, profile: s.profile, exercise: s.exercise, awards: s.awards, contactNames: ContactNames(s.store, s.api), location: s.location, offline: s.offline, chat: s.chat, onOpenTab: (i) { if (mounted) setState(() => _tab = i); }),
         MapScreen(key: _mapKey, location: s.location, api: s.api, i18n: s.i18n, placeLookup: const DevicePlaceLookup(), onPlace: (p) => _state = p?.state, police: _directoryFuture, settings: s.settings, share: s.share, contactNames: ContactNames(s.store, s.api)),
         // Free users never mount the premium Health screen: its water alarms
         // and network calls stay behind the paywall.
@@ -234,6 +244,10 @@ class _TabsState extends State<_Tabs> {
                 checkin: s.checkin,
                 api: s.api,
                 contactNames: ContactNames(s.store, s.api),
+                onOpenTab: (i) {
+                  if (mounted) setState(() => _tab = i);
+                  if (mounted) Navigator.of(context).maybePop();
+                },
                 onOpenMap: () {
                   if (mounted) setState(() => _tab = 1);
                   if (mounted) Navigator.of(context).maybePop();
@@ -259,7 +273,7 @@ class _TabsState extends State<_Tabs> {
     );
     return Scaffold(
       body: ListenableBuilder(listenable: PremiumState.instance, builder: buildBody),
-      bottomNavigationBar: _PillNav(
+      bottomNavigationBar: SentriPillNav(
         labels: [t('tabs.home'), t('tabs.map'), t('tabs.health'), t('tabs.police')],
         icons: const [Icons.home_outlined, Icons.map_outlined, Icons.monitor_heart_outlined, Icons.local_police_outlined],
         selected: const [Icons.home, Icons.map, Icons.monitor_heart, Icons.local_police],
@@ -275,66 +289,6 @@ class _TabsState extends State<_Tabs> {
           // a purchase finished elsewhere still unlocks the tab without a push.
           unawaited(PremiumState.refresh());
         },
-      ),
-    );
-  }
-}
-
-/// The floating flat pill tab bar: one solid rounded panel, the chosen tab filled with
-/// the mode's ink chip (near-black on light, white on dark). No translucency, no blur,
-/// no heavy NavigationBar block.
-class _PillNav extends StatelessWidget {
-  const _PillNav({required this.labels, required this.icons, required this.selected, required this.index, required this.onTap});
-  final List<String> labels;
-  final List<IconData> icons;
-  final List<IconData> selected;
-  final int index;
-  final ValueChanged<int> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final bar = dark ? const Color(0xFF17181D) : Colors.white;
-    final chip = dark ? Colors.white : SentriColors.inkDark;
-    final chipInk = dark ? SentriColors.inkDark : Colors.white;
-    final idle = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
-        child: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: bar,
-            borderRadius: BorderRadius.circular(999),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.4 : 0.08), blurRadius: 16, offset: const Offset(0, 6))],
-          ),
-          child: Row(
-            children: [
-              for (var i = 0; i < labels.length; i++)
-                Expanded(
-                  // The excited tap from the reference reel: the chosen icon
-                  // hops and wiggles happily, then settles into its chip.
-                  child: TapBounce(
-                    onTap: () => onTap(i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: i == index ? chip : Colors.transparent,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(i == index ? selected[i] : icons[i], size: 21, color: i == index ? chipInk : idle),
-                        const SizedBox(height: 2),
-                        Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500, color: i == index ? chipInk : idle)),
-                      ]),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }

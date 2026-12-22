@@ -107,9 +107,8 @@ class AppServices {
   /// True while the app waits for a sleeping server to wake up.
   final ValueListenable<bool> waking;
 
-  /// v81: real device-to-device messaging with no internet (Bluetooth /
-  /// Wi-Fi Direct). Emergency alerts, queued messages and acknowledgements
-  /// all flow through here when the data network is down.
+  /// The offline message outbox. With no active transports it holds messages
+  /// locally and never claims delivery; offline SOS uses carrier SMS instead.
   final OfflineMesh offline;
 
   /// v92f: encrypted cloud backup of phone-only preferences and history.
@@ -138,6 +137,7 @@ class AppServices {
     voiceStart: () => bridge.startVoiceNote(),
     voiceStop: () => bridge.stopVoiceNote(),
     voiceLevel: () => bridge.voiceNoteLevel(),
+    onIncomingMessage: (sender, body) => unawaited(showOfflineChatNote(sender, body)),
   );
 
   static Future<AppServices> create() async {
@@ -168,10 +168,9 @@ class AppServices {
     final battery = BatteryPlusSource();
 
     // v90p: the Bluetooth/Wi-Fi/Meshtastic rails are GONE - the owner removed
-    // them. What remains is what actually delivers without mobile data: the
-    // server post office (store-and-forward push) and plain SMS. The mesh
-    // object stays only as the emergency outbox that holds an alert until a
-    // rail can take it.
+    // them. With zero active transports the mesh object is only a local outbox;
+    // what actually leaves an offline phone is plain carrier SMS plus the
+    // server's store-and-forward push as soon as data returns.
     final offline = OfflineMesh(
       store: OfflineMessageStore(store),
       deviceName: 'Sentri ${session.userId == null ? 'phone' : session.userId!.substring(0, 4)}',
@@ -203,8 +202,13 @@ class AppServices {
       pending: store,
       dataSaver: () => settings.dataSaver,
       contacts: contacts,
-      // v81: the same alert is also offered to nearby phones over Bluetooth /
-      // Wi-Fi Direct. Nothing is claimed unless a device actually accepts it.
+      // Offline emergency: real carrier SMS to each saved contact (works with
+      // no mobile data when there is signal), plus an ongoing local siren after
+      // the cancel window. The outbox callback only queues locally: there are
+      // no mesh transports, so nothing is claimed as handed to nearby phones.
+      sms: (phone, body) => bridge.sendEmergencySms(phone, body),
+      onSirenStart: () => bridge.startLocalSiren(),
+      onSirenStop: () => bridge.stopLocalSiren(),
       onOfflineAlert: (body) async {
         await offline.send(body, kind: 'sos');
       },
@@ -321,8 +325,7 @@ class AppServices {
       if (last != null && now.difference(last) < const Duration(seconds: 2)) return;
       lastConnectivityAction = now;
       sos.networkRestored();
-      // v81: a returning connection is a chance to deliver anything that was
-      // waiting on the offline mesh.
+      // Retry anything still sitting in the local outbox.
       unawaited(offline.retryPending());
       unawaited(userBackup.sync());
       final a = api;

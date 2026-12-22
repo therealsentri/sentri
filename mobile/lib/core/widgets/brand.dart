@@ -121,11 +121,12 @@ class SentriBackground extends StatelessWidget {
 
 /// Logo top-left, round translate button top-right. Tapping it opens the language sheet.
 class SentriTopBar extends StatelessWidget {
-  const SentriTopBar({super.key, required this.i18n, required this.onLanguage, this.onLogoTap, this.compact = false, this.countryIso});
+  const SentriTopBar({super.key, required this.i18n, required this.onLanguage, this.onLogoTap, this.onLeaderboard, this.compact = false, this.countryIso});
   final bool compact;
   final I18n i18n;
   final Future<void> Function(String code) onLanguage;
   final VoidCallback? onLogoTap;
+  final VoidCallback? onLeaderboard;
 
   /// The person's country (v41): the language sheet then offers the languages
   /// of that region instead of every language the app ships. Null keeps the
@@ -156,8 +157,26 @@ class SentriTopBar extends StatelessWidget {
             ),
           ),
           Row(mainAxisSize: MainAxisSize.min, children: [
-          const ThemeButton(),
-          SizedBox(width: compact ? 8 : 10),
+          const SizedBox(width: 6),
+          if (onLeaderboard != null) ...[
+            Semantics(
+              button: true,
+              label: i18n.t('leaderboard.title'),
+              child: Material(
+                color: Brand.disc(context),
+                shape: CircleBorder(side: BorderSide(color: (dark ? Colors.white : Colors.black).withValues(alpha: dark ? 0.25 : 0.12))),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onLeaderboard,
+                  child: SizedBox(width: compact ? 34 : 36, height: compact ? 34 : 36,
+                      child: Icon(Icons.emoji_events_outlined, color: dark ? Colors.white : Colors.black, size: compact ? 17 : 19)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          ThemeButton(size: compact ? 34 : 36, iconSize: compact ? 17 : 19),
+          SizedBox(width: compact ? 6 : 8),
           Semantics(
             button: true,
             label: i18n.t('lang.title'),
@@ -169,7 +188,7 @@ class SentriTopBar extends StatelessWidget {
                 onTap: () => unawaited(showLanguageSheet(context, i18n, onLanguage, countryIso: countryIso)),
                 // On the quiet disc the icon always takes the ink colour of its mode,
                 // so the language switcher stays easy to find in light and dark.
-                child: SizedBox(width: compact ? 38 : 46, height: compact ? 38 : 46, child: Icon(Icons.translate, color: dark ? Colors.white : Colors.black, size: compact ? 20 : 24)),
+                child: SizedBox(width: compact ? 34 : 36, height: compact ? 34 : 36, child: Icon(Icons.translate, color: dark ? Colors.white : Colors.black, size: compact ? 17 : 19)),
               ),
             ),
           ),
@@ -223,7 +242,9 @@ Future<void> showLanguageSheet(BuildContext context, I18n i18n, Future<void> Fun
 
 /// One tap flips light and dark, right beside the language button on every screen that has the top bar.
 class ThemeButton extends StatelessWidget {
-  const ThemeButton({super.key});
+  const ThemeButton({super.key, this.size = 34, this.iconSize = 17});
+  final double size;
+  final double iconSize;
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -236,7 +257,7 @@ class ThemeButton extends StatelessWidget {
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: () => unawaited(ThemeChoice.set(dark ? ThemeMode.light : ThemeMode.dark)),
-          child: SizedBox(width: 38, height: 38, child: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 20, color: dark ? Colors.white : Colors.black)),
+          child: SizedBox(width: size, height: size, child: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: iconSize, color: dark ? Colors.white : Colors.black)),
         ),
       ),
     );
