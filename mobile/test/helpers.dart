@@ -261,6 +261,22 @@ class FakeApi implements SentriApi {
     return const SignInResult(userId: 'u', isNew: true);
   }
 
+  int returningCalls = 0;
+  @override
+  Future<SignInResult> loginReturning({
+    required String phone,
+    required String emergencyCode,
+    required String platform,
+    required String publicKey,
+    required String boxPublicKey,
+    required String locale,
+  }) async {
+    returningCalls++;
+    _check();
+    if (rateLimited) throw ApiHttpError(429, 'rate_limited');
+    return const SignInResult(userId: 'u', isNew: false);
+  }
+
   @override
   Future<void> saveContacts(List<({String phone, String locale})> contacts) async {
     if (saveContactsError != null) throw saveContactsError!;
@@ -443,4 +459,7 @@ class FakeBridge implements NativeBridge {
 
   @override
   Future<String?> stopVoiceNote() async => null;
+
+  @override
+  Future<double> voiceNoteLevel() async => 0;
 }
