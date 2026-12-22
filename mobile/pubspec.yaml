@@ -1,7 +1,7 @@
 name: sentri
 description: Sentri - one hidden action sends your live location to people you trust.
 publish_to: none
-version: 0.1.0+912  # v97: reference-match leaderboard carousel + live voice recording frequency bars. +912 = phone shows build 912
+version: 0.1.0+913  # v98: exact reference leaderboard (light pastel carousel order/pills/badges) + live voice meter. +913 = phone shows build 913
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

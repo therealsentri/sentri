@@ -7,17 +7,17 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/contact_names.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/net/api.dart';
+import '../../core/theme.dart';
 import '../../core/widgets/avatar_icons.dart';
 import '../../core/widgets/flat.dart';
-import '../../core/widgets/glass.dart';
 import 'awards.dart';
 import 'exercise_controller.dart';
 
-/// The playful friends' leaderboard from the reference reel: a spring horizontal
-/// carousel of pastel rank bars with the chosen guardian characters popping over
-/// the top, a pinned Badges card, a floating pill tab bar, and real server data.
-/// Every name, rank, step count and distance comes from the server (with the
-/// phone's saved contact names taking priority); nothing is invented.
+/// The playful friends' leaderboard from the reference reel: a light, near-white
+/// screen with a spring horizontal carousel of pastel rank bars, guardian
+/// avatars popping over each bar, a pinned Badges card and a floating pill tab
+/// bar. Every name, rank, step count and distance comes from the server (with
+/// the phone's saved contact names taking priority); nothing is invented.
 class LeaderboardScreen extends StatefulWidget {
   const LeaderboardScreen({
     super.key,
@@ -49,16 +49,26 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
   bool _loading = true;
   double _scroll = 0;
   late final AnimationController _rise = AnimationController(vsync: this, duration: const Duration(milliseconds: 950));
-  late final PageController _page = PageController(viewportFraction: 0.30);
+  late final PageController _page = PageController(viewportFraction: 0.29);
 
+  // Pastel bar colours and their darker ink tint, in rank order (#1, #2, ...).
   static const _pastels = <Color>[
-    Color(0xFFF9A8D4), // pink
-    Color(0xFFC6F16E), // lime
+    Color(0xFFC6F16E), // lime (#1 winner)
     Color(0xFFFDBA74), // peach
     Color(0xFF86EFAC), // mint
+    Color(0xFFF9A8D4), // pink
     Color(0xFFC4B5FD), // lavender
     Color(0xFF7DD3FC), // sky
     Color(0xFFFCD34D), // amber
+  ];
+  static const _inks = <Color>[
+    Color(0xFF6E8E1E), // olive on lime
+    Color(0xFFD97A36), // orange on peach
+    Color(0xFF2E9B62), // green on mint
+    Color(0xFFC85A8B), // berry on pink
+    Color(0xFF7C63C9), // violet on lavender
+    Color(0xFF2D88B8), // blue on sky
+    Color(0xFFB58A10), // gold on amber
   ];
 
   @override
@@ -94,8 +104,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
     if (!mounted) return;
     setState(() { _rows = rows; _loading = false; });
     if (!Flat.still(context)) unawaited(_rise.forward(from: 0));
-    // Reel behaviour: land on the "You" bar after the spring entrance.
-    final me = rows.indexWhere((r) => r['me'] == true);
+    // Reel behavior: carousel runs from the lowest place on the left to #1 on
+    // the right, and lands centered on "You".
+    final reel = rows.reversed.toList();
+    final me = reel.indexWhere((r) => r['me'] == true);
     if (me >= 0 && _page.hasClients) {
       unawaited(_page.animateToPage(me, duration: const Duration(milliseconds: 650), curve: Curves.easeOutCubic));
     }
@@ -106,18 +118,19 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
   int _rankOf(Map<String, dynamic> r, int index) => (r['rank'] as num?)?.toInt() ?? index + 1;
   double _kmOf(Map<String, dynamic> r) => ((r[_nameKey] as num?) ?? 0).toDouble();
   Color _pastel(int place) => _pastels[(math.max(1, place) - 1) % _pastels.length];
+  Color _ink(int place) => _inks[(math.max(1, place) - 1) % _inks.length];
 
   @override
   Widget build(BuildContext context) {
     final t = widget.i18n.t;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final still = Flat.still(context);
+    // The reference is a light, near-white screen regardless of the phone's
+    // global dark setting, so pastel bars and black type match exactly.
+    final reel = _rows.reversed.toList();
     final meIndex = _rows.indexWhere((r) => r['me'] == true);
-    // Server owns competition ranking (ties share a place); fall back to position only with an old backend.
     final rank = meIndex < 0 ? 0 : _rankOf(_rows[meIndex], meIndex);
     final earned = widget.awards.awards.map((a) => a.kind).toSet();
     final maxKm = _rows.fold<double>(1, (a, x) => math.max(a, _kmOf(x)));
-    // Gap to the person directly ahead, exactly like the reel's subtitle.
     final ahead = meIndex > 0 ? _rows[meIndex - 1] : null;
     final gap = ahead == null || meIndex < 0 ? 0.0 : math.max(0.0, _kmOf(ahead) - _kmOf(_rows[meIndex]));
     final subtitle = rank == 0
@@ -125,200 +138,191 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
         : ahead == null
             ? "You're #$rank on the board"
             : "You're #$rank · ${gap.toStringAsFixed(1)} ${t('leaderboard.km')} behind ${ahead['name'] ?? 'Contact'}";
-
     final headerFade = (1.0 - (_scroll / 140.0).clamp(0.0, 0.45).toDouble()).toDouble();
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: GlassBackdrop(
-        child: SafeArea(
-          child: Stack(children: [
-            RefreshIndicator(
-              onRefresh: _load,
-              child: NotificationListener<ScrollNotification>(
-                onNotification: (n) {
-                  if (n.metrics.axis == Axis.vertical && (n.metrics.pixels - _scroll).abs() > 2 && mounted) {
-                    setState(() => _scroll = n.metrics.pixels);
-                  }
-                  return false;
-                },
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics(decelerationRate: ScrollDecelerationRate.fast)),
-                  padding: const EdgeInsets.fromLTRB(0, 6, 0, 228),
-                  children: [
-                    // Header: one title, round bar-chart action, dynamic rank subtitle.
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 18, 0),
+    return Theme(
+      data: sentriTheme(Brightness.light),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFAFAFC),
+        body: Stack(children: [
+          RefreshIndicator(
+            onRefresh: _load,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n.metrics.axis == Axis.vertical && (n.metrics.pixels - _scroll).abs() > 2 && mounted) {
+                  setState(() => _scroll = n.metrics.pixels);
+                }
+                return false;
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics(decelerationRate: ScrollDecelerationRate.fast)),
+                padding: const EdgeInsets.fromLTRB(0, 8, 0, 226),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 18, 0),
+                    child: Row(children: [
+                      Expanded(child: Opacity(opacity: headerFade, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(t('leaderboard.title'), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.1, color: Color(0xFF111114))),
+                        const SizedBox(height: 6),
+                        Text(subtitle, style: const TextStyle(fontSize: 14, height: 1.35, color: Color(0xFF8A8A96))),
+                      ]))),
+                      const SizedBox(width: 10),
+                      Material(
+                        color: const Color(0xFFF1F1F5),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _pickPeriod,
+                          child: const SizedBox(width: 40, height: 40, child: Icon(Icons.bar_chart_rounded, size: 20, color: Color(0xFF2B2B35))),
+                        ),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 18),
+                  // Week / Month / Year segmented pill (white selected capsule).
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(color: const Color(0xFFEFEFF4), borderRadius: BorderRadius.circular(26)),
                       child: Row(children: [
-                        Expanded(child: Opacity(opacity: headerFade, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(t('leaderboard.title'), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.1)),
-                          const SizedBox(height: 6),
-                          Text(subtitle, style: TextStyle(fontSize: 14, height: 1.35, color: Flat.muted(context))),
-                        ]))),
-                        const SizedBox(width: 10),
-                        Material(
-                          color: dark ? const Color(0xFF242530) : const Color(0xFFF0F0F5),
-                          shape: CircleBorder(side: BorderSide(color: Flat.hairline(context))),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: _pickPeriod,
-                            child: const SizedBox(width: 40, height: 40, child: Icon(Icons.bar_chart_rounded, size: 20)),
-                          ),
-                        ),
-                      ]),
-                    ),
-                    const SizedBox(height: 18),
-                    // Week / Month / Year segmented pill with checkmark on the selected one.
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: dark ? const Color(0xFF20212A) : const Color(0xFFECECF2),
-                          borderRadius: BorderRadius.circular(26),
-                        ),
-                        child: Row(children: [
-                          for (final p in ['week', 'month', 'year'])
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () { if (_period == p) return; setState(() { _period = p; _loading = true; }); unawaited(_load()); },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 220),
-                                  curve: Curves.easeOutCubic,
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  decoration: BoxDecoration(
-                                    color: _period == p ? (dark ? Colors.white : Colors.white) : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(22),
+                        for (final p in ['week', 'month', 'year'])
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () { if (_period == p) return; setState(() { _period = p; _loading = true; }); unawaited(_load()); },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOutCubic,
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: _period == p ? Colors.white : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(22),
+                                  boxShadow: _period == p ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8)] : null,
+                                ),
+                                child: Text(
+                                  p[0].toUpperCase() + p.substring(1),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _period == p ? const Color(0xFF17181C) : const Color(0xFF9A9AA6),
                                   ),
-                                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                    if (_period == p) ...[
-                                      Icon(Icons.check, size: 15, color: dark ? const Color(0xFF17181C) : const Color(0xFF0E08A3)),
-                                      const SizedBox(width: 4),
-                                    ],
-                                    Text(p[0].toUpperCase() + p.substring(1),
-                                        style: TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: _period == p ? (dark ? const Color(0xFF17181C) : const Color(0xFF0E08A3)) : Flat.muted(context),
-                                        )),
-                                  ]),
                                 ),
                               ),
                             ),
-                        ]),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    if (_loading)
-                      const Padding(padding: EdgeInsets.symmetric(vertical: 120), child: Center(child: CircularProgressIndicator()))
-                    else if (_rows.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(28),
-                        child: Column(children: [
-                          const Icon(Icons.emoji_events_outlined, size: 48, color: Color(0xFF6A5FF0)),
-                          const SizedBox(height: 10),
-                          Text(t('leaderboard.empty'), textAlign: TextAlign.center, style: TextStyle(color: Flat.muted(context))),
-                        ]),
-                      )
-                    else ...[
-                      // Spring horizontal carousel of ALL ranks, lowest rank to #1.
-                      SizedBox(
-                        height: 352,
-                        child: AnimatedBuilder(
-                          animation: _rise,
-                          builder: (context, _) => PageView.builder(
-                            controller: _page,
-                            physics: const BouncingScrollPhysics(parent: PageScrollPhysics()),
-                            itemCount: _rows.length,
-                            itemBuilder: (context, i) {
-                              final r = _rows[i];
-                              final place = _rankOf(r, i);
-                              final t0 = (i * 0.045).clamp(0.0, 0.55).toDouble();
-                              final staggered = still ? 1.0 : Curves.easeOutBack.transform(
-                                Interval(t0, (t0 + 0.45).clamp(0.0, 1.0).toDouble()).transform(_rise.value.clamp(0.0, 1.0).toDouble()),
-                              );
-                              return _pillar(context, r, place, maxKm, staggered.clamp(0.0, 1.1), dark);
-                            },
                           ),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_loading)
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 120), child: Center(child: CircularProgressIndicator()))
+                  else if (_rows.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(children: [
+                        const Icon(Icons.emoji_events_outlined, size: 48, color: Color(0xFF6A5FF0)),
+                        const SizedBox(height: 10),
+                        Text(t('leaderboard.empty'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF8A8A96))),
+                      ]),
+                    )
+                  else ...[
+                    SizedBox(
+                      height: 352,
+                      child: AnimatedBuilder(
+                        animation: _rise,
+                        builder: (context, _) => PageView.builder(
+                          controller: _page,
+                          physics: const BouncingScrollPhysics(parent: PageScrollPhysics()),
+                          itemCount: reel.length,
+                          itemBuilder: (context, i) {
+                            final r = reel[i];
+                            final place = _rankOf(r, _rows.length - 1 - i);
+                            final t0 = (i * 0.045).clamp(0.0, 0.55).toDouble();
+                            final staggered = still ? 1.0 : Curves.easeOutBack.transform(
+                              Interval(t0, (t0 + 0.45).clamp(0.0, 1.0).toDouble()).transform(_rise.value.clamp(0.0, 1.0).toDouble()),
+                            );
+                            return _pillar(context, r, place, maxKm, staggered.clamp(0.0, 1.1), still);
+                          },
                         ),
                       ),
-                      const SizedBox(height: 18),
-                      // Honest ranked friends list below the carousel.
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Row(children: [
-                          const Icon(Icons.emoji_events_outlined, color: Color(0xFF6A5FF0), size: 20),
-                          const SizedBox(width: 8),
-                          Text('Friends ranking', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                          const Spacer(),
-                          Text('${_rows.length}', style: TextStyle(color: Flat.muted(context), fontWeight: FontWeight.w700)),
-                        ]),
-                      ),
-                      const SizedBox(height: 10),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Column(children: [
-                          for (var i = 0; i < _rows.length; i++) _rankRow(context, _rows[i], i, maxKm),
-                        ]),
-                      ),
-                    ],
+                    ),
+                    const SizedBox(height: 18),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(children: [
+                        const Icon(Icons.emoji_events_outlined, color: Color(0xFF6A5FF0), size: 20),
+                        const SizedBox(width: 8),
+                        const Text('Friends ranking', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        const Spacer(),
+                        Text('${_rows.length}', style: const TextStyle(color: Color(0xFF8A8A96), fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                    const SizedBox(height: 10),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(children: [
+                        for (var i = 0; i < _rows.length; i++) _rankRow(context, _rows[i], i, maxKm),
+                      ]),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
-            // Pinned bottom "Badges" card + floating pill tab bar (reference reel).
-            Positioned(
-              left: 0, right: 0, bottom: 0,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                _badgesCard(context, earned, dark),
-                const SizedBox(height: 10),
-                _bottomPill(context, dark),
-                const SizedBox(height: 10),
-              ]),
-            ),
-          ]),
-        ),
+          ),
+          Positioned(
+            left: 0, right: 0, bottom: 0,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              _badgesCard(context, earned),
+              const SizedBox(height: 10),
+              _bottomPill(context),
+              const SizedBox(height: 10),
+            ]),
+          ),
+        ]),
       ),
     );
   }
 
-  Widget _pillar(BuildContext context, Map<String, dynamic> r, int place, double maxKm, double rise, bool dark) {
+  Widget _pillar(BuildContext context, Map<String, dynamic> r, int place, double maxKm, double rise, bool still) {
     final km = _kmOf(r);
     final pastel = _pastel(place);
-    final deep = Color.lerp(pastel, const Color(0xFF17181C), 0.45) ?? pastel;
+    final ink = _ink(place);
     final isMe = r['me'] == true;
     final name = isMe ? 'You' : '${r['name'] ?? 'Contact'}';
-    final height = (130.0 + 90.0 * (km / maxKm).clamp(0.0, 1.0)) * rise.clamp(0.0, 1.1);
+    final height = (140.0 + 88.0 * (km / maxKm).clamp(0.0, 1.0)) * rise.clamp(0.0, 1.1);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
       child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-        // Avatar pops over the top of the bar, with a small name pill.
         Transform.scale(
           scale: (0.6 + 0.4 * rise).clamp(0.6, 1.05),
           child: Stack(alignment: Alignment.topCenter, children: [
             Container(
               padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(shape: BoxShape.circle, color: dark ? const Color(0xFF242530) : Colors.white,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white,
                   boxShadow: [BoxShadow(color: pastel.withValues(alpha: 0.35), blurRadius: 14)]),
               child: SentriAvatar(index: _avatarIndex('${r['id'] ?? r['name'] ?? ''}'), size: 64),
             ),
-            if (place == 1)
-              Positioned(right: 2, top: -2, child: Icon(Icons.auto_awesome, size: 18, color: pastel)),
+            if (!still && rise < 0.98) ...[
+              Positioned(left: -4, top: 2, child: Icon(Icons.auto_awesome, size: 13, color: pastel)),
+              Positioned(right: -2, top: -2, child: Icon(Icons.auto_awesome, size: 11, color: pastel)),
+            ],
           ]),
         ),
         const SizedBox(height: 4),
+        // Name pill: "You" is a black pill, everyone else white.
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
           decoration: BoxDecoration(
-            color: isMe ? (dark ? Colors.white : const Color(0xFF17181C)) : (dark ? const Color(0xFF242530) : Colors.white),
+            color: isMe ? const Color(0xFF17181C) : Colors.white,
             borderRadius: BorderRadius.circular(12),
             boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 6)],
           ),
           child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: isMe ? (dark ? const Color(0xFF17181C) : Colors.white) : null)),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: isMe ? Colors.white : const Color(0xFF2B2B35))),
         ),
+        // Bar begins right behind the name pill, top rounded, fading to white.
         const SizedBox(height: 6),
-        // Rounded-top pastel bar, fading to transparent at the bottom.
         SizedBox(
           height: height,
           child: Container(
@@ -326,13 +330,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
             decoration: BoxDecoration(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
               gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                  colors: [pastel.withValues(alpha: dark ? 0.92 : 1.0), pastel.withValues(alpha: dark ? 0.28 : 0.45), pastel.withValues(alpha: 0.0)]),
+                  colors: [pastel, pastel.withValues(alpha: 0.72), pastel.withValues(alpha: 0.12), Colors.white.withValues(alpha: 0.0)]),
             ),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text('$place', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, height: 1.0, color: deep)),
+              Text('$place', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, height: 1.0, color: ink)),
               const SizedBox(height: 6),
               Text('${km.toStringAsFixed(1)} ${widget.i18n.t('leaderboard.km')}',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: deep.withValues(alpha: 0.85))),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: ink.withValues(alpha: 0.85))),
             ]),
           ),
         ),
@@ -349,20 +353,20 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
       margin: const EdgeInsets.only(bottom: 9),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Flat.card(context),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: isMe ? pastel : Colors.transparent, width: 1.5),
+        border: Border.all(color: isMe ? pastel : const Color(0xFFEFEFF4), width: 1.5),
       ),
       child: Row(children: [
         SizedBox(width: 26, child: Text('$place', textAlign: TextAlign.center,
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color.lerp(pastel, const Color(0xFF17181C), 0.35)))),
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: _ink(place)))),
         const SizedBox(width: 8),
         SentriAvatar(index: _avatarIndex('${r['id']}'), size: 42),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text('${r['name'] ?? 'Contact'}', maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800))),
+                style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF17181C)))),
             if (isMe) Container(margin: const EdgeInsets.only(left: 6), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(color: const Color(0xFF17181C), borderRadius: BorderRadius.circular(9)),
                 child: const Text('YOU', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800))),
@@ -370,34 +374,35 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
           const SizedBox(height: 5),
           ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(
             value: (km / maxKm).clamp(0.0, 1.0), minHeight: 6,
-            backgroundColor: pastel.withValues(alpha: 0.22),
+            backgroundColor: pastel.withValues(alpha: 0.25),
             valueColor: AlwaysStoppedAnimation<Color>(pastel),
           )),
           const SizedBox(height: 4),
-          Text('${r['steps'] ?? 0} ${widget.i18n.t('leaderboard.steps')}', style: TextStyle(fontSize: 11, color: Flat.muted(context))),
+          Text('${r['steps'] ?? 0} ${widget.i18n.t('leaderboard.steps')}', style: const TextStyle(fontSize: 11, color: Color(0xFF8A8A96))),
         ])),
         const SizedBox(width: 10),
-        Text('${km.toStringAsFixed(1)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        Text('${km.toStringAsFixed(1)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF17181C))),
       ]),
     );
   }
 
-  Widget _badgesCard(BuildContext context, Set<AwardKind> earned, bool dark) {
+  Widget _badgesCard(BuildContext context, Set<AwardKind> earned) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 14),
       padding: const EdgeInsets.fromLTRB(18, 8, 14, 12),
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF191A20) : Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(26),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 20, offset: const Offset(0, 6))],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.09), blurRadius: 20, offset: const Offset(0, 6))],
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Center(child: Container(width: 36, height: 4, margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(color: Flat.hairline(context), borderRadius: BorderRadius.circular(2)))),
+            decoration: BoxDecoration(color: const Color(0xFFE1E1E8), borderRadius: BorderRadius.circular(2)))),
         Row(children: [
-          Text('Badges', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          const Text('Badges', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF17181C))),
           const Spacer(),
-          Text('${earned.length} of ${AwardKind.values.length}', style: TextStyle(fontSize: 13, color: Flat.muted(context), fontWeight: FontWeight.w700)),
+          Text('${earned.length} of ${AwardKind.values.length}',
+              style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A96), fontWeight: FontWeight.w700)),
         ]),
         const SizedBox(height: 10),
         SizedBox(height: 72, child: ListView.separated(
@@ -418,7 +423,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
     );
   }
 
-  Widget _bottomPill(BuildContext context, bool dark) {
+  Widget _bottomPill(BuildContext context) {
     final items = [
       ('Map', Icons.place_outlined, widget.onOpenMap),
       ('Leaderboard', Icons.bar_chart_rounded, null),
@@ -429,9 +434,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
       margin: const EdgeInsets.symmetric(horizontal: 14),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF191A20) : Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(30),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 16)],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 16)],
       ),
       child: Row(children: [
         for (final item in items)
@@ -440,14 +445,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 9),
               decoration: BoxDecoration(
-                color: item.$2 == Icons.bar_chart_rounded ? (dark ? Colors.white : const Color(0xFF17181C)) : Colors.transparent,
+                color: item.$2 == Icons.bar_chart_rounded ? const Color(0xFFEFEFF4) : Colors.transparent,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(item.$2, size: 19, color: item.$2 == Icons.bar_chart_rounded ? (dark ? const Color(0xFF17181C) : Colors.white) : Flat.muted(context)),
+                Icon(item.$2, size: 19, color: item.$2 == Icons.bar_chart_rounded ? const Color(0xFF17181C) : const Color(0xFF9A9AA6)),
                 const SizedBox(height: 3),
                 Text(item.$1, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700,
-                    color: item.$2 == Icons.bar_chart_rounded ? (dark ? const Color(0xFF17181C) : Colors.white) : Flat.muted(context))),
+                    color: item.$2 == Icons.bar_chart_rounded ? const Color(0xFF17181C) : const Color(0xFF9A9AA6))),
               ]),
             ),
           )),
@@ -480,24 +485,34 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
       showDragHandle: true,
       builder: (ctx) => Container(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-        decoration: BoxDecoration(
-          color: Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF191A20) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
+        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            const Text('Badges', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const Spacer(),
+            Text('${earned ? 1 : 0} / ${AwardKind.values.length}', style: const TextStyle(color: Color(0xFF8A8A96), fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 14),
           AwardBadge(kind: kind, size: 112, dim: !earned),
           const SizedBox(height: 12),
-          Text(kind.name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+          Text(kind.name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Color(0xFF17181C))),
           const SizedBox(height: 8),
-          Text(awardLook(kind).ringNote, textAlign: TextAlign.center, style: TextStyle(color: Flat.muted(ctx))),
+          Text(awardLook(kind).ringNote, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF8A8A96))),
+          const SizedBox(height: 10),
+          ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(
+            value: earned ? 1 : 0.15, minHeight: 4, backgroundColor: const Color(0xFFEFEFF4),
+            valueColor: AlwaysStoppedAnimation<Color>(earned ? const Color(0xFF1F7A4D) : const Color(0xFF6A5FF0)),
+          )),
           const SizedBox(height: 6),
-          Text(earned ? 'Earned' : 'Not yet', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: earned ? const Color(0xFF1F7A4D) : Flat.muted(ctx))),
+          Text(earned ? 'Earned' : 'Not yet', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
+              color: earned ? const Color(0xFF1F7A4D) : const Color(0xFF8A8A96))),
           const SizedBox(height: 18),
-          FilledButton.icon(
+          SizedBox(width: double.infinity, child: FilledButton.icon(
             onPressed: () => unawaited(Share.share('I earned ${kind.name} on Sentri!')),
             icon: const Icon(Icons.ios_share),
             label: Text(widget.i18n.t('leaderboard.show_friend')),
-          ),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF17181C), foregroundColor: Colors.white),
+          )),
         ]),
       ),
     );
