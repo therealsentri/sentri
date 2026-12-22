@@ -53,6 +53,21 @@ class _SosScreenState extends State<SosScreen> {
     super.dispose();
   }
 
+  /// Honest offline status: the real number of texts the carrier accepted, or
+  /// an explicit "nothing could be sent, call 112" message. With no mesh
+  /// transports active, nothing is ever claimed as handed to nearby phones.
+  String _offlineMessage() {
+    final count = widget.sos.smsSentCount;
+    if (count > 0) {
+      return 'SMS sent to $count ${count == 1 ? 'contact' : 'contacts'} (carrier accepted)';
+    }
+    // Other locale files still carry the old nearby-phones wording; keep the
+    // chip honest in every language.
+    return widget.i18n.code == 'en'
+        ? widget.i18n.t('sos.offline')
+        : 'No signal: nothing could be sent yet. Call 112 now; your emergency is saved and will go out when data returns.';
+  }
+
   Future<void> _submit(String pin) async {
     final r = await widget.sos.submitPin(pin);
     if (!mounted) return;
@@ -83,7 +98,11 @@ class _SosScreenState extends State<SosScreen> {
         final ms = end == null ? 0 : end.difference(DateTime.now()).inMilliseconds;
         secs = (ms / 1000).ceil().clamp(0, 99);
         fraction = (ms / 5000).clamp(0.0, 1.0);
-        headline = t('sos.countdown', {'seconds': '$secs'});
+        // Other locales still carry the old "contacts alerted" wording; never
+        // claim anyone was alerted during the 5 s cancel window.
+        headline = widget.i18n.code == 'en'
+            ? t('sos.countdown', {'seconds': '$secs'})
+            : 'Nobody alerted yet. To cancel: $secs left.';
       case SosPhase.active:
         headline = t('sos.active');
       case SosPhase.acknowledged:
@@ -159,7 +178,7 @@ class _SosScreenState extends State<SosScreen> {
                       children: [
                         const Icon(Icons.cloud_off_outlined, size: 18),
                         const SizedBox(width: 8),
-                        Flexible(child: Text(t('sos.offline'), style: text.bodyMedium)),
+                        Flexible(child: Text(_offlineMessage(), style: text.bodyMedium)),
                       ],
                     ),
                   ),

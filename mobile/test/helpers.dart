@@ -256,12 +256,15 @@ class FakeApi implements SentriApi {
     instantCalls++;
     _check();
     if (rateLimited) throw ApiHttpError(429, 'rate_limited');
-    // An existing number simply resumes its account — never a code screen.
-    if (instantTaken) return const SignInResult(userId: 'u', isNew: false);
+    // An existing number must confirm its emergency code — never silently sign in.
+    if (instantTaken) throw ApiHttpError(403, 'identity_required');
     return const SignInResult(userId: 'u', isNew: true);
   }
 
   int returningCalls = 0;
+  /// The emergency code the returning account expects (null = accept any code).
+  String? returningPin;
+  ApiHttpError? returningError;
   @override
   Future<SignInResult> loginReturning({
     required String phone,
@@ -274,6 +277,8 @@ class FakeApi implements SentriApi {
     returningCalls++;
     _check();
     if (rateLimited) throw ApiHttpError(429, 'rate_limited');
+    if (returningError != null) throw returningError!;
+    if (returningPin != null && emergencyCode != returningPin) throw ApiHttpError(401, 'invalid_credentials');
     return const SignInResult(userId: 'u', isNew: false);
   }
 

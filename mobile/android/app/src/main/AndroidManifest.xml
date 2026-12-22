@@ -17,9 +17,11 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
-    <!-- v90: SEND_SMS is gone. Offline alerts ride the nearby mesh instead of
-         carrier texts, and dropping the SMS permission makes Play Store
-         approval straightforward. -->
+    <!-- Offline SOS: plain carrier SMS works with no mobile data whenever the
+         phone has network signal. It is the only real way off the phone in a
+         dead-data zone; returning true means the carrier accepted the text,
+         not that it was delivered. -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

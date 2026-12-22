@@ -20,6 +20,12 @@ class UserDataBackup {
 
   static const _denied = ['session', 'token', 'device', 'pin', 'key', 'crash', 'otp', 'password'];
 
+  /// `settings.v1` carries `onboarded`. Restoring it from the cloud onto a device
+  /// that has not signed in yet would skip identity verification entirely, so
+  /// it is uploaded like every other phone-only preference but NEVER restored
+  /// from a remote backup. Local settings are applied by a verified sign-in.
+  static const _noRestore = {'settings.v1'};
+
   bool _safe(String k) {
     final l = k.toLowerCase();
     return !_denied.any(l.contains);
@@ -40,13 +46,16 @@ class UserDataBackup {
       if (saved is Map) {
         for (final e in saved.entries) {
           if (e.key is! String || e.value is! String) continue;
-          if (_safe(e.key) && !snapshot.containsKey(e.key)) {
+          if (!_noRestore.contains(e.key) && _safe(e.key) && !snapshot.containsKey(e.key)) {
             await store.write(e.key, e.value);
             snapshot[e.key] = e.value;
           }
         }
       }
 
+      // Runs on returning login (once onboarded flips false -> true) and on
+      // connectivity restore, so a reinstall or new device still gets its
+      // exercise, awards, avatar, themes, chat and people.v1 data back.
       await api.saveUserData(snapshot, DateTime.now());
     } catch (e) {
       // A failed backup is silent: it is retried on the next app open or the

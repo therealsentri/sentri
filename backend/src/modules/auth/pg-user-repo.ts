@@ -39,9 +39,11 @@ export interface ContactSummary {
 
 export interface UserRepo {
   findOrCreateUserByPhone(phone: string, locale: Locale): Promise<{ userId: string; isNew: boolean }>;
-  findUserByPhone?(phone: string): Promise<string | null>;
+  findUserByPhone(phone: string): Promise<string | null>;
   deviceExists?(userId: string, publicKey: Buffer): Promise<boolean>;
   getPhone(userId: string): Promise<string | null>;
+  /** The stored PIN verifier records, in the same shape setPins writes. */
+  getPins(userId: string): Promise<UserPins | null>;
   registerDevice(
     userId: string,
     d: { platform: 'android' | 'ios' | 'web'; publicKey: Buffer; boxPublicKey: Buffer },
@@ -197,6 +199,32 @@ export class PgUserRepo implements UserRepo, OtpStore {
       JSON.stringify(pins.cancel),
       JSON.stringify(pins.duress),
     ]);
+  }
+
+  async getPins(userId: string): Promise<UserPins | null> {
+    // setPins writes {salt, hash} base64 records as JSON into these JSONB columns
+    // (the pepper lives outside the database, so there is nothing to decrypt here).
+    const r = await this.pool.query('SELECT cancel_pin, duress_pin FROM users WHERE id = $1 AND deleted_at IS NULL', [userId]);
+    const row = r.rows[0];
+    if (!row?.cancel_pin || !row?.duress_pin) return null;
+    const parse = (v: unknown): UserPins['cancel'] | null => {
+      let rec: unknown = v;
+      if (typeof rec === 'string') {
+        try {
+          rec = JSON.parse(rec);
+        } catch {
+          return null;
+        }
+      }
+      if (!rec || typeof rec !== 'object') return null;
+      const o = rec as Record<string, unknown>;
+      return typeof o.salt === 'string' && typeof o.hash === 'string' && o.salt.length > 0 && o.hash.length > 0
+        ? { salt: o.salt, hash: o.hash }
+        : null;
+    };
+    const cancel = parse(row.cancel_pin);
+    const duress = parse(row.duress_pin);
+    return cancel && duress ? { cancel, duress } : null;
   }
 
   async updateProfile(userId: string, p: { locale?: Locale; dataSaver?: boolean; name?: string }): Promise<void> {

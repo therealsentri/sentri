@@ -10,15 +10,18 @@ import '../../core/net/api.dart';
 import '../../core/phone.dart';
 import '../../core/platform/native_bridge.dart';
 import '../../core/settings.dart';
+import '../../core/user_data_backup.dart';
 import '../billing/premium_state.dart';
 import '../../core/storage/key_value_store.dart';
 import '../sos/local_pin_vault.dart';
 import '../sos/sos_controller.dart';
 
-enum OnboardingStep { language, phone, contacts, pins, permissions, done }
+enum OnboardingStep { language, phone, returningCode, contacts, pins, permissions, done }
 
 /// Drives sign-up: language -> phone -> contacts -> PINs -> permissions.
-/// The phone number IS the sign-up: no Telegram, no verification code, ever.
+/// A brand-new phone number IS the sign-up: no Telegram, no verification code.
+/// An existing number proves ownership with its previous emergency code
+/// (returningCode) and skips contacts and PINs entirely.
 /// Each step saves to the server AND to the phone (contacts and PINs are needed offline).
 class OnboardingController extends ChangeNotifier {
   OnboardingController({
@@ -32,6 +35,7 @@ class OnboardingController extends ChangeNotifier {
     required this.bridge,
     this.countryCode = '234',
     this.platform = 'android',
+    this.userDataBackup,
   });
 
   final SentriApi api;
@@ -42,6 +46,7 @@ class OnboardingController extends ChangeNotifier {
   final ContactStore contacts;
   final AppSettings settings;
   final NativeBridge bridge;
+  final UserDataBackup? userDataBackup;
 
   /// The dial code local-format numbers belong to ('234' for 0803…). v40: not
   /// final - the first phone the person types tells us their country, and from
@@ -98,6 +103,7 @@ class OnboardingController extends ChangeNotifier {
     switch (step) {
       case OnboardingStep.phone:
         _go(OnboardingStep.language);
+      case OnboardingStep.returningCode:
       case OnboardingStep.contacts:
         _go(OnboardingStep.phone);
       default:
@@ -105,14 +111,20 @@ class OnboardingController extends ChangeNotifier {
     }
   }
 
-  Future<void> _run(Future<void> Function() body, {String failKey = 'common.error'}) async {
+  Future<void> _run(Future<void> Function() body, {String failKey = 'common.error', String? unauthorizedKey}) async {
     busy = true;
     errorKey = null;
     notifyListeners();
     try {
       await body();
     } on ApiHttpError catch (e) {
-      errorKey = e.status == 409 ? 'sos.contacts_busy' : (e.status == 429 ? 'common.too_many' : failKey);
+      errorKey = e.status == 409
+          ? 'sos.contacts_busy'
+          : e.status == 429
+              ? 'common.too_many'
+              : e.status == 401 && unauthorizedKey != null
+                  ? unauthorizedKey
+                  : failKey;
     } on ApiUnreachable {
       // v90r: a network failure is NOT a mystery — the step's own failKey says
       // exactly what happened ("the Sentri server didn't answer…"). The vague
@@ -140,8 +152,8 @@ class OnboardingController extends ChangeNotifier {
       return;
     }
     await _run(() async {
-      // No Telegram, no code: the phone number and this device's own keys create
-      // the account (or resume the existing one) and a session in one step.
+      // A brand-new phone and this device's own keys create the account and a
+      // session in one step; an existing number must confirm its emergency code.
       final keys = await DeviceKeys.loadOrCreate(keyStore);
       try {
         await api.signUpInstant(
@@ -151,6 +163,16 @@ class OnboardingController extends ChangeNotifier {
           boxPublicKey: keys.boxPublicKeyB64,
           locale: i18n.code,
         );
+      } on ApiHttpError catch (e) {
+        if (e.status == 403 && e.code == 'identity_required') {
+          phone = p;
+          final dc = dialCodeFromE164(p);
+          if (dc != null) countryCode = dc;
+          await settings.update(lastPhone: p);
+          _go(OnboardingStep.returningCode);
+          return;
+        }
+        rethrow;
       } on TimeoutException {
         // v90r: cap the wake wait. The API's patient retry chain can hold a
         // request for ~9 minutes on an unreachable server; sign-up is an
@@ -168,6 +190,58 @@ class OnboardingController extends ChangeNotifier {
       unawaited(PremiumState.refresh(force: true));
       // Straight to the people they trust — the slowest part of sign-up is gone.
       _go(OnboardingStep.contacts);
+    }, failKey: 'phone.signup_failed');
+  }
+
+  /// Returning user: phone + previous emergency (cancel) code restores the whole
+  /// account. No OTP, no contacts step, no PIN re-creation — the server keeps its
+  /// PINs and contacts untouched, and only the local offline verifier is rebuilt
+  /// if this install does not have one yet.
+  Future<void> submitReturningCode(String code) async {
+    if (!LocalPinVault.isValidFormat(code)) {
+      errorKey = 'pins.format';
+      notifyListeners();
+      return;
+    }
+    await _run(() async {
+      final keys = await DeviceKeys.loadOrCreate(keyStore);
+      try {
+        await api.loginReturning(
+          phone: phone,
+          emergencyCode: code,
+          platform: platform,
+          publicKey: keys.publicKeyB64,
+          boxPublicKey: keys.boxPublicKeyB64,
+          locale: i18n.code,
+        );
+      } on TimeoutException {
+        throw ApiUnreachable('sign-in wait capped at 50s (server unreachable)');
+      }
+      // Offline cancel needs a local verifier; recreate pin.v1 from the code the
+      // person just proved, with an unknown throwaway duress PIN. Never call
+      // api.savePins here — the server's existing PINs are authoritative.
+      if (!await vault.isSet) {
+        final rnd = Random.secure();
+        var unused = '';
+        do {
+          unused = List.generate(4, (_) => rnd.nextInt(10)).join();
+        } while (unused == code);
+        await vault.save(code, unused);
+      }
+      // Refresh the cached contacts from the server (no contacts step).
+      try {
+        await api.listContacts();
+      } catch (_) {
+        // Best effort: the contacts screen reconciles again when online.
+      }
+      await settings.update(onboarded: true);
+      await userDataBackup?.sync();
+      try {
+        await bridge.startProtection(settings.triggers);
+      } catch (e) {
+        debugPrint('startProtection: $e');
+      }
+      _go(OnboardingStep.done);
     }, failKey: 'phone.signup_failed');
   }
 

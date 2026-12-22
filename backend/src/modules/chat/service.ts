@@ -52,15 +52,19 @@ export class ChatService {
     }
     await this.store.insert(message);
     const from = (await this.store.displayName(senderId)) ?? 'Sentri contact';
-    // A failed push is fine — the message is stored and will arrive on the
-    // recipient's next connect. We still report pushOk so the app can say
-    // "sent (waiting for their phone)" honestly.
     const pushText = text || mediaPreview(media?.mime);
-    const pushOk = await this.push
+    // Fire-and-forget: the HTTP response goes out as soon as the message is
+    // stored, never held open by FCM. A failed push is fine — the message is
+    // stored and lands when the recipient's phone next connects. pushOk starts
+    // false (not yet confirmed) and is only updated if the push resolves.
+    let pushOk = false;
+    void this.push
       .sendToUser(peer, { kind: 'chat', text: pushText, inboxId: message.id, chatFrom: from })
+      .then((ok) => {
+        pushOk = ok === true;
+      })
       .catch((err) => {
         this.log.warn({ err: err instanceof Error ? err.message : 'unknown' }, 'chat push failed');
-        return false;
       });
     return { ok: true, message, pushOk };
   }

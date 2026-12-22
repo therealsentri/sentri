@@ -75,6 +75,7 @@ class SosConfig {
 }
 
 bool _no() => false;
+Future<bool> _noSms(String phone, String body) async => false;
 
 /// The phone-side alert state machine.
 ///
@@ -86,10 +87,11 @@ bool _no() => false;
 ///
 /// The alert is started on the server immediately (the server runs the same 5 s window), so if the
 /// phone is taken or dies a moment later, the alert still goes out. If the server can't be reached,
-/// the alert does NOT wait for a connection: it goes to the emergency contacts by SMS through the
-/// mobile network itself — one text with the person's last location — and keeps flowing the updated
-/// position by SMS while the outage lasts (movement over 500 m). When the data network returns,
-/// the same alert also reaches everyone through the app as usual.
+/// the alert does NOT wait for a connection: after the cancel window it sends one plain SMS with the
+/// person's last location to each locally saved emergency contact, using the carrier signal (no
+/// mobile data needed). A true result from the SMS bridge means the carrier accepted the text, NOT
+/// that it was delivered. If nothing could be sent, a loud local siren still raises the alarm and
+/// the alert stays saved for when data returns. A duress PIN suppresses all SMS and the siren.
 ///
 /// Every async continuation checks `epoch`, so a late response from an earlier alert can never
 /// touch a newer one.
@@ -103,16 +105,27 @@ class SosController extends ChangeNotifier {
     this.pending,
     this.onOfflineAlert,
     this.contacts,
+    this.sms = _noSms,
+    this.onSirenStart,
+    this.onSirenStop,
     this.dataSaver = _no,
     this.config = const SosConfig(),
   });
 
-  /// v81: also offers an emergency to nearby phones over Bluetooth/Wi-Fi Direct
-  /// when the data network is down. Injected so tests can watch the hand-off.
+  /// Best-effort offline outbox callback. With no mesh transports active it
+  /// stores the alert on this phone only; it never claims a hand-off.
   final Future<void> Function(String body)? onOfflineAlert;
 
   /// The contacts as they were saved on this phone — available with no data.
   final ContactStore? contacts;
+
+  /// Sends one emergency SMS to a phone number. Injected so tests can record it.
+  /// Returns true only when the carrier accepted the text (never a delivery claim).
+  final Future<bool> Function(String phone, String body) sms;
+
+  /// Starts / stops the ongoing local alarm after a real offline emergency.
+  final Future<void> Function()? onSirenStart;
+  final Future<void> Function()? onSirenStop;
 
   final SentriApi api;
   final LocalPinVault vault;
@@ -139,6 +152,13 @@ class SosController extends ChangeNotifier {
   bool _waiting = false;
   int _locFailures = 0;
 
+  // Real offline SMS state, bounded to one initial attempt per contact per alert.
+  int _smsAttemptEpoch = -1;
+  final Set<String> _smsAttemptedForEpoch = <String>{};
+  final Set<String> _smsSentForEpoch = <String>{};
+  Future<void> _smsOp = Future.value();
+  bool _sirenRunning = false;
+
   // ---- what the UI sees ----
   SosPhase get phase => _duress ? SosPhase.idle : _s;
   DateTime? get windowEndsAt => _windowEndsAt;
@@ -149,6 +169,12 @@ class SosController extends ChangeNotifier {
 
   /// "No connection: your alert is saved and will go out the moment you are online". Hidden after a duress PIN.
   bool get offlineQueued => !_duress && _waiting;
+
+  /// How many emergency contacts had an SMS accepted by the carrier for this alert.
+  int get smsSentCount => _duress ? 0 : _smsSentForEpoch.length;
+
+  /// True only when at least one real SMS was accepted by the carrier offline.
+  bool get offlineAlertSent => !_duress && _smsSentForEpoch.isNotEmpty;
 
   /// True while an alert is running that the screen is not showing (duress). The tracker keeps going.
   bool get silentAlertRunning => _duress && _s != SosPhase.idle;
@@ -167,6 +193,9 @@ class SosController extends ChangeNotifier {
     _waiting = false;
     _locFailures = 0;
     _lastGeo = null;
+    _smsAttemptEpoch = -1;
+    _smsAttemptedForEpoch.clear();
+    _smsSentForEpoch.clear();
     _windowEndsAt = timers.now().add(config.cancelWindow);
     _windowTimer = timers.once(config.cancelWindow, () => _onWindowEnd(epoch));
     unawaited(_savePending());
@@ -215,34 +244,116 @@ class SosController extends ChangeNotifier {
       if (epoch != _epoch) return;
       _serverOk = true;
       _waiting = false;
+      if (_sirenRunning) unawaited(_stopSiren());
       await _deletePending();
       // submitPin() already syncs the duress PIN; don't send it twice.
       notifyListeners();
     } catch (_) {
       // Unreachable, 429, 5xx, auth trouble, even a garbled reply: keep trying, and keep the alert on the phone meanwhile.
       _retryStartLater(epoch);
-      // The offline mesh rail fires when the cancel window is over (the alert
-      // is real from here), so a cancelled countdown never alerts anyone.
+      // The offline SMS rail fires only after the cancel window is over (the
+      // alert is real from here), so a cancelled countdown never alerts anyone.
     }
   }
 
-  /// The offline rail: when the data network is down, the emergency is offered
-  /// to nearby phones over the mesh, which carries it forward silently until
-  /// it reaches an emergency contact. v90: SMS is gone — no carrier texts.
+  /// The offline rail: plain SMS to each locally saved emergency contact, using
+  /// the carrier's own signal (no mobile data). At most one initial SMS per
+  /// contact per alert — repeated calls while offline never spam them. A duress
+  /// PIN suppresses all SMS. The outbox callback is best-effort only; with no
+  /// active mesh transport it does not put anything on the air.
   Future<void> _alertOffline(int epoch) async {
     if (epoch != _epoch || _duress || _s == SosPhase.idle) return;
+    final firstForEpoch = _smsAttemptEpoch != epoch;
+    if (firstForEpoch) {
+      _smsAttemptEpoch = epoch;
+      _smsAttemptedForEpoch.clear();
+      _smsSentForEpoch.clear();
+    }
     final geo = _lastGeo;
     final where = geo == null
         ? ''
         : ' Last location: https://maps.google.com/?q=${geo.lat.toStringAsFixed(5)},${geo.lon.toStringAsFixed(5)}'
             '${geo.accuracyM != null ? ' (±${geo.accuracyM!.round()} m)' : ''}';
     final body = 'SOS via Sentri — I need help now.$where';
-    if (onOfflineAlert != null) {
+    if (firstForEpoch && onOfflineAlert != null) {
       try {
         await onOfflineAlert!(body);
       } catch (_) {}
     }
+    final store = contacts;
+    if (store == null) return;
+    List<LocalContact> saved;
+    try {
+      saved = await store.load();
+    } catch (_) {
+      return;
+    }
+    if (epoch != _epoch || _duress || _s == SosPhase.idle) return;
+    for (final c in saved) {
+      final phone = c.phone.trim();
+      if (phone.isEmpty || !_smsAttemptedForEpoch.add(phone)) continue;
+      bool accepted;
+      try {
+        accepted = await sms(phone, body);
+      } catch (_) {
+        accepted = false;
+      }
+      if (epoch != _epoch || _duress || _s == SosPhase.idle) return;
+      if (accepted) {
+        _smsSentForEpoch.add(phone);
+        await _saveSmsRecord(epoch);
+        notifyListeners();
+      }
+    }
   }
+
+  /// Offline escalation AFTER the cancel window: try real SMS, then raise the
+  /// local siren if the server is still unreachable (whether or not an SMS was
+  /// accepted — in a dead zone the alarm itself is still useful).
+  Future<void> _alertAndSirenOffline(int epoch) async {
+    await _alertOffline(epoch);
+    if (epoch != _epoch || _serverOk || _duress || _s == SosPhase.idle) return;
+    await _startSiren();
+  }
+
+  Future<void> _startSiren() async {
+    if (_sirenRunning || _duress || _s == SosPhase.idle) return;
+    _sirenRunning = true;
+    try {
+      await onSirenStart?.call();
+    } catch (_) {}
+  }
+
+  Future<void> _stopSiren() async {
+    if (!_sirenRunning && onSirenStop == null) return;
+    _sirenRunning = false;
+    try {
+      await onSirenStop?.call();
+    } catch (_) {}
+  }
+
+  static const _smsKey = 'sos.sms.v1';
+
+  Future<void> _saveSmsRecord(int epoch) => _smsOp = _smsOp.then((_) async {
+        final store = pending;
+        if (store == null) return;
+        try {
+          await store.write(
+            _smsKey,
+            jsonEncode({
+              'epoch': epoch,
+              'at': timers.now().millisecondsSinceEpoch,
+              'phones': _smsSentForEpoch.toList(),
+            }),
+          );
+        } catch (_) {}
+      });
+
+  Future<void> _deleteSmsRecord() => _smsOp = _smsOp.then((_) async {
+        try {
+          await pending?.delete(_smsKey);
+        } catch (_) {}
+      });
 
   void _retryStartLater(int epoch) {
     if (epoch != _epoch) return;
@@ -260,9 +371,9 @@ class SosController extends ChangeNotifier {
     if (!_serverOk) {
       _waiting = true;
       notifyListeners();
-      // The data network may be down for minutes or hours. The emergency does
-      // not wait for it: nearby phones carry it over the mesh right now.
-      unawaited(_alertOffline(epoch));
+      // Nothing went out during the cancel window. Now that it is over, alert
+      // the saved contacts by SMS and raise the local siren if still offline.
+      unawaited(_alertAndSirenOffline(epoch));
     }
   }
 
@@ -319,6 +430,7 @@ class SosController extends ChangeNotifier {
           _waiting = false; // data is back, the server is alerting again
           notifyListeners();
         }
+        if (_sirenRunning) unawaited(_stopSiren());
         if (state == 'acknowledged') {
           // The screen moves to "a contact is with you" - but the tracker keeps
           // going (v41): the tick below reschedules as normal, and the position
@@ -329,9 +441,9 @@ class SosController extends ChangeNotifier {
         if (epoch != _epoch) return;
         _locFailures++;
         _noteFailure();
-        // The data network dropped mid-alert: the offline mesh takes over
-        // until the network is back.
-        unawaited(_alertOffline(epoch));
+        // Data dropped mid-alert (or there is no sos id yet): the offline SMS
+        // rail still runs, bounded to one attempt per contact for this alert.
+        unawaited(_alertAndSirenOffline(epoch));
       } on ApiHttpError catch (e) {
         if (epoch != _epoch) return;
         if (e.status == 404) {
@@ -346,6 +458,10 @@ class SosController extends ChangeNotifier {
         _locFailures++;
         _noteFailure();
       }
+    } else if (id == null && !_serverOk) {
+      // No sos id yet (the start request never got a reply) and no id to send a
+      // location to: the offline SMS rail still runs once per contact.
+      unawaited(_alertAndSirenOffline(epoch));
     }
     unawaited(_scheduleTrack(epoch));
   }
@@ -430,10 +546,19 @@ class SosController extends ChangeNotifier {
       _waiting = true;
       _locFailures = 0;
       _lastGeo = await location.lastKnown();
+      _smsAttemptEpoch = -1;
+      _smsAttemptedForEpoch.clear();
+      _smsSentForEpoch.clear();
       notifyListeners();
       unawaited(_scheduleTrack(epoch));
       _startFuture = _tryStart(epoch);
       await _startFuture;
+      if (epoch != _epoch || _duress || _s == SosPhase.idle) return;
+      if (!_serverOk) {
+        // The cancel window already elapsed before the restart; alert contacts
+        // by SMS now and start the local siren if the server is still down.
+        unawaited(_alertAndSirenOffline(epoch));
+      }
     } catch (_) {
       await _deletePending();
     }
@@ -458,12 +583,15 @@ class SosController extends ChangeNotifier {
         final startFuture = _startFuture;
         // Tell the server BEFORE touching local storage: contacts must stop
         // ringing the moment a cancel/duress PIN is entered.
+        unawaited(_stopSiren());
         unawaited(_syncPin(epoch, startFuture, pin, config.pinRetries));
         await _resetToIdle();
         return PinUiResult.cancelled;
       case PinDecision.duress:
         _duress = true;
         _duressPin = pin;
+        // Duress: the siren must stop too, so a watcher sees a normal cancel.
+        unawaited(_stopSiren());
         unawaited(_syncPin(epoch, _startFuture, pin, config.pinRetries));
         notifyListeners();
         return PinUiResult.cancelled;
@@ -492,6 +620,7 @@ class SosController extends ChangeNotifier {
 
   /// "I'm safe" after a contact responded.
   void dismiss() {
+    unawaited(_stopSiren());
     if (_s == SosPhase.acknowledged) unawaited(_resetToIdle());
   }
 
@@ -512,7 +641,11 @@ class SosController extends ChangeNotifier {
     _waiting = false;
     _serverOk = false;
     _windowEndsAt = null;
+    _smsAttemptEpoch = -1;
+    _smsAttemptedForEpoch.clear();
+    _smsSentForEpoch.clear();
     await _deletePending();
+    await _deleteSmsRecord();
     notifyListeners();
   }
 
@@ -529,6 +662,7 @@ class SosController extends ChangeNotifier {
     _disposed = true;
     _epoch++; // invalidate every in-flight continuation
     _cancelTimers();
+    unawaited(_stopSiren());
     super.dispose();
   }
 }

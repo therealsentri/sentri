@@ -31,6 +31,10 @@ export class MemoryUserRepo implements UserRepo {
     return { userId: id, isNew: true };
   }
 
+  async findUserByPhone(phone: string): Promise<string | null> {
+    return this.store.findUserByPhone(phone)?.id ?? null;
+  }
+
   async getPhone(userId: string): Promise<string | null> {
     return (await this.store.getUser(userId))?.phone ?? null;
   }
@@ -94,6 +98,10 @@ export class MemoryUserRepo implements UserRepo {
 
   async setPins(userId: string, pins: UserPins): Promise<void> {
     this.store.setPins(userId, pins);
+  }
+
+  async getPins(userId: string): Promise<UserPins | null> {
+    return this.store.getPins(userId);
   }
 
   async updateProfile(userId: string, p: { locale?: Locale; dataSaver?: boolean; name?: string }): Promise<void> {

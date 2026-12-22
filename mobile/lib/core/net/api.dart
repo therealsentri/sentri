@@ -144,6 +144,17 @@ abstract class SentriApi {
     required String boxPublicKey,
     required String locale,
   }) async => throw UnimplementedError();
+
+  /// Returning user with their emergency code: resumes their account and saves
+  /// the session exactly like [signUpInstant], but always reports `isNew: false`.
+  Future<SignInResult> loginReturning({
+    required String phone,
+    required String emergencyCode,
+    required String platform,
+    required String publicKey,
+    required String boxPublicKey,
+    required String locale,
+  }) async => throw UnimplementedError();
   Future<void> saveContacts(List<({String phone, String locale})> contacts);
   Future<void> savePins({required String cancelPin, required String duressPin});
   Future<void> saveProfile({String? locale, bool? dataSaver, String? name});
@@ -415,7 +426,7 @@ class HttpSentriApi implements SentriApi {
   /// True while the app is waiting for a sleeping server to wake up, so the screen can say so.
   final ValueNotifier<bool> waking = ValueNotifier<bool>(false);
 
-  Future<http.Response> _once(String method, String path, Object? body, bool auth, [Duration? limit]) async {
+  Future<http.Response> _once(String method, String path, Object? body, bool auth, [Duration? limit, bool waitForWake = true]) async {
     final t = limit ?? timeout;
     Future<http.Response> attempt(String base) async {
       final req = http.Request(method, Uri.parse('$base$path'));
@@ -441,7 +452,7 @@ class HttpSentriApi implements SentriApi {
     // it instead of firing the first attempt at a host that may be blackholed -
     // that wait is bounded by the race, which pins the reachable host in about
     // a round trip.
-    if (_waking != null) await _wake();
+    if (waitForWake && _waking != null) await _wake();
     final first = _base;
     try {
       return await attempt(first);
@@ -457,16 +468,22 @@ class HttpSentriApi implements SentriApi {
     return res;
   }
 
-  /// [patient] false is for emergencies (an alert, a PIN, a location update): fail fast and let the phone keep the
-  /// alert and retry. Everything else is patient: it waits longer, and if the server is asleep it waits for it to wake.
-  ///
-  /// The wake is tried twice back to back. GitHub's keep-alive pings only run every few hours when the
-  /// scheduler does not skip slots, so the free hosting platform may sit cold-booting for over a minute;
-  /// one failed wake cycle is then not proof the phone is offline, and giving up showed "something went
-  /// wrong" on sign-in even though a few more seconds were all that was missing.
-  Future<http.Response> _call(String method, String path, {Object? body, bool auth = true, bool patient = true, Duration? limit}) async {
+  /// [patient] false is for emergencies (an alert, a PIN, a location update) and
+  /// for fast chat sends: fail fast, skip the wake race, and let the phone keep
+  /// the message and retry. Patient calls wait longer, and if the server is
+  /// asleep they wait for it to wake — at most [maxWakes] wake cycle(s).
+  Future<http.Response> _call(
+    String method,
+    String path, {
+    Object? body,
+    bool auth = true,
+    bool patient = true,
+    Duration? limit,
+    int maxWakes = 1,
+  }) async {
+    final waitForWake = patient;
     try {
-      return await _attempt(method, path, body, auth, patient, limit);
+      return await _attempt(method, path, body, auth, patient, limit, waitForWake);
     } on _SessionUncertain catch (_) {
       // Not a network failure and not a 401: callers treat it like "try later".
       throw ApiUnreachable(StateError('session check inconclusive'));
@@ -474,22 +491,32 @@ class HttpSentriApi implements SentriApi {
       // No connection at all (offline, no DNS) is reported at once. Only a slow answer, or the hosting
       // platform's own "not ready" reply, means a sleeping server worth waiting for.
       final slow = e.cause is TimeoutException || e.cause is String;
-      if (!patient || !slow) rethrow;
-      if (!await _wake()) {
-        if (!await _wake()) rethrow;
+      if (!patient || !slow || maxWakes <= 0) rethrow;
+      for (var wakes = 0; wakes < maxWakes; wakes++) {
+        if (await _wake()) {
+          return _attempt(method, path, body, auth, patient, limit, waitForWake);
+        }
       }
-      return _attempt(method, path, body, auth, patient, limit);
+      rethrow;
     }
   }
 
-  Future<http.Response> _attempt(String method, String path, Object? body, bool auth, bool patient, [Duration? limit]) async {
+  Future<http.Response> _attempt(
+    String method,
+    String path,
+    Object? body,
+    bool auth,
+    bool patient, [
+    Duration? limit,
+    bool waitForWake = true,
+  ]) async {
     final t = limit ?? (patient ? patientTimeout : timeout);
     try {
-      var res = await _once(method, path, body, auth, t);
+      var res = await _once(method, path, body, auth, t, waitForWake);
       if (res.statusCode == 401 && auth) {
-        final r = await _refresh();
+        final r = await _refresh(waitForWake: waitForWake);
         if (r == _Refreshed.ok) {
-          res = await _once(method, path, body, auth, t);
+          res = await _once(method, path, body, auth, t, waitForWake);
         } else if (r == _Refreshed.rejected) {
           // The strike is recorded inside the deduplicated refresh, so all the
           // calls that rode this one refusal count as a single confirmation.
@@ -615,12 +642,13 @@ class HttpSentriApi implements SentriApi {
 
   /// Swaps the refresh token for a new pair. One refresh at a time.
   Future<_Refreshed>? _refreshing;
-  Future<_Refreshed> _refresh() => _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+  Future<_Refreshed> _refresh({bool waitForWake = true}) =>
+      _refreshing ??= _doRefresh(waitForWake: waitForWake).whenComplete(() => _refreshing = null);
 
-  Future<_Refreshed> _doRefresh() async {
+  Future<_Refreshed> _doRefresh({bool waitForWake = true}) async {
     if (!session.signedIn) return _Refreshed.rejected;
     try {
-      final res = await _once('POST', '/v1/auth/refresh', {'deviceId': session.deviceId, 'refreshToken': session.refreshToken}, false);
+      final res = await _once('POST', '/v1/auth/refresh', {'deviceId': session.deviceId, 'refreshToken': session.refreshToken}, false, null, waitForWake);
       if (res.statusCode == 200) {
         final j = _json(res);
         // Both tokens must be present before anything is applied: assigning only
@@ -697,6 +725,33 @@ class HttpSentriApi implements SentriApi {
       ..userId = _reqStr(j, 'userId');
     await session.save();
     return SignInResult(userId: session.userId!, isNew: j['isNew'] as bool? ?? false);
+  }
+
+  /// Returning user: the emergency code proves ownership of an existing number.
+  @override
+  Future<SignInResult> loginReturning({
+    required String phone,
+    required String emergencyCode,
+    required String platform,
+    required String publicKey,
+    required String boxPublicKey,
+    required String locale,
+  }) async {
+    final j = _json(await _call('POST', '/v1/auth/returning', auth: false, body: {
+      'phone': phone,
+      'emergencyCode': emergencyCode,
+      'platform': platform,
+      'publicKey': publicKey,
+      'boxPublicKey': boxPublicKey,
+      'locale': locale,
+    }));
+    session
+      ..accessToken = _reqStr(j, 'accessToken')
+      ..refreshToken = _reqStr(j, 'refreshToken')
+      ..deviceId = _reqStr(j, 'deviceId')
+      ..userId = _reqStr(j, 'userId');
+    await session.save();
+    return SignInResult(userId: session.userId!, isNew: false);
   }
 
   @override
@@ -898,8 +953,9 @@ class HttpSentriApi implements SentriApi {
     final m = mediaMime != null && mediaBytes != null
         ? {'mime': mediaMime, 'data': base64Encode(mediaBytes)}
         : null;
-    // v90: patient on purpose — a sleeping free-tier server must be WOKEN,
-    // not failed fast. This line was the real one-tick villain.
+    // A tap must feel instant: never wait for the free-tier host to wake (up to
+    // 240 s in the old patient path), fail fast into the honest outbox instead.
+    // _once makes at most one fallback-host attempt, with no extra wake wait.
     final j = _json(await _call(
       'POST',
       '/v1/chat',
@@ -908,8 +964,9 @@ class HttpSentriApi implements SentriApi {
         'body': body,
         if (m != null) 'media': m,
       },
-      // A 5-minute m4a is ~5 MB of base64: give the upload room on mobile data.
-      limit: m != null ? const Duration(seconds: 90) : null,
+      patient: false,
+      // Text is tiny; a photo / m4a voice note needs room on mobile data.
+      limit: m != null ? const Duration(seconds: 45) : const Duration(seconds: 12),
     ));
     return j['id'] is String ? j['id'] as String : null;
   }
@@ -938,19 +995,44 @@ class HttpSentriApi implements SentriApi {
 
   @override
   Future<List<int>?> fetchChatMedia(String id) async {
-    // A photo or a voice note can be several MB. The ordinary 20 s patient
-    // timeout is too short on mobile data; give media its own generous budget
-    // and use the SAME authenticated host the rest of the app is pinned to.
-    try {
-      final res = await http
-          .get(Uri.parse(chatMediaUrl(id)), headers: chatMediaHeaders())
-          .timeout(const Duration(seconds: 60));
-      return res.statusCode >= 400 ? null : res.bodyBytes;
-    } catch (_) {
-      // 401 after a token rotation, 404 for a local outbox id, offline: a
-      // patient placeholder in the chat is better than an uncaught error.
-      return null;
+    // Photos and voice notes are several MB: 30 s per host. Try the pinned
+    // host first, refresh the token once on 401, then retry once on the
+    // fallback host. Only a real 200 with bytes is accepted.
+    const limit = Duration(seconds: 30);
+    final path = '/v1/chat/media/${Uri.encodeComponent(id)}';
+    Future<http.Response> get(String base) => http
+        .get(Uri.parse('$base$path'), headers: chatMediaHeaders())
+        .timeout(limit);
+
+    Future<List<int>?> fromBase(String base) async {
+      try {
+        var res = await get(base);
+        if (res.statusCode == 401 && session.accessToken != null) {
+          final r = await _refresh(waitForWake: false);
+          if (r == _Refreshed.ok) {
+            // chatMediaHeaders() reads the freshly saved accessToken.
+            res = await get(base);
+          } else if (r == _Refreshed.rejected) {
+            return null; // the session is gone; retrying the same host cannot help
+          }
+        }
+        if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+          _pinBase(base); // the host that actually served the media is reachable
+          return res.bodyBytes;
+        }
+        return null;
+      } catch (_) {
+        // 404 for a local outbox id, offline, timeout: let the caller show a
+        // clean retry placeholder instead of throwing.
+        return null;
+      }
     }
+
+    final first = await fromBase(_base);
+    if (first != null) return first;
+    final fallback = _nextBase();
+    if (fallback == null) return null;
+    return fromBase(fallback);
   }
 
   @override

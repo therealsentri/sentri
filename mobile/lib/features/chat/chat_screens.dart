@@ -17,6 +17,16 @@ import '../../core/widgets/flat.dart';
 import '../sos/guardian_badges.dart';
 import 'chat_controller.dart';
 import 'chat_themes.dart';
+import 'doodle_screen.dart';
+
+/// Dark WhatsApp-style conversation palette. Header and input bar stay solid
+/// #202C33 so contrast holds over any wallpaper.
+const Color _kChatCanvas = Color(0xFF111B21);
+const Color _kChatBar = Color(0xFF202C33);
+const Color _kChatField = Color(0xFF2A3942);
+const Color _kChatOutgoing = Color(0xFF005C4B);
+const Color _kChatIncoming = Color(0xFF202C33);
+const Color _kChatBlue = Color(0xFF0084FF);
 
 /// v85–v88: chats, the way a messenger looks and works — one screen of
 /// conversations with your emergency contacts, bubbles and themes, WhatsApp
@@ -169,17 +179,19 @@ class _ThreadTile extends StatelessWidget {
 /// v88: the honest tick marks. ⏱ waiting → ✓ sent → ✓✓ delivered → green ✓✓ read.
 /// SMS messages stay at one tick: the carrier never confirms the landing.
 class _Ticks extends StatelessWidget {
-  const _Ticks(this.m, {this.size = 13});
+  const _Ticks(this.m, {this.size = 13, this.color});
   final ChatMessage m;
   final double size;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    if (!m.delivered) return Icon(Icons.schedule, size: size, color: Flat.muted(context));
+    final c = color ?? Flat.muted(context);
+    if (!m.delivered) return Icon(Icons.schedule, size: size, color: c);
     if (m.read) {
-      return Icon(Icons.done_all, size: size, color: const Color(0xFF34C759)); // green: they read it
+      return Icon(Icons.done_all, size: size, color: const Color(0xFF53BDEB)); // blue: they read it
     }
-    return Icon(m.delivered ? Icons.done_all : Icons.done, size: size, color: Flat.muted(context));
+    return Icon(Icons.done_all, size: size, color: c);
   }
 }
 
@@ -205,6 +217,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   final _input = TextEditingController();
   final _focus = FocusNode();
   bool _recording = false;
+  bool _noteExpanded = false;
   Timer? _meterTimer;
   double _voiceLevel = 0;
   final List<double> _voiceBars = List<double>.filled(24, 0.08);
@@ -244,48 +257,75 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   @override
   Widget build(BuildContext context) {
     final t = widget.i18n.t;
+    final hasText = _input.text.trim().isNotEmpty;
     return ListenableBuilder(
       listenable: widget.chat,
-      builder: (context, _) => Scaffold(
+      builder: (context, _) {
+        final bg = widget.chat.backgroundFor(widget.thread.key);
+        return Scaffold(
+        backgroundColor: _kChatCanvas,
         appBar: AppBar(
+          backgroundColor: _kChatBar,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          titleSpacing: 4,
           title: Row(children: [
-            _chatAvatar(widget.thread, radius: 22),
+            _chatAvatar(widget.thread, radius: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 widget.thread.title.isEmpty ? t('chat.nearby') : widget.thread.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Colors.white),
               ),
             ),
           ]),
           actions: [
             IconButton(
               tooltip: t('chat.themes'),
-              onPressed: _pickTheme,
+              onPressed: () => unawaited(_pickTheme()),
               icon: const Icon(Icons.palette_outlined),
             ),
           ],
         ),
         body: Column(children: [
-          // The one honest sentence about how this reaches the other phone.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text(
-              widget.thread.contactId == null ? t('chat.nearby_only') : t('chat.free_note'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13.5, height: 1.4, color: Flat.muted(context)),
+          // One compact, expandable line about how this reaches the other phone.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _noteExpanded = !_noteExpanded),
+            child: Container(
+              width: double.infinity,
+              color: _kChatBar,
+              padding: const EdgeInsets.fromLTRB(14, 5, 12, 5),
+              child: Row(children: [
+                Icon(Icons.info_outline, size: 14, color: Colors.white.withValues(alpha: 0.6)),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    widget.thread.contactId == null ? t('chat.nearby_only') : t('chat.free_note'),
+                    maxLines: _noteExpanded ? null : 1,
+                    overflow: _noteExpanded ? null : TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, height: 1.35, color: Colors.white.withValues(alpha: 0.72)),
+                  ),
+                ),
+                Icon(_noteExpanded ? Icons.expand_less : Icons.expand_more, size: 16, color: Colors.white.withValues(alpha: 0.6)),
+              ]),
             ),
           ),
           Expanded(
             child: Stack(children: [
-              Positioned.fill(child: CustomPaint(painter: _ChatDoodlePainter(color: _theme.accent))),
+              _ChatBackgroundView(background: bg),
               widget.thread.messages.isEmpty
-                  ? Center(child: Text(t('chat.say_hello'), style: TextStyle(color: Flat.muted(context))))
+                  ? Center(
+                      child: Text(
+                        t('chat.say_hello'),
+                        style: TextStyle(fontSize: 14, color: Colors.white.withValues(alpha: 0.6)),
+                      ),
+                    )
                   : ListView.builder(
                       reverse: true,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                       itemCount: widget.thread.messages.length,
                       itemBuilder: (context, i) {
                         // reversed list: newest at index 0
@@ -307,60 +347,66 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               label: t('chat.recording'),
               accent: _theme.accent,
             ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-              child: Row(children: [
-                IconButton(
-                  tooltip: t('chat.attach'),
-                  onPressed: _attach,
-                  icon: const Icon(Icons.photo_outlined),
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: _input,
-                    focusNode: _focus,
-                    minLines: 1,
-                    maxLines: 4,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      hintText: t('chat.type_hint'),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                    ),
-                    onChanged: (v) => setState(() {}),
-                    onSubmitted: (_) => _send(),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                if (_input.text.trim().isEmpty && !_recording)
+          Container(
+            color: _kChatBar,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                child: Row(children: [
                   IconButton(
-                    tooltip: t('chat.record'),
-                    onPressed: _toggleRecord,
-                    icon: const Icon(Icons.mic_none),
-                  )
-                else
+                    tooltip: t('chat.attach'),
+                    onPressed: () => unawaited(_attach()),
+                    icon: const Icon(Icons.photo_outlined, color: Colors.white70),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: _input,
+                      focusNode: _focus,
+                      minLines: 1,
+                      maxLines: 4,
+                      cursorColor: _kChatBlue,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: const TextStyle(fontSize: 16, color: Colors.white),
+                      decoration: InputDecoration(
+                        hintText: t('chat.type_hint'),
+                        hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
+                        filled: true,
+                        fillColor: _kChatField,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                      ),
+                      onChanged: (v) => setState(() {}),
+                      onSubmitted: (_) => _send(),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   IconButton(
                     tooltip: _recording ? t('chat.record_stop') : t('chat.record'),
-                    onPressed: _toggleRecord,
-                    icon: Icon(_recording ? Icons.stop_circle : Icons.mic, color: _recording ? Colors.red : null),
+                    onPressed: () => unawaited(_toggleRecord()),
+                    icon: Icon(
+                      _recording ? Icons.stop_circle : Icons.mic_none,
+                      color: _recording ? Colors.redAccent : Colors.white70,
+                    ),
                   ),
-                const SizedBox(width: 4),
-                GestureDetector(
-                  onTap: _send,
-                  child: CircleAvatar(
-                    radius: 21,
-                    backgroundColor: _theme.accent,
-                    child: const Icon(Icons.send, size: 19, color: Colors.white),
+                  const SizedBox(width: 4),
+                  GestureDetector(
+                    onTap: _recording || !hasText ? null : _send,
+                    child: CircleAvatar(
+                      radius: 22,
+                      backgroundColor: _kChatBlue.withValues(alpha: _recording || !hasText ? 0.45 : 1.0),
+                      child: const Icon(Icons.send, size: 19, color: Colors.white),
+                    ),
                   ),
-                ),
-              ]),
+                ]),
+              ),
             ),
           ),
         ]),
-      ),
+      );
+      },
     );
   }
 
@@ -493,48 +539,296 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     await widget.chat.edit(widget.thread, m, newText);
   }
 
-  void _pickTheme() {
-    showModalBottomSheet<void>(
+  /// v99: tabbed style sheet — bubble Themes, chat Wallpaper, and Draw.
+  Future<void> _pickTheme() async {
+    final choice = await showModalBottomSheet<String>(
       context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.i18n.t('chat.themes'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 14,
-              runSpacing: 14,
-              children: [
-                for (final theme in kChatThemes)
-                  GestureDetector(
-                    onTap: () {
-                      widget.chat.setTheme(widget.thread.key, theme.id);
-                      Navigator.of(sheetContext).pop();
-                    },
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(colors: theme.mine),
-                          border: Border.all(
-                            color: widget.chat.themeFor(widget.thread.key) == theme.id ? Colors.white : Colors.transparent,
-                            width: 2.5,
+      backgroundColor: _kChatBar,
+      isScrollControlled: true,
+      builder: (sheetContext) => _ChatStyleSheet(
+        chat: widget.chat,
+        thread: widget.thread,
+        i18n: widget.i18n,
+        onOpenDoodle: () => Navigator.of(sheetContext).pop('doodle'),
+      ),
+    );
+    if (!mounted || choice != 'doodle') return;
+    await _openDoodle();
+  }
+
+  Future<void> _openDoodle() async {
+    final result = await Navigator.of(context).push<DoodleResult>(
+      MaterialPageRoute<DoodleResult>(builder: (_) => const DoodleScreen()),
+    );
+    if (!mounted || result == null) return;
+    if (result.action == 'background') {
+      final path = result.path;
+      if (path == null || path.isEmpty) return;
+      widget.chat.setBackground(
+        widget.thread.key,
+        ChatBackground(
+          type: 'doodle',
+          color: _kChatCanvas,
+          imagePath: path,
+          dim: 0.2,
+          tiled: true,
+        ),
+      );
+    } else if (result.action == 'send') {
+      unawaited(widget.chat.sendMedia(widget.thread, bytes: result.bytes, mime: 'image/png'));
+    }
+  }
+}
+
+/// Renders the chosen chat wallpaper behind the messages: solid dark colour,
+/// faint doodle pattern, or a saved photo/doodle PNG (tiled or centred) with
+/// an optional dim scrim.
+class _ChatBackgroundView extends StatelessWidget {
+  const _ChatBackgroundView({required this.background});
+
+  final ChatBackground background;
+
+  @override
+  Widget build(BuildContext context) {
+    final path = background.imagePath;
+    return Positioned.fill(
+      child: ColoredBox(
+        color: background.color,
+        child: Stack(children: [
+          if (path != null && path.isNotEmpty)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                image: DecorationImage(
+                  image: FileImage(File(path)),
+                  fit: background.tiled ? null : BoxFit.cover,
+                  repeat: background.tiled ? ImageRepeat.repeat : ImageRepeat.noRepeat,
+                  scale: background.tiled ? 2.0 : 1.0,
+                ),
+              ),
+            )
+          else if (background.type == 'doodle')
+            CustomPaint(painter: _ChatDoodlePainter(color: Colors.white)),
+          if (background.dim > 0)
+            ColoredBox(color: Colors.black.withValues(alpha: background.dim.clamp(0.0, 0.85).toDouble())),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The tabbed Themes / Wallpaper / Draw palette sheet.
+class _ChatStyleSheet extends StatefulWidget {
+  const _ChatStyleSheet({
+    required this.chat,
+    required this.thread,
+    required this.i18n,
+    required this.onOpenDoodle,
+  });
+
+  final ChatController chat;
+  final ChatThread thread;
+  final I18n i18n;
+  final VoidCallback onOpenDoodle;
+
+  @override
+  State<_ChatStyleSheet> createState() => _ChatStyleSheetState();
+}
+
+class _ChatStyleSheetState extends State<_ChatStyleSheet> {
+  bool _pickingPhoto = false;
+
+  ChatBackground get _bg => widget.chat.backgroundFor(widget.thread.key);
+
+  void _set(ChatBackground next) => widget.chat.setBackground(widget.thread.key, next);
+
+  Future<void> _pickPhoto() async {
+    if (_pickingPhoto) return;
+    setState(() => _pickingPhoto = true);
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1440, imageQuality: 72);
+      if (x == null) return;
+      final bytes = await x.readAsBytes();
+      if (bytes.isEmpty) return;
+      final dir = await getApplicationSupportDirectory();
+      final file = File('${dir.path}/sentri-chat-wallpaper-${DateTime.now().millisecondsSinceEpoch}.jpg');
+      await file.writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      _set(ChatBackground(
+        type: 'image',
+        color: _kChatCanvas,
+        imagePath: file.path,
+        dim: 0.35,
+        tiled: false,
+      ));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not load that photo')));
+      }
+    } finally {
+      if (mounted) setState(() => _pickingPhoto = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = _bg;
+    final hasImage = (bg.imagePath ?? '').isNotEmpty;
+    return SafeArea(
+      child: DefaultTabController(
+        length: 3,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const TabBar(
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white60,
+            indicatorColor: _kChatBlue,
+            tabs: [
+              Tab(text: 'Themes'),
+              Tab(text: 'Wallpaper'),
+              Tab(text: 'Draw'),
+            ],
+          ),
+          SizedBox(
+            height: 286,
+            child: TabBarView(children: [
+              // Themes: the eight bubble gradient themes.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+                child: Wrap(
+                  spacing: 16,
+                  runSpacing: 16,
+                  children: [
+                    for (final theme in kChatThemes)
+                      GestureDetector(
+                        onTap: () {
+                          widget.chat.setTheme(widget.thread.key, theme.id);
+                          Navigator.of(context).pop();
+                        },
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(colors: theme.mine.length > 1 ? theme.mine : [theme.mine.first, theme.mine.first]),
+                              border: Border.all(
+                                color: widget.chat.themeFor(widget.thread.key) == theme.id ? Colors.white : Colors.transparent,
+                                width: 2.5,
+                              ),
+                            ),
+                            child: widget.chat.themeFor(widget.thread.key) == theme.id
+                                ? const Icon(Icons.check, color: Colors.white, size: 20)
+                                : null,
+                          ),
+                          const SizedBox(height: 4),
+                        ]),
+                      ),
+                  ],
+                ),
+              ),
+              // Wallpaper: dark swatches, doodle pattern, photo, dim, reset.
+              ListView(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                children: [
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (final option in kChatBackgrounds)
+                        GestureDetector(
+                          onTap: () => _set(option),
+                          child: Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: option.color,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: bg == option ? _kChatBlue : Colors.white24,
+                                width: bg == option ? 2.5 : 1,
+                              ),
+                            ),
+                            child: option.type == 'doodle'
+                                ? Icon(Icons.draw_outlined, size: 20, color: bg == option ? _kChatBlue : Colors.white70)
+                                : (bg == option ? const Icon(Icons.check, color: Colors.white, size: 20) : null),
                           ),
                         ),
-                        child: widget.chat.themeFor(widget.thread.key) == theme.id
-                            ? const Icon(Icons.check, color: Colors.white, size: 20)
-                            : null,
-                      ),
-                      const SizedBox(height: 4),
-                    ]),
+                    ],
                   ),
-              ],
-            ),
-          ]),
-        ),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _pickingPhoto ? null : () => unawaited(_pickPhoto()),
+                        icon: const Icon(Icons.photo_library_outlined, size: 18),
+                        label: const Text('Choose photo'),
+                        style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white30)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton.icon(
+                      onPressed: () => _set(kDefaultChatBackground),
+                      icon: const Icon(Icons.restart_alt, size: 18),
+                      label: const Text('Reset'),
+                      style: TextButton.styleFrom(foregroundColor: Colors.white70),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Text('Dim', style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.8))),
+                    Expanded(
+                      child: Slider(
+                        value: bg.dim.clamp(0.0, 0.85).toDouble(),
+                        min: 0,
+                        max: 0.85,
+                        onChanged: (v) => _set(bg.copyWith(dim: v.clamp(0.0, 0.85).toDouble())),
+                      ),
+                    ),
+                  ]),
+                  if (hasImage) ...[
+                    Row(children: [
+                      const Text('Fit', style: TextStyle(fontSize: 13, color: Colors.white70)),
+                      const SizedBox(width: 12),
+                      ChoiceChip(
+                        label: const Text('Centered'),
+                        selected: !bg.tiled,
+                        onSelected: (_) => _set(bg.copyWith(tiled: false)),
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text('Tiled'),
+                        selected: bg.tiled,
+                        onSelected: (_) => _set(bg.copyWith(tiled: true)),
+                      ),
+                    ]),
+                  ],
+                ],
+              ),
+              // Draw: jump to the full-screen doodle pad.
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.draw_outlined, size: 44, color: _kChatBlue),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Draw your own chat wallpaper, or send a doodle as a photo.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, color: Colors.white70, height: 1.45),
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: widget.onOpenDoodle,
+                      icon: const Icon(Icons.brush),
+                      label: const Text('Open doodle pad'),
+                      style: FilledButton.styleFrom(backgroundColor: _kChatBlue, foregroundColor: Colors.white),
+                    ),
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+        ]),
       ),
     );
   }
@@ -562,40 +856,52 @@ class _Bubble extends StatelessWidget {
           margin: const EdgeInsets.symmetric(vertical: 4),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.grey.withValues(alpha: 0.18),
+            color: Colors.white.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(18),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.block_outlined, size: 13, color: Flat.muted(context)),
+            Icon(Icons.block_outlined, size: 13, color: Colors.white.withValues(alpha: 0.7)),
             const SizedBox(width: 6),
-            Text(t('chat.deleted'), style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: Flat.muted(context))),
+            Text(t('chat.deleted'), style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: Colors.white.withValues(alpha: 0.7))),
           ]),
         ),
       );
     }
+    final meta = Row(mainAxisSize: MainAxisSize.min, children: [
+      if (message.edited) ...[
+        Text(t('chat.edited'), style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: Colors.white.withValues(alpha: 0.72))),
+        const SizedBox(width: 4),
+      ],
+      Text(_clock(message.at), style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.72))),
+      if (mine) ...[
+        const SizedBox(width: 4),
+        _Ticks(message, size: 13, color: Colors.white.withValues(alpha: 0.72)),
+      ],
+    ]);
     final content = <Widget>[
       if (message.mediaMime != null) ...[
         if ((message.mediaMime ?? '').startsWith('image/'))
           _PhotoBubble(m: message, chat: chat)
         else
-          _VoiceBubble(m: message, chat: chat, accent: mine ? Colors.white : Theme.of(context).colorScheme.primary),
+          _VoiceBubble(m: message, chat: chat, accent: mine ? Colors.white : _kChatBlue),
       ],
       if (message.body.isNotEmpty)
-        Text(
-          message.body,
-          style: const TextStyle(fontSize: 17, height: 1.4, color: Colors.white),
-        ),
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        if (message.edited) ...[
-          Text(t('chat.edited'), style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: Colors.white.withValues(alpha: 0.7))),
-          const SizedBox(width: 4),
-        ],
-        Text(_clock(message.at), style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.75))),
-        if (mine) ...[
-          const SizedBox(width: 4),
-          _Ticks(message, size: 13),
-        ],
-      ]),
+        RichText(
+          text: TextSpan(
+            style: const TextStyle(fontSize: 16, height: 1.4, color: Colors.white),
+            children: [
+              TextSpan(text: message.body),
+              const WidgetSpan(child: SizedBox(width: 8)),
+              WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: meta,
+              ),
+            ],
+          ),
+        )
+      else
+        Align(alignment: Alignment.centerRight, child: meta),
       if (mine && !message.delivered && (message.note ?? '').isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 2),
@@ -607,16 +913,21 @@ class _Bubble extends StatelessWidget {
         ),
     ];
     final bubble = Container(
-      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.84),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.80),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
+        color: theme.flat ? (mine ? _kChatOutgoing : _kChatIncoming) : null,
         borderRadius: BorderRadius.only(
           topLeft: const Radius.circular(18),
           topRight: const Radius.circular(18),
-          bottomLeft: Radius.circular(mine ? 18 : 5),
-          bottomRight: Radius.circular(mine ? 5 : 18),
+          bottomLeft: Radius.circular(mine ? 18 : 4),
+          bottomRight: Radius.circular(mine ? 4 : 18),
         ),
-        gradient: mine ? LinearGradient(colors: [theme.mine.first, darken(theme.mine.last)]) : LinearGradient(colors: theme.theirs),
+        gradient: theme.flat
+            ? null
+            : (mine
+                ? LinearGradient(colors: [theme.mine.first, darken(theme.mine.last)])
+                : LinearGradient(colors: theme.theirs)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: content),
     );
@@ -682,8 +993,9 @@ class _PhotoBubbleState extends State<_PhotoBubble> {
 
   Future<void> _open(List<int> bytes) async {
     final tag = 'chat-photo-${widget.m.id}';
+    final ext = (widget.m.mediaMime ?? '').contains('png') ? 'png' : 'jpg';
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _PhotoViewer(bytes: Uint8List.fromList(bytes), name: 'sentri-${widget.m.id}.jpg', heroTag: tag),
+      builder: (_) => _PhotoViewer(bytes: Uint8List.fromList(bytes), name: 'sentri-${widget.m.id}.$ext', heroTag: tag),
     ));
   }
 
@@ -1003,7 +1315,7 @@ class _RecordingMeter extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(14, 2, 14, 6),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: Flat.card(context),
+        color: _kChatField,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.red.withValues(alpha: 0.45)),
       ),
@@ -1014,7 +1326,7 @@ class _RecordingMeter extends StatelessWidget {
               boxShadow: [BoxShadow(color: Colors.red.withValues(alpha: 0.4 + 0.4 * level), blurRadius: 10)]),
         ),
         const SizedBox(width: 10),
-        Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+        Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white)),
         const SizedBox(width: 12),
         Expanded(
           child: SizedBox(

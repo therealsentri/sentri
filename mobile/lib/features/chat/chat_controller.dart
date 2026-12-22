@@ -141,10 +141,10 @@ class ChatThread {
 
   /// The contact entry id when this conversation is backed by the server
   /// (null for a phone we only know through the nearby mesh).
-  final String? contactId;
+  String? contactId;
 
   /// The contact's phone number (E.164) when known from the contact list.
-  final String phone;
+  String phone;
 
   /// Mutable: the server refresh may learn the real name after creation.
   String title;
@@ -419,12 +419,12 @@ class ChatController extends ChangeNotifier {
   /// contact list — names from the contacts tab, ids for the server, and the
   /// phone hash that ties incoming mesh messages to the right person.
   Future<void> _syncContactThreads() async {
+    final names = await _peopleNames();
     try {
       final raw = await store.read(_contactsCacheKey);
       if (raw == null) return;
       final decoded = jsonDecode(raw);
       if (decoded is! List) return;
-      final names = await _peopleNames();
       final badges = await _peopleBadges();
       for (final c in decoded) {
         if (c is! Map<String, dynamic>) continue;

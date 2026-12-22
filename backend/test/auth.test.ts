@@ -6,7 +6,7 @@ import { signAccessToken, verifyAccessToken } from '../src/modules/auth/jwt.js';
 import { MemoryUserRepo } from '../src/modules/auth/memory-user-repo.js';
 import { MemoryOtpStore, OtpService } from '../src/modules/auth/otp.js';
 import { ContactError, MAX_CONTACTS, normalizePhone, validateContacts } from '../src/modules/auth/phone.js';
-import { makeAuthenticator, registerAuthRoutes } from '../src/modules/auth/routes.js';
+import { ACCESS_TTL_SEC, makeAuthenticator, registerAuthRoutes } from '../src/modules/auth/routes.js';
 import { REFRESH_GRACE_MS } from '../src/modules/auth/pg-user-repo.js';
 import { SmsBudgetGuard } from '../src/modules/budget/budget.js';
 import { MockSmsProvider } from '../src/providers/sms/SmsProvider.js';
@@ -166,6 +166,8 @@ describe('OTP service', () => {
 
 describe('auth + onboarding routes', () => {
   async function setup(devEcho = false) {
+    let now = Date.now();
+    const clock = () => now;
     const h = await harness();
     const sms = new MockSmsProvider(0);
     const users = new MemoryUserRepo(h.store);
@@ -173,7 +175,7 @@ describe('auth + onboarding routes', () => {
     const budget = new SmsBudgetGuard({ dailyLimitKobo: 1_000_000, emergencyReservePct: 20, perUserDailyKobo: 1_000_000 });
     let n = 0;
     const otp = new OtpService(new MemoryOtpStore(), sms, fc, budget, () => `o${++n}`);
-    const auth = makeAuthenticator(SECRET, Date.now);
+    const auth = makeAuthenticator(SECRET, clock);
     const app = buildApp({
       engine: h.engine,
       authenticate: auth.userId,
@@ -181,7 +183,7 @@ describe('auth + onboarding routes', () => {
       ackLimiter: new FixedWindowLimiter(100, 60_000),
     });
     registerAuthRoutes(app, {
-      otp, users, jwtSecret: SECRET, pinPepper: PEPPER, clock: Date.now, defaultCountryCode: '234',
+      otp, users, jwtSecret: SECRET, pinPepper: PEPPER, clock, defaultCountryCode: '234',
       devLastCode: devEcho ? () => /(\d{6})/.exec(sms.sent.at(-1)?.text ?? '')?.[1] ?? null : undefined,
       ipLimiter: new FixedWindowLimiter(100, 60_000), authenticate: auth,
     });
@@ -194,7 +196,7 @@ describe('auth + onboarding routes', () => {
         payload: { phone, code, platform: 'android', publicKey: key, boxPublicKey: key },
       });
     };
-    return { h, app, sms, signIn, users };
+    return { h, app, sms, signIn, users, advance: (ms: number) => (now += ms) };
   }
 
   it('the code is only echoed back when dev echo is on, and then it is the real one', async () => {
@@ -324,7 +326,7 @@ describe('auth + onboarding routes', () => {
     expect(b.deviceId).not.toBe(a.deviceId);
   });
 
-  it('instant sign-up: the phone number alone creates or resumes an account, no code involved', async () => {
+  it('instant sign-up: a brand-new phone gets an account with no code, but an existing number must prove who it is', async () => {
     const { app } = await setup();
     const post = (phone: string, publicKey: string) =>
       app.inject({
@@ -335,20 +337,15 @@ describe('auth + onboarding routes', () => {
     const first = await post('08039998888', Buffer.alloc(32, 1).toString('base64'));
     expect(first.statusCode).toBe(200);
     expect(first.json().isNew).toBe(true);
-    // The same number on a DIFFERENT device (different public key) resumes the
-    // account straight away — there is no verification code in the app any more.
+    // An existing number can no longer be resumed by phone alone: the app has
+    // to ask for the previous emergency code instead.
     const again = await post('08039998888', Buffer.alloc(32, 2).toString('base64'));
-    expect(again.statusCode).toBe(200);
-    expect(again.json().isNew).toBe(false);
-    expect(again.json().userId).toBe(first.json().userId);
-    expect(again.json().deviceId).not.toBe(first.json().deviceId);
-    // The same number typed in international form is still ONE account - the
-    // number is normalised to one format, and the phone has a UNIQUE index in
-    // the database, so no second account can ever exist for it.
+    expect(again.statusCode).toBe(403);
+    expect(again.json()).toEqual({ error: 'identity_required' });
+    // The number is normalised, so the international form hits the same guard.
     const intl = await post('+2348039998888', Buffer.alloc(32, 3).toString('base64'));
-    expect(intl.statusCode).toBe(200);
-    expect(intl.json().isNew).toBe(false);
-    expect(intl.json().userId).toBe(first.json().userId);
+    expect(intl.statusCode).toBe(403);
+    expect(intl.json()).toEqual({ error: 'identity_required' });
     // Malformed input is still refused.
     const bad = await app.inject({
       method: 'POST',
@@ -356,5 +353,81 @@ describe('auth + onboarding routes', () => {
       payload: { phone: '12', platform: 'android', publicKey: 'x', boxPublicKey: 'x' },
     });
     expect(bad.statusCode).toBeGreaterThanOrEqual(400);
+  });
+
+  describe('returning-user login (phone + previous emergency code)', () => {
+    const key = Buffer.alloc(32, 7).toString('base64');
+    const key2 = Buffer.alloc(32, 8).toString('base64');
+
+    async function existingAccount() {
+      const t = await setup();
+      const created = await t.app.inject({
+        method: 'POST',
+        url: '/v1/auth/instant',
+        payload: { phone: '08031234567', platform: 'android', publicKey: key, boxPublicKey: key },
+      });
+      expect(created.statusCode).toBe(200);
+      const { userId, accessToken } = created.json();
+      const bearer = { authorization: `Bearer ${accessToken}` };
+      expect((await t.app.inject({ method: 'PUT', url: '/v1/me/contacts', headers: bearer, payload: { contacts } })).statusCode).toBe(200);
+      expect((await t.app.inject({ method: 'PUT', url: '/v1/me/pins', headers: bearer, payload: { cancelPin: '2580', duressPin: '0852' } })).statusCode).toBe(204);
+      return { ...t, userId };
+    }
+
+    const returning = (app: Awaited<ReturnType<typeof setup>>['app'], phone: string, emergencyCode: string, publicKey = key2) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/auth/returning',
+        payload: { phone, emergencyCode, platform: 'android', publicKey, boxPublicKey: publicKey },
+      });
+
+    it('the correct cancel PIN on an existing account returns a valid session and the same userId, preserving contacts and PINs', async () => {
+      const { app, users, userId } = await existingAccount();
+      const r = await returning(app, '08031234567', '2580');
+      expect(r.statusCode).toBe(200);
+      const body = r.json();
+      expect(body.userId).toBe(userId);
+      expect(body.deviceId).toBeTruthy();
+      expect(body.expiresIn).toBe(ACCESS_TTL_SEC);
+      expect(verifyAccessToken(body.accessToken, SECRET, Date.now())).toEqual({ sub: userId, did: body.deviceId });
+      // The new session actually works and the restored account still has its contacts/PINs.
+      const bearer = { authorization: `Bearer ${body.accessToken}` };
+      expect((await app.inject({ method: 'GET', url: '/v1/me/contacts', headers: bearer })).json().contacts).toHaveLength(3);
+      const pins = await users.getPins(userId);
+      expect(pins).not.toBeNull();
+      // Refresh token works too.
+      const ref = await app.inject({ method: 'POST', url: '/v1/auth/refresh', payload: { deviceId: body.deviceId, refreshToken: body.refreshToken } });
+      expect(ref.statusCode).toBe(200);
+    });
+
+    it('rejects the duress PIN, a wrong PIN and an unknown phone with the exact same generic 401', async () => {
+      const { app } = await existingAccount();
+      const duress = await returning(app, '08031234567', '0852');
+      const wrong = await returning(app, '08031234567', '9999');
+      const unknown = await returning(app, '08037777777', '2580');
+      for (const r of [duress, wrong, unknown]) {
+        expect(r.statusCode).toBe(401);
+        expect(r.json()).toEqual({ error: 'invalid_credentials' });
+      }
+      // Normalised international form of the real number still works.
+      const good = await returning(app, '+2348031234567', '2580');
+      expect(good.statusCode).toBe(200);
+    });
+
+    it('locks a number for five minutes after five failures, and unlocks afterwards', async () => {
+      const { app, advance } = await existingAccount();
+      for (let i = 0; i < 5; i++) {
+        const r = await returning(app, '08031234567', '1111');
+        expect(r.statusCode).toBe(401);
+        expect(r.json()).toEqual({ error: 'invalid_credentials' });
+      }
+      // Even the right code is refused during the lockout.
+      const locked = await returning(app, '08031234567', '2580');
+      expect(locked.statusCode).toBe(401);
+      expect(locked.json()).toEqual({ error: 'invalid_credentials' });
+      advance(5 * 60_000 + 1);
+      const unlocked = await returning(app, '08031234567', '2580');
+      expect(unlocked.statusCode).toBe(200);
+    });
   });
 });

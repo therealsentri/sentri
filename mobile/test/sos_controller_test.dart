@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentri/core/net/api.dart';
 import 'package:sentri/core/storage/key_value_store.dart';
+import 'package:sentri/features/sos/local_pin_vault.dart';
 import 'package:sentri/features/sos/sos_controller.dart';
 
 import 'helpers.dart';
@@ -178,39 +181,46 @@ void main() {
       expect(r.sos.offlineQueued, isFalse);
     });
 
-    test('no data, no waiting: the alert is offered to the nearby mesh at once, with the location', () async {
-      final cs = ContactStore(MemoryKeyValueStore());
-      await cs.save(const [
+    test('no data: one real SMS per saved contact after the window, with the location', () async {
+      final r = await SmsRig.create();
+      r.api.unreachable = true;
+      await r.saveContacts(const [
         LocalContact(phone: '+2348031112222', locale: 'en'),
         LocalContact(phone: '+2348033334444', locale: 'en'),
       ]);
-      final alerts = <String>[];
-      final r = await Rig.create(contacts: cs, onOfflineAlert: (body) async => alerts.add(body));
-      r.api.unreachable = true;
       await r.sos.trigger('shake');
-      // The mesh alert waits for the cancel window to be over: a cancelled
-      // countdown must never alert anyone.
+      // Nothing goes out while the 5 s cancel window is open.
       await settle();
-      expect(alerts, isEmpty);
+      expect(r.smsCalls, isEmpty);
+      expect(r.sos.smsSentCount, 0);
+      expect(r.sos.offlineAlertSent, isFalse);
       await r.timers.advance(const Duration(seconds: 5));
       await settle();
-      expect(alerts.length, 1);
-      expect(alerts.single, contains('SOS via Sentri'));
-      expect(alerts.single, contains('maps.google.com'));
+      expect(r.smsCalls, hasLength(2));
+      expect(r.smsCalls.map((c) => c.phone), containsAll(['+2348031112222', '+2348033334444']));
+      for (final c in r.smsCalls) {
+        expect(c.body, contains('SOS via Sentri'));
+        expect(c.body, contains('maps.google.com'));
+      }
+      expect(r.sos.smsSentCount, 2);
+      expect(r.sos.offlineAlertSent, isTrue);
+      final j = jsonDecode((await r.store.read('sos.sms.v1'))!) as Map<String, dynamic>;
+      expect(j['phones'], hasLength(2));
     });
 
-    test('a duress alert stays silent on the mesh: the person may be watched', () async {
-      final cs = ContactStore(MemoryKeyValueStore());
-      await cs.save(const [LocalContact(phone: '+2348031112222', locale: 'en')]);
-      final alerts = <String>[];
-      final r = await Rig.create(contacts: cs, onOfflineAlert: (body) async => alerts.add(body));
+    test('a duress alert sends no SMS and raises no siren: the person may be watched', () async {
+      final r = await SmsRig.create();
       r.api.unreachable = true;
+      await r.saveContacts(const [LocalContact(phone: '+2348031112222', locale: 'en')]);
       await r.sos.trigger('shake');
       await r.timers.advance(const Duration(seconds: 1));
       expect(await r.sos.submitPin('4321'), PinUiResult.cancelled); // the duress PIN
       await r.timers.advance(const Duration(seconds: 10));
       await settle();
-      expect(alerts, isEmpty);
+      expect(r.smsCalls, isEmpty);
+      expect(r.sirenStarts, isEmpty);
+      expect(r.sos.smsSentCount, 0);
+      expect(r.sos.offlineAlertSent, isFalse);
     });
 
     test('if data drops DURING an alert, three failed location updates show the saved-offline notice', () async {
@@ -301,4 +311,152 @@ void main() {
       expect(await r4.pending.read('sos.pending.v1'), isNull);
     });
   });
+
+  group('offline SMS and local siren', () {
+    test('siren starts only after the cancel window and stops on the cancel PIN', () async {
+      final r = await SmsRig.create();
+      r.api.unreachable = true;
+      await r.sos.trigger('shake');
+      await r.timers.advance(const Duration(seconds: 4));
+      expect(r.sirenStarts, isEmpty);
+      await r.timers.advance(const Duration(seconds: 1));
+      await settle();
+      expect(r.sirenStarts, hasLength(1));
+      expect(await r.sos.submitPin('1234'), PinUiResult.cancelled);
+      await settle();
+      expect(r.sirenStops, hasLength(1));
+      expect(await r.store.read('sos.sms.v1'), isNull);
+    });
+
+    test('no signal at all: still raises the siren and honestly reports zero SMS', () async {
+      final r = await SmsRig.create(accepted: false);
+      r.api.unreachable = true;
+      await r.saveContacts(const [LocalContact(phone: '+2348031112222', locale: 'en')]);
+      await r.sos.trigger('shake');
+      await r.timers.advance(const Duration(seconds: 5));
+      await settle();
+      expect(r.smsCalls, hasLength(1));
+      expect(r.sos.smsSentCount, 0);
+      expect(r.sos.offlineAlertSent, isFalse);
+      expect(r.sirenStarts, hasLength(1));
+      expect(await r.store.read('sos.sms.v1'), isNull);
+    });
+
+    test('repeated offline ticks never send more than one initial SMS per contact per alert', () async {
+      final r = await SmsRig.create();
+      r.api.unreachable = true;
+      await r.saveContacts(const [LocalContact(phone: '+2348031112222', locale: 'en')]);
+      await r.sos.trigger('shake');
+      await r.timers.advance(const Duration(minutes: 2));
+      await settle();
+      expect(r.smsCalls, hasLength(1));
+      expect(r.sos.smsSentCount, 1);
+    });
+
+    test('data dropping mid-alert sends SMS, starts the siren, and stops it when data returns', () async {
+      final r = await SmsRig.create();
+      await r.saveContacts(const [LocalContact(phone: '+2348031112222', locale: 'en')]);
+      await r.sos.trigger('shake');
+      await r.timers.advance(const Duration(seconds: 5));
+      await settle();
+      expect(r.smsCalls, isEmpty);
+      expect(r.sirenStarts, isEmpty);
+
+      r.api.unreachable = true;
+      await r.timers.advance(const Duration(seconds: 10));
+      await settle();
+      expect(r.smsCalls, hasLength(1));
+      expect(r.sirenStarts, hasLength(1));
+      expect(r.sos.offlineAlertSent, isTrue);
+
+      r.api.unreachable = false;
+      r.sos.networkRestored();
+      await settle();
+      expect(r.sirenStops, hasLength(1));
+      expect(await r.store.read('sos.pending.v1'), isNull);
+    });
+
+    test('resumePending sends SMS when offline and keeps pending until the server confirms', () async {
+      final r = await SmsRig.create();
+      r.api.unreachable = true;
+      await r.saveContacts(const [LocalContact(phone: '+2348031112222', locale: 'en')]);
+      await r.store.write('sos.pending.v1', '{"t":"shake","at":${r.timers.now().millisecondsSinceEpoch}}');
+      await r.sos.resumePending();
+      await settle();
+      expect(r.smsCalls, hasLength(1));
+      expect(r.sirenStarts, hasLength(1));
+      expect(await r.store.read('sos.pending.v1'), isNotNull);
+
+      r.api.unreachable = false;
+      r.sos.networkRestored();
+      await settle();
+      expect(r.sos.serverConfirmed, isTrue);
+      expect(await r.store.read('sos.pending.v1'), isNull);
+      expect(r.sirenStops, hasLength(1));
+      expect(r.smsCalls, hasLength(1)); // no duplicate send when data returns
+    });
+
+    test('the local siren also stops on dismiss', () async {
+      final r = await SmsRig.create();
+      r.api.unreachable = true;
+      await r.sos.trigger('shake');
+      await r.timers.advance(const Duration(seconds: 5));
+      await settle();
+      expect(r.sirenStarts, hasLength(1));
+      r.api.unreachable = false;
+      r.api.locationState = 'acknowledged';
+      await r.timers.advance(const Duration(seconds: 10));
+      expect(r.sos.phase, SosPhase.acknowledged);
+      r.sos.dismiss();
+      await settle();
+      expect(r.sirenStops, hasLength(1));
+    });
+  });
+}
+
+/// A rig with a real [ContactStore], an injected SMS bridge and siren callbacks.
+class SmsRig {
+  SmsRig._({bool accepted = true}) : _accepted = accepted {
+    contacts = ContactStore(store);
+    final vault = LocalPinVault(MemoryKeyValueStore(), iterations: 100);
+    _pinReady = vault.save('1234', '4321');
+    sos = SosController(
+      api: api,
+      vault: vault,
+      location: FakeLocation(),
+      battery: FakeBattery(),
+      timers: timers,
+      pending: store,
+      contacts: contacts,
+      sms: (phone, body) async {
+        smsCalls.add((phone: phone, body: body));
+        return _accepted;
+      },
+      onSirenStart: () async {
+        sirenStarts.add('start');
+      },
+      onSirenStop: () async {
+        sirenStops.add('stop');
+      },
+    );
+  }
+
+  static Future<SmsRig> create({bool accepted = true}) async {
+    final r = SmsRig._(accepted: accepted);
+    await r._pinReady;
+    return r;
+  }
+
+  final bool _accepted;
+  late final Future<void> _pinReady;
+  final FakeApi api = FakeApi();
+  final FakeTimers timers = FakeTimers();
+  final MemoryKeyValueStore store = MemoryKeyValueStore();
+  final List<({String phone, String body})> smsCalls = [];
+  final List<String> sirenStarts = [];
+  final List<String> sirenStops = [];
+  late final ContactStore contacts;
+  late final SosController sos;
+
+  Future<void> saveContacts(List<LocalContact> cs) => contacts.save(cs);
 }

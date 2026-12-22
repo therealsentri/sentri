@@ -1,7 +1,7 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { PinError, createPinPair } from '../../lib/pin.js';
+import { PinError, createPinPair, evaluatePin } from '../../lib/pin.js';
 import type { FixedWindowLimiter } from '../../lib/rate-limit.js';
 import { hashToken } from '../../lib/tokens.js';
 import { signAccessToken, verifyAccessToken, type AccessClaims } from './jwt.js';
@@ -104,11 +104,10 @@ export function registerAuthRoutes(app: FastifyInstance, d: AuthRouteDeps): void
   });
 
   /**
-   * Instant sign-up: no Telegram, no code. The phone number IS the sign-up — a
-   * brand-new phone gets an account and a session immediately, and a returning
-   * number resumes its own account the same way (no verification code exists
-   * anywhere in the mobile flow any more; the OTP endpoints below remain only
-   * for the website PWA).
+   * Instant sign-up: no Telegram, no code. A brand-new phone gets an account and
+   * a session immediately. A number that already has an account must prove who
+   * it is with its previous emergency code at /v1/auth/returning instead of
+   * silently resuming someone else's account.
    */
   app.post('/v1/auth/instant', async (req, reply) => {
     if (!d.ipLimiter.allow(`instant:${req.ip}`)) return reply.code(429).send({ error: 'rate_limited' });
@@ -124,6 +123,7 @@ export function registerAuthRoutes(app: FastifyInstance, d: AuthRouteDeps): void
     const phone = normalizePhone(b.phone, d.defaultCountryCode);
     if (!phone) return reply.code(400).send({ error: 'invalid_phone' });
     const { userId, isNew } = await d.users.findOrCreateUserByPhone(phone, b.locale ?? 'en');
+    if (!isNew) return reply.code(403).send({ error: 'identity_required' });
     const refreshToken = newRefreshToken();
     const deviceId = await d.users.registerDevice(
       userId,
@@ -132,6 +132,83 @@ export function registerAuthRoutes(app: FastifyInstance, d: AuthRouteDeps): void
     );
     const accessToken = signAccessToken({ sub: userId, did: deviceId }, d.jwtSecret, ACCESS_TTL_SEC, d.clock());
     return reply.send({ userId, deviceId, accessToken, refreshToken, expiresIn: ACCESS_TTL_SEC, isNew });
+  });
+
+  // ---- returning user (phone + previous emergency code) ----
+
+  const RETURNING_MAX_FAILURES = 5;
+  const RETURNING_LOCK_MS = 5 * 60_000;
+  const RETURNING_MAX_KEYS = 50_000;
+  /** Bounded in-memory attempt/lockout map, keyed by a peppered phone HMAC (never the raw number). */
+  const returningAttempts = new Map<string, { fails: number; lockedUntil: number }>();
+  // Burn the same scrypt work when the phone has no account or no PINs, so an
+  // unknown number and a wrong code look the same in body and timing.
+  const dummySalt = randomBytes(16).toString('base64');
+  const dummyHash = randomBytes(32).toString('base64');
+  const dummyPins = {
+    cancel: { salt: dummySalt, hash: dummyHash },
+    duress: { salt: dummySalt, hash: dummyHash },
+  };
+  const invalidCredentials = { error: 'invalid_credentials' };
+  const phoneHmac = (phone: string) => createHmac('sha256', d.pinPepper).update(phone).digest('hex');
+
+  const noteReturningFailure = (key: string) => {
+    const now = d.clock();
+    if (returningAttempts.size >= RETURNING_MAX_KEYS) {
+      for (const [k, v] of returningAttempts) if (now >= v.lockedUntil) returningAttempts.delete(k);
+    }
+    const cur = returningAttempts.get(key);
+    if (!cur || (cur.lockedUntil > 0 && now >= cur.lockedUntil)) {
+      if (!returningAttempts.has(key) && returningAttempts.size >= RETURNING_MAX_KEYS) return;
+      returningAttempts.set(key, { fails: 1, lockedUntil: 0 });
+      return;
+    }
+    if (cur.lockedUntil > 0) return; // already locked; the route rejects before calling this
+    cur.fails = Math.min(cur.fails + 1, RETURNING_MAX_FAILURES);
+    if (cur.fails >= RETURNING_MAX_FAILURES) cur.lockedUntil = now + RETURNING_LOCK_MS;
+  };
+
+  /**
+   * Returning user: the phone number plus their previous emergency (cancel) code
+   * restores the whole account — no OTP, no contacts step, no PIN re-creation.
+   */
+  app.post('/v1/auth/returning', async (req, reply) => {
+    if (!d.ipLimiter.allow(`returning-ip:${req.ip}`)) return reply.code(429).send({ error: 'rate_limited' });
+    const b = z
+      .object({
+        phone: z.string().min(6).max(24),
+        emergencyCode: z.string().min(1).max(24),
+        platform: z.enum(['android', 'ios', 'web']),
+        publicKey: Key32,
+        boxPublicKey: Key32,
+        locale: LocaleSchema.optional(),
+      })
+      .parse(req.body);
+    const phone = normalizePhone(b.phone, d.defaultCountryCode);
+    if (!phone) return reply.code(400).send({ error: 'invalid_phone' });
+    const key = phoneHmac(phone);
+    if (!d.ipLimiter.allow(`returning-phone:${key}`)) return reply.code(429).send({ error: 'rate_limited' });
+    const lock = returningAttempts.get(key);
+    if (lock && d.clock() < lock.lockedUntil) return reply.code(401).send(invalidCredentials);
+
+    const userId = await d.users.findUserByPhone(phone);
+    const pins = userId ? await d.users.getPins(userId) : null;
+    // evaluatePin checks BOTH PINs for uniform work; only 'cancel' proves
+    // ownership, so the duress PIN can never be used to sign in.
+    const decision = await evaluatePin(b.emergencyCode, pins ?? dummyPins, d.pinPepper);
+    if (!userId || !pins || decision !== 'cancel') {
+      noteReturningFailure(key);
+      return reply.code(401).send(invalidCredentials);
+    }
+    returningAttempts.delete(key);
+    const refreshToken = newRefreshToken();
+    const deviceId = await d.users.registerDevice(
+      userId,
+      { platform: b.platform, publicKey: b.publicKey, boxPublicKey: b.boxPublicKey },
+      hashToken(refreshToken),
+    );
+    const accessToken = signAccessToken({ sub: userId, did: deviceId }, d.jwtSecret, ACCESS_TTL_SEC, d.clock());
+    return reply.send({ userId, deviceId, accessToken, refreshToken, expiresIn: ACCESS_TTL_SEC, isNew: false });
   });
 
   app.post('/v1/auth/refresh', async (req, reply) => {

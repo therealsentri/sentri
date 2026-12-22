@@ -205,11 +205,13 @@ Future<void> _ensureLocal() async {
   if (_localReady) return;
   _localReady = true;
   try {
-    await _local.initialize(InitializationSettings(
-      android: const AndroidInitializationSettings('@drawable/ic_stat_sentri'),
-      iOS: const DarwinInitializationSettings(),
+    await _local.initialize(
+      const InitializationSettings(
+        android: AndroidInitializationSettings('@drawable/ic_stat_sentri'),
+        iOS: DarwinInitializationSettings(),
+      ),
       onDidReceiveNotificationResponse: (r) => onNotificationTap?.call(r.payload),
-    ));
+    );
   } catch (_) {
     // Nothing about this may break scheduling; the plugin can still be usable.
   }
@@ -623,7 +625,6 @@ Future<void> showOfflineChatNote(String from, String body, {bool emergency = fal
           enableVibration: true,
           vibrationPattern: emergency ? _alarmPattern : null,
           category: AndroidNotificationCategory.message,
-          style: AndroidNotificationStyle.messaging,
           styleInformation: style,
           groupKey: 'sentri_chats',
           setAsGroupSummary: false,

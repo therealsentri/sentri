@@ -1,16 +1,23 @@
 package ng.sentri.sentri
 
 import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import android.telephony.SmsManager
 import android.util.Log
+import androidx.core.app.NotificationCompat
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -139,6 +146,33 @@ object SentriEngine {
                 "startVoiceNote" -> result.success(VoiceNotes.start(app))
                 "stopVoiceNote" -> result.success(VoiceNotes.stop())
                 "voiceLevel" -> result.success(VoiceNotes.level())
+                // Offline SOS: one carrier text per emergency contact. Works with
+                // no mobile data whenever the phone has network signal. True means
+                // only that the carrier accepted the text, NEVER that it arrived.
+                "sendEmergencySms" -> {
+                    val phone = call.argument<String>("phone")?.trim().orEmpty()
+                    val body = call.argument<String>("body").orEmpty()
+                    result.success(phone.isNotEmpty() && body.isNotEmpty() && sendEmergencySms(app, phone, body))
+                }
+                // Loud local alarm, started only AFTER the 5 s cancel window and
+                // only while the server is unreachable; stopped on cancel, duress
+                // or explicit dismiss. Never starts during countdown or duress.
+                "startLocalSiren" -> {
+                    try {
+                        startLocalSiren(app)
+                    } catch (t: Throwable) {
+                        Log.e("Sentri", "startLocalSiren failed", t)
+                    }
+                    result.success(null)
+                }
+                "stopLocalSiren" -> {
+                    try {
+                        app.getSystemService(NotificationManager::class.java)?.cancel(SIREN_NOTIF_ID)
+                    } catch (t: Throwable) {
+                        Log.e("Sentri", "stopLocalSiren failed", t)
+                    }
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -176,4 +210,73 @@ object SentriEngine {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         i
     }
+
+    /** Hands one emergency text to the carrier. No sent/delivery intents: true is acceptance only. */
+    private fun sendEmergencySms(app: Context, phone: String, body: String): Boolean = try {
+        if (app.checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+            Log.w("Sentri", "SEND_SMS not granted; offline emergency SMS could not be sent")
+            false
+        } else {
+            val sms = if (Build.VERSION.SDK_INT >= 31) {
+                app.getSystemService(SmsManager::class.java)
+            } else {
+                @Suppress("DEPRECATION") SmsManager.getDefault()
+            }
+            if (sms == null) {
+                false
+            } else {
+                val parts = sms.divideMessage(body)
+                sms.sendMultipartTextMessage(phone, null, parts, null, null)
+                Log.i("Sentri", "emergency SMS accepted by carrier (${parts.size} part(s))")
+                true
+            }
+        }
+    } catch (t: Throwable) {
+        Log.e("Sentri", "emergency SMS failed", t)
+        false
+    }
+
+    /** Ongoing, loud, vibrating alarm notification — only for a real, post-window offline SOS. */
+    private fun startLocalSiren(app: Context) {
+        val nm = app.getSystemService(NotificationManager::class.java) ?: return
+        val alarmUri = Settings.System.DEFAULT_ALARM_ALERT_URI
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val pattern = longArrayOf(0, 500, 250, 500, 250)
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(
+                NotificationChannel(SIREN_CHANNEL, "Emergency siren", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Loud local alarm for an emergency that could not reach the server"
+                    setSound(alarmUri, attrs)
+                    enableVibration(true)
+                    vibrationPattern = pattern
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    setShowBadge(false)
+                },
+            )
+        }
+        val open = PendingIntent.getActivity(
+            app, 0, Intent(app, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = NotificationCompat.Builder(app, SIREN_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_sentri)
+            .setContentTitle("EMERGENCY SIREN")
+            .setContentText("Sentri emergency is active. Call 112 if you can.")
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setSound(alarmUri, attrs)
+            .setVibrate(pattern)
+            .setContentIntent(open)
+            .build()
+        nm.notify(SIREN_NOTIF_ID, n)
+    }
+
+    private const val SIREN_CHANNEL = "sentri_siren"
+    private const val SIREN_NOTIF_ID = 1003
 }

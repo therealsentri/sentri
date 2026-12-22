@@ -100,6 +100,16 @@ abstract class NativeBridge {
   /// Live microphone level (0..1) while recording, from MediaRecorder's
   /// maxAmplitude. Returns 0 when unsupported or silent.
   Future<double> voiceNoteLevel() async => 0;
+
+  /// Sends one emergency SMS using the phone's carrier signal (no mobile data
+  /// needed). Returns true only when the carrier accepted the text — it is NOT
+  /// a delivery confirmation. Concrete so test doubles need no stub.
+  Future<bool> sendEmergencySms(String phone, String body) async => false;
+
+  /// Starts / stops the ongoing high-priority local siren after a real offline
+  /// emergency (never during the cancel window or on a duress PIN).
+  Future<void> startLocalSiren() async {}
+  Future<void> stopLocalSiren() async {}
 }
 
 class MethodChannelBridge implements NativeBridge {
@@ -161,6 +171,16 @@ class MethodChannelBridge implements NativeBridge {
 
   @override
   Future<double> voiceNoteLevel() async => ((await _ch.invokeMethod<num>('voiceLevel')) ?? 0).toDouble();
+
+  @override
+  Future<bool> sendEmergencySms(String phone, String body) async =>
+      (await _ch.invokeMethod<bool>('sendEmergencySms', {'phone': phone, 'body': body})) ?? false;
+
+  @override
+  Future<void> startLocalSiren() => _ch.invokeMethod<void>('startLocalSiren');
+
+  @override
+  Future<void> stopLocalSiren() => _ch.invokeMethod<void>('stopLocalSiren');
 
   @override
   Future<List<Map<String, dynamic>>> exitInfo() async {
