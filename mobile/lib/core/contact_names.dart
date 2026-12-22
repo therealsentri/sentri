@@ -30,7 +30,7 @@ class ContactNames {
   Future<Map<String, String>> contactIdToName() async {
     final people = await ContactPeople(store).load();
     final byPhone = <String, String>{};
-    for (final p in people) {
+    for (final p in people.values) {
       final name = p.name.trim();
       if (name.isEmpty) continue;
       final norm = normalizePhone(p.phone) ?? p.phone.replaceAll(RegExp(r'[\s\-().]'), '');

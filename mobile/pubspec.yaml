@@ -1,7 +1,7 @@
 name: sentri
 description: Sentri - one hidden action sends your live location to people you trust.
 publish_to: none
-version: 0.1.0+910  # v96: saved-name fix, photo tap/download, chat doodle background, fast-send bounds. +910 = phone shows build 910
+version: 0.1.0+911  # v96b: saved-name fix, photo tap/download, chat doodle background, fast-send bounds. +911 = phone shows build 911
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
