@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, debugPrint;
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'core/config.dart';
+import 'core/contacts_restore.dart';
 import 'core/crypto/device_keys.dart';
 import 'core/i18n/i18n.dart';
 import 'core/net/api.dart';
@@ -312,7 +313,12 @@ class AppServices {
     if (settings.onboarded) unawaited(sos.resumePending().catchError((e, s) => debugPrint('resume: $e\n$s')));
     // v92f: restore phone-only history/preferences from the encrypted backup
     // and upload anything this phone knows that the server does not yet have.
-    if (settings.onboarded) unawaited(userBackup.sync());
+    if (settings.onboarded) {
+      unawaited(userBackup.sync());
+      // The server is authoritative for emergency contacts: restore them into
+      // contacts.v1 on every launch so offline SOS and contacts never forget.
+      unawaited(restoreContactsFromServer(store: store, api: api).catchError((e, s) => debugPrint('contacts restore: $e\n$s')));
+    }
     bool wasOffline = true;
     DateTime? lastConnectivityAction;
     _net = Connectivity().onConnectivityChanged.listen((r) {
@@ -328,6 +334,7 @@ class AppServices {
       // Retry anything still sitting in the local outbox.
       unawaited(offline.retryPending());
       unawaited(userBackup.sync());
+      unawaited(restoreContactsFromServer(store: store, api: api).catchError((e, s) => debugPrint('contacts restore: $e\n$s')));
       final a = api;
       if (a is HttpSentriApi) unawaited(a.prewarm());
       unawaited(inbox.refresh());

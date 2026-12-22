@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/contacts_restore.dart';
 import '../../core/emergency.dart';
 import '../../core/crypto/device_keys.dart';
 import '../../core/i18n/i18n.dart';
@@ -228,11 +229,12 @@ class OnboardingController extends ChangeNotifier {
         } while (unused == code);
         await vault.save(code, unused);
       }
-      // Refresh the cached contacts from the server (no contacts step).
+      // Restore the authoritative server contacts into the phone's contacts.v1
+      // so offline SOS, chat and the contacts screen remember them immediately.
       try {
-        await api.listContacts();
+        await restoreContactsFromServer(store: keyStore, api: api);
       } catch (_) {
-        // Best effort: the contacts screen reconciles again when online.
+        // Best effort: app start and connectivity restore retry this.
       }
       await settings.update(onboarded: true);
       await userDataBackup?.sync();

@@ -159,7 +159,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
               },
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics(decelerationRate: ScrollDecelerationRate.fast)),
-                padding: const EdgeInsets.fromLTRB(0, 8, 0, 226),
+                padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 4, 18, 0),
@@ -268,6 +268,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
                         for (var i = 0; i < _rows.length; i++) _rankRow(context, _rows[i], i, maxKm),
                       ]),
                     ),
+                    const SizedBox(height: 18),
+                    _badgesCard(context, earned),
                   ],
                 ],
               ),
@@ -275,17 +277,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
           ),
           Positioned(
             left: 0, right: 0, bottom: 0,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              _badgesCard(context, earned),
-              const SizedBox(height: 6),
-              SentriPillNav(
-                labels: const ['Home', 'Map', 'Health', 'Police'],
-                icons: const [Icons.home_outlined, Icons.map_outlined, Icons.monitor_heart_outlined, Icons.local_police_outlined],
-                selected: const [Icons.home, Icons.map, Icons.monitor_heart, Icons.local_police],
-                index: 2,
-                onTap: (i) => widget.onOpenTab?.call(i),
-              ),
-            ]),
+            child: SentriPillNav(
+              labels: const ['Home', 'Map', 'Health', 'Police'],
+              icons: const [Icons.home_outlined, Icons.map_outlined, Icons.monitor_heart_outlined, Icons.local_police_outlined],
+              selected: const [Icons.home, Icons.map, Icons.monitor_heart, Icons.local_police],
+              index: 2,
+              onTap: (i) => widget.onOpenTab?.call(i),
+            ),
           ),
         ]),
       ),

@@ -28,6 +28,10 @@ class Person {
 class ContactPeople {
   ContactPeople(this._store);
   final KeyValueStore _store;
+
+  /// Exposed so the contacts screen can keep `contacts.v1` in sync with the
+  /// server's authoritative list (offline SOS needs it even after a reinstall).
+  KeyValueStore get store => _store;
   static const _k = 'people.v1';
 
   Map<String, Person> _people = const {};

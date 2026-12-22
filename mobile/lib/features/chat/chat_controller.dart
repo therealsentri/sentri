@@ -797,6 +797,15 @@ class ChatController extends ChangeNotifier {
   /// Marks a thread read when the user opens it — locally, AND on the server:
   /// the other side's ticks turn the honest green only when the user really
   /// opened this conversation.
+  /// Removes an entire conversation from this phone (messages, outbox and
+  /// cached media reference), so "Delete chat" removes the whole chat.
+  Future<void> deleteThread(ChatThread t) async {
+    threads.remove(t.key);
+    _phoneHashThread.removeWhere((_, v) => identical(v, t));
+    unawaited(_persistLocal());
+    notifyListeners();
+  }
+
   void openThread(ChatThread t) {
     t.unread = 0;
     notifyListeners();

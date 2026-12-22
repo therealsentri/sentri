@@ -92,6 +92,7 @@ class _ChatHomeScreenState extends State<ChatHomeScreen> {
                   thread: thread,
                   i18n: widget.i18n,
                   onTap: () => _open(thread),
+                  onLongPress: () => _confirmDelete(thread),
                 ),
             const SizedBox(height: 24),
           ],
@@ -105,6 +106,25 @@ class _ChatHomeScreenState extends State<ChatHomeScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ChatConversationScreen(chat: widget.chat, thread: thread, i18n: widget.i18n),
     ));
+  }
+
+  Future<void> _confirmDelete(ChatThread thread) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete chat?'),
+        content: Text('Delete the entire chat with ${thread.title.isEmpty ? 'this contact' : thread.title} from this phone?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Flat.danger),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete chat'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await widget.chat.deleteThread(thread);
   }
 }
 
@@ -126,11 +146,12 @@ Widget _chatAvatar(ChatThread thread, {double radius = 28}) {
 
 /// One conversation row: their contact avatar, last message, honest state.
 class _ThreadTile extends StatelessWidget {
-  const _ThreadTile({required this.thread, required this.i18n, required this.onTap});
+  const _ThreadTile({required this.thread, required this.i18n, required this.onTap, this.onLongPress});
 
   final ChatThread thread;
   final I18n i18n;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -141,6 +162,7 @@ class _ThreadTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         onTap: onTap,
+        onLongPress: onLongPress,
         leading: _chatAvatar(thread),
         title: Text(
           thread.title.isEmpty ? t('chat.nearby') : thread.title,
@@ -252,6 +274,28 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     });
   }
 
+  Future<void> _confirmDeleteConversation(BuildContext ctx) async {
+    final ok = await showDialog<bool>(
+      context: ctx,
+      builder: (c) => AlertDialog(
+        title: const Text('Delete chat?'),
+        content: Text('Delete the entire chat with ${widget.thread.title.isEmpty ? 'this contact' : widget.thread.title} from this phone?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Flat.danger),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: const Text('Delete chat'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final thread = widget.thread;
+    Navigator.of(ctx).pop();
+    await widget.chat.deleteThread(thread);
+  }
+
   ChatThemeOption get _theme => chatThemeById(widget.chat.themeFor(widget.thread.key));
 
   @override
@@ -286,6 +330,19 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               tooltip: t('chat.themes'),
               onPressed: () => unawaited(_pickTheme()),
               icon: const Icon(Icons.palette_outlined),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Chat options',
+              onSelected: (v) async {
+                if (v == 'delete') await _confirmDeleteConversation(context);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem<String>(value: 'delete', child: Row(children: [
+                  Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                  SizedBox(width: 10),
+                  Text('Delete chat'),
+                ])),
+              ],
             ),
           ],
         ),

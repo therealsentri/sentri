@@ -7,6 +7,7 @@ import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/contacts_restore.dart';
 import '../../core/emergency.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/net/api.dart';
@@ -86,6 +87,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
         _contacts = fresh;
         _loadFailed = false;
         _retryTimer?.cancel();
+        // Keep the phone's offline emergency list in sync with the server.
+        unawaited(restoreContactsFromServer(store: widget.people.store, api: widget.api).catchError((_) {}));
       } else {
         _loadFailed = _contacts == null;
         if (_loadFailed) _armRetry();
