@@ -52,6 +52,8 @@ class OnboardingFlow extends StatelessWidget {
             body = _PhoneStep(c: c, i18n: i18n); // language is chosen from the top-right button
           case OnboardingStep.phone:
             body = _PhoneStep(c: c, i18n: i18n);
+          case OnboardingStep.returningCode:
+            body = _ReturningCodeStep(c: c, i18n: i18n);
           case OnboardingStep.contacts:
             body = _ContactsStep(c: c, i18n: i18n);
           case OnboardingStep.pins:
@@ -569,6 +571,46 @@ class _PinsStepState extends State<_PinsStep> {
           PillButton(
             onPressed: widget.c.busy ? null : () => unawaited(widget.c.submitPins(_cancel.text, _confirm.text)),
             label: widget.i18n.t('common.continue'),
+          ),
+        ],
+      );
+}
+
+/// Returning user: phone number + the emergency code they used before, and
+/// everything on their account and encrypted backup comes straight back.
+class _ReturningCodeStep extends StatefulWidget {
+  const _ReturningCodeStep({required this.c, required this.i18n});
+  final OnboardingController c;
+  final I18n i18n;
+  @override
+  State<_ReturningCodeStep> createState() => _ReturningCodeStepState();
+}
+
+class _ReturningCodeStepState extends State<_ReturningCodeStep> {
+  final _code = TextEditingController();
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _title(context, 'Welcome back'),
+          const Text("Enter the emergency code you used before to confirm it's you. Your contacts, chat and history stay exactly as you left them."),
+          const SizedBox(height: 16),
+          PillField(controller: _code, label: 'Emergency code', keyboardType: TextInputType.number,
+              obscure: true, maxLength: 8, inputFormatters: _digitFormatters),
+          const SizedBox(height: 14),
+          PillButton(
+            onPressed: widget.c.busy ? null : () => unawaited(widget.c.submitReturningCode(_code.text.trim())),
+            label: widget.i18n.t('common.continue'),
+          ),
+          TextButton(
+            onPressed: () => widget.c.back(),
+            child: const Text('Use a different number'),
           ),
         ],
       );

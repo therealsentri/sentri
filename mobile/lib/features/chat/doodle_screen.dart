@@ -120,7 +120,7 @@ class _DoodleScreenState extends State<DoodleScreen> {
     }
   }
 
-  void _undo() {
+  void _undoStroke() {
     if (_busy || _undo.isEmpty) return;
     setState(() {
       _redo.add(List<DoodleStroke>.from(_strokes));
@@ -132,7 +132,7 @@ class _DoodleScreenState extends State<DoodleScreen> {
     });
   }
 
-  void _redo() {
+  void _redoStroke() {
     if (_busy || _redo.isEmpty) return;
     setState(() {
       _undo.add(List<DoodleStroke>.from(_strokes));
@@ -219,12 +219,12 @@ class _DoodleScreenState extends State<DoodleScreen> {
         actions: [
           IconButton(
             tooltip: 'Undo',
-            onPressed: _undo.isEmpty ? null : _undo,
+            onPressed: _undo.isEmpty ? null : _undoStroke,
             icon: const Icon(Icons.undo),
           ),
           IconButton(
             tooltip: 'Redo',
-            onPressed: _redo.isEmpty ? null : _redo,
+            onPressed: _redo.isEmpty ? null : _redoStroke,
             icon: const Icon(Icons.redo),
           ),
           IconButton(
@@ -267,7 +267,7 @@ class _DoodleScreenState extends State<DoodleScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
                 _ToolButton(
-                  icon: Icons.eraser_outlined,
+                  icon: Icons.backspace_outlined,
                   label: 'Erase',
                   selected: _eraser,
                   onTap: () => setState(() => _eraser = !_eraser),

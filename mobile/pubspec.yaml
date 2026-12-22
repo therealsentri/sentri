@@ -1,7 +1,7 @@
 name: sentri
 description: Sentri - one hidden action sends your live location to people you trust.
 publish_to: none
-version: 0.1.0+917  # v100b: fix test doubles/contact-names test & Kotlin siren compile. +917 = phone shows build 917
+version: 0.1.0+918  # v100c: fix doodle undo/redo names & icon, add returning-code screen. +918 = phone shows build 918
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
