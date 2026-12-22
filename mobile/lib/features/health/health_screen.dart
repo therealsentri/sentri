@@ -47,6 +47,9 @@ class HealthScreen extends StatefulWidget {
     this.onRoute,
     this.api,
     this.contactNames,
+    this.onOpenMap,
+    this.onOpenChats,
+    this.onOpenShop,
   });
   final HealthController health;
   final I18n i18n;
@@ -57,6 +60,9 @@ class HealthScreen extends StatefulWidget {
   /// v93: server link for the friends' leaderboard. Null in tests.
   final SentriApi? api;
   final ContactNames? contactNames;
+  final VoidCallback? onOpenMap;
+  final VoidCallback? onOpenChats;
+  final VoidCallback? onOpenShop;
 
   /// Plans a route to a place on the app's map and switches to the Map tab.
   final void Function(NearbyPlace place)? onRoute;
@@ -97,6 +103,9 @@ class _HealthScreenState extends State<HealthScreen> {
                     api: widget.api!, i18n: widget.i18n,
                     exercise: widget.exercise, awards: widget.awards,
                     contactNames: widget.contactNames,
+                    onOpenMap: widget.onOpenMap,
+                    onOpenChats: widget.onOpenChats,
+                    onOpenShop: widget.onOpenShop,
                   ),
                 )),
               ),

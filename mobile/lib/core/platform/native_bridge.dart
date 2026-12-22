@@ -96,6 +96,10 @@ abstract class NativeBridge {
   /// Stops the recording and returns the file's path (the bytes are read from
   /// it), or null when nothing was recorded.
   Future<String?> stopVoiceNote() async => null;
+
+  /// Live microphone level (0..1) while recording, from MediaRecorder's
+  /// maxAmplitude. Returns 0 when unsupported or silent.
+  Future<double> voiceNoteLevel() async => 0;
 }
 
 class MethodChannelBridge implements NativeBridge {
@@ -154,6 +158,9 @@ class MethodChannelBridge implements NativeBridge {
 
   @override
   Future<String?> stopVoiceNote() async => _ch.invokeMethod<String>('stopVoiceNote');
+
+  @override
+  Future<double> voiceNoteLevel() async => ((await _ch.invokeMethod<num>('voiceLevel')) ?? 0).toDouble();
 
   @override
   Future<List<Map<String, dynamic>>> exitInfo() async {

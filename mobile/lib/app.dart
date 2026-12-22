@@ -21,6 +21,7 @@ import 'features/map/map_screen.dart';
 import 'features/police/police_directory.dart';
 import 'features/police/police_screen.dart';
 import 'features/health/health_screen.dart';
+import 'features/chat/chat_screens.dart';
 import 'features/onboarding/onboarding_controller.dart';
 import 'features/onboarding/onboarding_screens.dart';
 import 'features/sos/sos_controller.dart';
@@ -233,6 +234,20 @@ class _TabsState extends State<_Tabs> {
                 checkin: s.checkin,
                 api: s.api,
                 contactNames: ContactNames(s.store, s.api),
+                onOpenMap: () {
+                  if (mounted) setState(() => _tab = 1);
+                  if (mounted) Navigator.of(context).maybePop();
+                },
+                onOpenChats: () async {
+                  if (mounted) Navigator.of(context).maybePop();
+                  await Future<void>.delayed(const Duration(milliseconds: 220));
+                  if (mounted) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatHomeScreen(chat: s.chat, i18n: s.i18n)));
+                },
+                onOpenShop: () async {
+                  if (mounted) Navigator.of(context).maybePop();
+                  await Future<void>.delayed(const Duration(milliseconds: 220));
+                  if (mounted) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => UpgradeScreen(api: s.api)));
+                },
                 onRoute: (place) {
                   _mapKey.currentState?.routeTo(LatLng(place.lat, place.lon), place.name);
                   setState(() => _tab = 1);

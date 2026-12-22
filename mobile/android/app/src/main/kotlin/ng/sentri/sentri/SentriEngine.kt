@@ -138,6 +138,7 @@ object SentriEngine {
                 }
                 "startVoiceNote" -> result.success(VoiceNotes.start(app))
                 "stopVoiceNote" -> result.success(VoiceNotes.stop())
+                "voiceLevel" -> result.success(VoiceNotes.level())
                 else -> result.notImplemented()
             }
         }

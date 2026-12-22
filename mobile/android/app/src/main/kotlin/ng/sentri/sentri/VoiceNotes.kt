@@ -2,7 +2,10 @@ package ng.sentri.sentri
 
 import android.content.Context
 import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
 import java.io.File
+import kotlin.math.log10
 
 /**
  * v90: chat voice notes, on the ng.sentri/native channel — the channel every
@@ -13,6 +16,37 @@ import java.io.File
 object VoiceNotes {
     private var recorder: MediaRecorder? = null
     private var path: String? = null
+    private val meterHandler = Handler(Looper.getMainLooper())
+    private var meterTick: Runnable? = null
+
+    /// Normalised live microphone level (0..1) from MediaRecorder.maxAmplitude,
+    /// sampled every 80 ms while recording. Drives the frequency bars in chat.
+    @Volatile private var liveLevel: Double = 0.0
+    fun level(): Double = liveLevel
+
+    private fun startMeter(r: MediaRecorder) {
+        val tick = object : Runnable {
+            override fun run() {
+                if (recorder !== r) return
+                liveLevel = try {
+                    val amp = r.maxAmplitude
+                    if (amp <= 0) 0.0
+                    else ((20.0 * log10(amp / 32767.0) + 55.0) / 55.0).coerceIn(0.0, 1.0)
+                } catch (_: Throwable) {
+                    0.0
+                }
+                meterHandler.postDelayed(this, 80)
+            }
+        }
+        meterTick = tick
+        meterHandler.post(tick)
+    }
+
+    private fun stopMeter() {
+        meterTick?.let { meterHandler.removeCallbacks(it) }
+        meterTick = null
+        liveLevel = 0.0
+    }
 
     /** Starts a recording; returns the file's path, or null when it cannot start. */
     @Synchronized
@@ -44,6 +78,7 @@ object VoiceNotes {
         }
         recorder = r
         path = f.absolutePath
+        startMeter(r)
         return f.absolutePath
     }
 
@@ -54,6 +89,7 @@ object VoiceNotes {
         val r = recorder
         recorder = null
         path = null
+        stopMeter()
         if (r == null || p == null) return null
         return try {
             r.stop()

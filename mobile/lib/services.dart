@@ -137,6 +137,7 @@ class AppServices {
     // v88: voice notes record through the phone's own mic (MediaRecorder).
     voiceStart: () => bridge.startVoiceNote(),
     voiceStop: () => bridge.stopVoiceNote(),
+    voiceLevel: () => bridge.voiceNoteLevel(),
   );
 
   static Future<AppServices> create() async {

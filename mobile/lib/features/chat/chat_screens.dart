@@ -205,12 +205,38 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   final _input = TextEditingController();
   final _focus = FocusNode();
   bool _recording = false;
+  Timer? _meterTimer;
+  double _voiceLevel = 0;
+  final List<double> _voiceBars = List<double>.filled(24, 0.08);
+  int _meterTick = 0;
 
   @override
   void dispose() {
+    _meterTimer?.cancel();
     _input.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  void _startMeter() {
+    _meterTimer?.cancel();
+    _meterTick = 0;
+    _meterTimer = Timer.periodic(const Duration(milliseconds: 90), (_) async {
+      if (!_recording || !mounted) return;
+      final level = await widget.chat.currentVoiceLevel();
+      if (!mounted || !_recording) return;
+      _meterTick++;
+      setState(() {
+        _voiceLevel = level;
+        for (var i = 0; i < _voiceBars.length; i++) {
+          // Frequency-like spectrum: low bands track the real level, upper
+          // bands add a live shimmer so you can see the mic is capturing.
+          final wave = 0.5 + 0.5 * math.sin((_meterTick + i * 1.7) * 0.55);
+          final target = (0.06 + level * (0.45 + 0.55 * wave) * (1.0 - i / (_voiceBars.length * 1.6))).clamp(0.06, 1.0);
+          _voiceBars[i] = _voiceBars[i] * 0.45 + target.toDouble() * 0.55;
+        }
+      });
+    });
   }
 
   ChatThemeOption get _theme => chatThemeById(widget.chat.themeFor(widget.thread.key));
@@ -275,13 +301,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             ]),
           ),
           if (_recording)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const Icon(Icons.fiber_manual_record, size: 12, color: Colors.red),
-                const SizedBox(width: 6),
-                Text(t('chat.recording'), style: TextStyle(fontSize: 12, color: Flat.muted(context))),
-              ]),
+            _RecordingMeter(
+              bars: _voiceBars,
+              level: _voiceLevel,
+              label: t('chat.recording'),
+              accent: _theme.accent,
             ),
           SafeArea(
             top: false,
@@ -387,6 +411,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   Future<void> _toggleRecord() async {
     if (_recording) {
       _recording = false;
+      _meterTimer?.cancel();
       setState(() {});
       final bytes = await widget.chat.stopVoice();
       if (bytes == null) {
@@ -409,6 +434,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       return;
     }
     _recording = ok;
+    if (ok) _startMeter();
     if (mounted) setState(() {});
   }
 
@@ -959,4 +985,54 @@ class _ChatDoodlePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ChatDoodlePainter oldDelegate) => oldDelegate.color != color;
+}
+
+/// Live sound-frequency meter shown while recording a voice note. Heights come
+/// from the phone's actual microphone level (MediaRecorder.maxAmplitude); when
+/// the device cannot report a level the bars stay calm instead of faking sound.
+class _RecordingMeter extends StatelessWidget {
+  const _RecordingMeter({required this.bars, required this.level, required this.label, required this.accent});
+  final List<double> bars;
+  final double level;
+  final String label;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 2, 14, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Flat.card(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.red.withValues(alpha: 0.45)),
+      ),
+      child: Row(children: [
+        Container(
+          width: 10, height: 10,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.red,
+              boxShadow: [BoxShadow(color: Colors.red.withValues(alpha: 0.4 + 0.4 * level), blurRadius: 10)]),
+        ),
+        const SizedBox(width: 10),
+        Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: SizedBox(
+            height: 30,
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
+              for (var i = 0; i < bars.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 80),
+                  curve: Curves.easeOut,
+                  width: 3.2,
+                  height: (4 + bars[i] * 24).clamp(4.0, 28.0).toDouble(),
+                  margin: const EdgeInsets.symmetric(horizontal: 1.6),
+                  decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(3)),
+                ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
 }

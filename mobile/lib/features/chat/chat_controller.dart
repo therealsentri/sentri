@@ -177,7 +177,7 @@ class ChatThread {
 ///  3. Nothing invents a delivery. A message that could not leave shows
 ///     "waiting" and goes out on the next refresh or when a radio comes back.
 class ChatController extends ChangeNotifier {
-  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = '', this.voiceStart, this.voiceStop}) {
+  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = '', this.voiceStart, this.voiceStop, this.voiceLevel}) {
     // COMPOSE, never overwrite: the shell already hangs the lock-screen
     // notification on this callback. The chat adds the conversation routing
     // to the SAME hook so both keep working.
@@ -199,6 +199,18 @@ class ChatController extends ChangeNotifier {
   /// return the recording file's path; null means "cannot right now".
   final Future<String?> Function()? voiceStart;
   final Future<String?> Function()? voiceStop;
+
+  /// Live microphone level (0..1) while a voice note is recording, for the
+  /// frequency bar meter in the chat UI.
+  final Future<double> Function()? voiceLevel;
+
+  Future<double> currentVoiceLevel() async {
+    try {
+      return (await voiceLevel?.call() ?? 0).clamp(0.0, 1.0).toDouble();
+    } catch (_) {
+      return 0;
+    }
+  }
 
   /// Starts recording a voice note. False honestly means "no mic right now".
   Future<bool> startVoice() async {
@@ -752,14 +764,25 @@ class ChatController extends ChangeNotifier {
       // 2. The thread listing: contacts who have the app.
       try {
         final serverThreads = await api.chatThreads();
+        final savedNames = serverThreads.isEmpty ? const <String, String>{} : await _peopleNames();
+        final uuidLike = RegExp(r'^[0-9a-f-]{36}$', caseSensitive: false);
+        final phoneLike = RegExp(r'^\+?\d[\d\s\-().]{6,}$');
+        String labelFor(String contactId, Object? peerName) {
+          final clean = (peerName?.toString() ?? '').trim();
+          if (clean.isNotEmpty && !uuidLike.hasMatch(clean) && !phoneLike.hasMatch(clean)) return clean;
+          final phone = threads[contactId]?.phone;
+          if (phone != null && savedNames[phone] != null) return savedNames[phone]!;
+          return 'Contact';
+        }
         for (final st in serverThreads) {
           final contactId = '${st['contactId'] ?? ''}';
           if (contactId.isEmpty) continue;
+          final title = labelFor(contactId, st['peerName']);
           final t = threads.putIfAbsent(
             contactId,
-            () => ChatThread(key: contactId, title: '${st['peerName'] ?? contactId}', contactId: contactId),
+            () => ChatThread(key: contactId, title: title, contactId: contactId),
           );
-          if (t.title.isEmpty) t.title = '${st['peerName'] ?? contactId}';
+          if (t.title.isEmpty || t.title == contactId || uuidLike.hasMatch(t.title)) t.title = title;
         }
         // A contact who just accepted appears even offline-cached threads refresh later.
       } catch (_) {}
