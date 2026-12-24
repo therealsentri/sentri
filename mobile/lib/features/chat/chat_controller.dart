@@ -262,6 +262,8 @@ class ChatController extends ChangeNotifier {
   final Map<String, ChatBackground> backgroundOf = {};
   bool _loading = false;
   Timer? _ticker;
+  Timer? _outboxTimer;
+  bool _retryingOutbox = false;
 
   bool get loading => _loading;
 
@@ -359,12 +361,66 @@ class ChatController extends ChangeNotifier {
     // The chat refreshes while the app lives. 15 s is messenger-gentle on
     // data and battery; a push wakes it sooner.
     _ticker = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(refresh()));
+    // Dedicated fast outbox retry: a message that failed to hand over is
+    // retried within seconds, never queued behind slow message polling.
+    _outboxTimer = Timer.periodic(const Duration(seconds: 4), (_) => unawaited(_retryOutbox()));
     unawaited(refresh());
   }
 
   void stop() {
     _ticker?.cancel();
     _ticker = null;
+    _outboxTimer?.cancel();
+    _outboxTimer = null;
+  }
+
+  /// Retry every waiting outbound message with bounded concurrency (<=3), so
+  /// one unreachable host never holds up the rest of the outbox.
+  Future<void> _retryOutbox() async {
+    if (_retryingOutbox) return;
+    _retryingOutbox = true;
+    try {
+      final jobs = <Future<void>>[];
+      for (final t in threads.values) {
+        final waiting = t.messages.where((m) => m.mine && !m.delivered && m.id.startsWith('me-')).toList();
+        for (final m in waiting) {
+          jobs.add(() async {
+            if (m.mediaMime != null && m.mediaB64 == null) {
+              m.note = 'media could not be re-sent - open it from your photos';
+              return;
+            }
+            if (m.mediaMime != null && m.mediaB64 != null) {
+              final contact = t.contactId ?? t.key;
+              if (contact.isEmpty) return;
+              try {
+                final id = await api.sendChat(contact, m.body, mediaMime: m.mediaMime, mediaBytes: base64Decode(m.mediaB64!));
+                if (id != null && id.isNotEmpty) {
+                  m.mediaB64 = null;
+                  _rebindLocalId(t, m, id);
+                  m.note = null;
+                  notifyListeners();
+                  unawaited(_persistLocal());
+                  return;
+                }
+                m.note = 'media is waiting for the server - retrying';
+              } catch (e) {
+                m.note = _reason(e);
+              }
+              return;
+            }
+            await _deliver(t, m);
+          }());
+          // Bounded concurrency: launch in small waves.
+          if (jobs.length >= 3) {
+            await Future.wait(jobs);
+            jobs.clear();
+          }
+        }
+      }
+      if (jobs.isNotEmpty) await Future.wait(jobs);
+    } finally {
+      _retryingOutbox = false;
+    }
   }
 
   Future<void> _loadLocal() async {
@@ -872,6 +928,8 @@ class ChatController extends ChangeNotifier {
     try {
       // 0. The contact list first: the threads are PEOPLE (works offline).
       await _syncContactThreads();
+      // 0b. Hand over anything still waiting BEFORE slow polling reads.
+      await _retryOutbox();
       // 1. Which of my messages the other side's phone took.
       try {
         final delivered = await api.chatDeliveredSince(0);
@@ -934,44 +992,8 @@ class ChatController extends ChangeNotifier {
         }
       }
 
-      // 4. Retry everything still waiting (server first, then the direct radio).
+      // 4. Queued edits and withdrawals (outbox sends already ran in 0b).
       for (final t in threads.values) {
-        final waiting = t.messages.where((m) => m.mine && !m.delivered && m.id.startsWith('me-')).toList();
-        for (final m in waiting) {
-          // A photo or voice note must be retried WITH its bytes. Sending only
-          // the caption loses the media forever — that was the old bug.
-          if (m.mediaMime != null && m.mediaB64 == null) {
-            // Bytes we no longer hold cannot be re-sent. Say so instead of
-            // sending an empty caption as if it were the photo/voice note.
-            m.note = 'media could not be re-sent - open it from your photos';
-            continue;
-          }
-          if (m.mediaMime != null && m.mediaB64 != null) {
-            final contact = t.contactId ?? t.key;
-            if (contact.isEmpty) continue;
-            try {
-              final id = await api.sendChat(
-                contact,
-                m.body,
-                mediaMime: m.mediaMime,
-                mediaBytes: base64Decode(m.mediaB64!),
-              );
-              if (id != null && id.isNotEmpty) {
-                m.mediaB64 = null;
-                _rebindLocalId(t, m, id);
-                m.note = null;
-                unawaited(_persistLocal());
-                continue;
-              }
-              m.note = 'media is waiting for the server - retrying';
-            } catch (e) {
-              m.note = _reason(e);
-            }
-            continue;
-          }
-          await _deliver(t, m);
-        }
-        // Queued edits: push once the server answers again.
         for (final m in t.messages.where((x) => x.pendingEdit != null && !x.id.startsWith('me-'))) {
           try {
             final stored = await api.editChat(m.id, m.pendingEdit!);
@@ -982,7 +1004,6 @@ class ChatController extends ChangeNotifier {
             }
           } catch (_) {}
         }
-        // Queued withdrawals (deleted while the server slept): finish the job.
         for (final m in t.messages.where((x) => x.pendingDelete && !x.id.startsWith('me-'))) {
           try {
             if (await api.deleteChat(m.id)) {

@@ -356,6 +356,8 @@ class AppServices {
       unawaited(userBackup.sync());
       unawaited(publishExerciseProgress(api: api, exercise: exercise, awards: awards).catchError((e, s) => debugPrint('progress: $e\n$s')));
       unawaited(restoreContactsFromServer(store: store, api: api).catchError((e, s) => debugPrint('contacts restore: $e\n$s')));
+      // Flush any chat messages waiting for data the moment it returns.
+      unawaited(chat.refresh());
       final a = api;
       if (a is HttpSentriApi) unawaited(a.prewarm());
       unawaited(inbox.refresh());

@@ -973,8 +973,10 @@ class HttpSentriApi implements SentriApi {
         if (m != null) 'media': m,
       },
       patient: false,
-      // Text is tiny; a photo / m4a voice note needs room on mobile data.
-      limit: m != null ? const Duration(seconds: 45) : const Duration(seconds: 12),
+      // Fast bound: with up to two candidate hosts this is at most ~6 s for a
+      // text and ~30 s for a photo / voice note before the honest outbox takes
+      // over and retries automatically - no minute-long "Waiting..." stalls.
+      limit: m != null ? const Duration(seconds: 15) : const Duration(seconds: 3),
     ));
     return j['id'] is String ? j['id'] as String : null;
   }
