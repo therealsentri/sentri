@@ -1,7 +1,7 @@
 name: sentri
 description: Sentri - one hidden action sends your live location to people you trust.
 publish_to: none
-version: 0.1.0+922  # v103: stable contacts, live progress sync, dark-mode leaderboard, offline SOS receive, encrypted chat bodies. +922 = phone shows build 922
+version: 0.1.0+923  # v103b: fix dark-mode leaderboard & SMS permission compile. +923 = phone shows build 923
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

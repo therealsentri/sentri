@@ -408,20 +408,6 @@ class AppServices {
       debugPrint('startProtection: $e');
     }
     if (settings.onboarded) {
-      // Sending and receiving offline SOS texts need the carrier SMS
-      // permissions on Android. Best effort: a refusal never blocks startup.
-      if (Platform.isAndroid) {
-        unawaited(() async {
-          try {
-            for (final name in ['sendSms', 'receiveSms']) {
-              final p = Permission.values.byName(name);
-              if (!await p.isGranted) await p.request();
-            }
-          } catch (_) {
-            // Unsupported permission_handler version or platform refusal.
-          }
-        }());
-      }
       lowBattery.start();
       health.start();
       unawaited(offline.start());

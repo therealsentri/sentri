@@ -291,6 +291,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
 
   Widget _pillar(BuildContext context, Map<String, dynamic> r, int place, double maxKm, double rise, bool still) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final bg = dark ? const Color(0xFF0E0F12) : const Color(0xFFFAFAFC);
+    final muted = dark ? const Color(0xFF9A9AA6) : const Color(0xFF8A8A96);
     final card = dark ? const Color(0xFF17181D) : Colors.white;
     final km = _kmOf(r);
     final pastel = _pastel(place);
@@ -353,6 +355,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
 
   Widget _rankRow(BuildContext context, Map<String, dynamic> r, int index, double maxKm) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final muted = dark ? const Color(0xFF9A9AA6) : const Color(0xFF8A8A96);
     final card = dark ? const Color(0xFF17181D) : Colors.white;
     final track = dark ? const Color(0xFF24252E) : const Color(0xFFEFEFF4);
     final ink = dark ? Colors.white : const Color(0xFF17181C);
@@ -399,6 +402,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
 
   Widget _badgesCard(BuildContext context, Set<AwardKind> earned) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final muted = dark ? const Color(0xFF9A9AA6) : const Color(0xFF8A8A96);
     final card = dark ? const Color(0xFF17181D) : Colors.white;
     final ink = dark ? Colors.white : const Color(0xFF17181C);
     final track = dark ? const Color(0xFF2E2F3A) : const Color(0xFFE1E1E8);
@@ -461,7 +465,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       showDragHandle: true,
-      builder: (ctx) => Container(
+      builder: (ctx) {
+        final muted = Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF9A9AA6) : const Color(0xFF8A8A96);
+        return Container(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
         decoration: BoxDecoration(color: Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF17181D) : Colors.white, borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -492,7 +498,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
             style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).brightness == Brightness.dark ? Colors.white : const Color(0xFF17181C), foregroundColor: Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF17181C) : Colors.white),
           )),
         ]),
-      ),
+        );
+      },
     );
   }
 }
