@@ -63,7 +63,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
     } catch (_) {
       cached = null; // a broken cache is just "none remembered"
     }
-    if (mounted && cached != null) setState(() => _contacts = cached);
+    if (mounted && cached != null && cached.isNotEmpty) setState(() => _contacts = cached);
     await _fetch();
   }
 
@@ -83,7 +83,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
     if (!mounted) return;
     setState(() {
       _syncing = false;
-      if (fresh != null) {
+      if (fresh != null && (fresh.isNotEmpty || _contacts == null || _contacts!.isEmpty)) {
         _contacts = fresh;
         _loadFailed = false;
         _retryTimer?.cancel();

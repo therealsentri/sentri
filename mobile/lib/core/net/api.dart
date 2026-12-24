@@ -781,6 +781,14 @@ class HttpSentriApi implements SentriApi {
     // not failed fast. "Check your connection" with full bars was exactly this.
     final res = await _call('GET', '/v1/me/contacts');
     final list = ContactStatus.listFromJson(_json(res)['contacts']);
+    // An empty answer while a saved list exists is never accepted: a flaky
+    // response or a momentary empty cache must not make someone's emergency
+    // contacts disappear and reappear on screen.
+    if (list.isEmpty) {
+      final cached = await cachedContacts();
+      if (cached != null && cached.isNotEmpty) return cached;
+      throw ApiUnreachable('empty contact answer');
+    }
     // v45: remember this answer on the phone, so the next open of the contacts
     // screen starts from it instantly and reconciles quietly. A cache write
     // that fails for any reason never breaks the answer itself.

@@ -30,7 +30,8 @@ export class FieldCrypto {
   }
 
   decrypt(buf: Buffer): string {
-    if (buf.length < 30 || buf[0] !== 1) throw new Error('unsupported ciphertext');
+    // 1 version byte + 12-byte IV + 16-byte GCM tag (+ ciphertext, possibly empty).
+    if (buf.length < 29 || buf[0] !== 1) throw new Error('unsupported ciphertext');
     const d = createDecipheriv('aes-256-gcm', this.key, buf.subarray(1, 13));
     d.setAuthTag(buf.subarray(13, 29));
     return Buffer.concat([d.update(buf.subarray(29)), d.final()]).toString('utf8');

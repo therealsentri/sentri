@@ -45,6 +45,9 @@ object SentriEngine {
     /** A trigger that arrived before Dart was ready; Dart collects it with takePendingTrigger. */
     @Volatile private var pending: String? = null
 
+    /** An incoming SOS SMS that arrived while Dart was not ready; takePendingSos delivers it. */
+    @Volatile private var pendingSos: Map<String, Any>? = null
+
     /** Must run on the main thread. Safe to call many times. */
     fun get(context: Context): FlutterEngine {
         FlutterEngineCache.getInstance().get(CACHE_KEY)?.let { return it }
@@ -98,6 +101,12 @@ object SentriEngine {
                     val p = pending
                     pending = null
                     result.success(p)
+                }
+                // Incoming SOS SMS: Dart drains the cache on start-up when the
+                // text arrived while the app was closed or still booting.
+                "takePendingSos" -> {
+                    dartReady = true
+                    result.success(takePendingSos(app))
                 }
                 "startProtection" -> {
                     Prefs.save(
@@ -176,6 +185,136 @@ object SentriEngine {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /**
+     * An "SOS via Sentri" text arrived over the carrier signal with no data.
+     * Three jobs, in order:
+     *  1. Raise the full emergency alarm natively — works even with no app open
+     *     and before Dart has registered its handlers.
+     *  2. Cache the payload for [takePendingSos] so a cold-started app replays
+     *     the alarm into Dart (and survives the process being killed).
+     *  3. Hand it to Dart right away when Dart is already running.
+     *
+     * [onDone] lets [EmergencySmsReceiver] hold goAsync until delivery finishes.
+     */
+    fun emergencyReceived(
+        context: Context,
+        from: String,
+        body: String,
+        timestamp: Long = System.currentTimeMillis(),
+        onDone: (() -> Unit)? = null,
+    ) {
+        val app = context.applicationContext
+        val payload = mapOf("from" to from, "body" to body, "timestamp" to timestamp)
+        try {
+            showIncomingSosAlarm(app, from, body)
+        } catch (t: Throwable) {
+            Log.e("Sentri", "incoming SOS alarm failed", t)
+        }
+        pendingSos = payload
+        try {
+            app.getSharedPreferences(SOS_PREFS, Context.MODE_PRIVATE).edit()
+                .putString("from", from)
+                .putString("body", body)
+                .putLong("timestamp", timestamp)
+                .apply()
+        } catch (t: Throwable) {
+            Log.e("Sentri", "incoming SOS cache failed", t)
+        }
+        main.post {
+            try {
+                val engine = get(app)
+                val ch = channel
+                if (dartReady && ch != null && engine.dartExecutor.isExecutingDart) {
+                    ch.invokeMethod("onIncomingSos", payload)
+                    // Dart has it now: don't replay the same alarm on the next open.
+                    pendingSos = null
+                    clearPendingSos(app)
+                }
+            } catch (t: Throwable) {
+                Log.e("Sentri", "incoming SOS Dart delivery failed", t)
+            } finally {
+                onDone?.invoke()
+            }
+        }
+    }
+
+    /** Returns and clears the pending incoming SOS, if any. Called from Dart on start-up. */
+    private fun takePendingSos(app: Context): Map<String, Any>? {
+        val cached = pendingSos
+        pendingSos = null
+        if (cached != null) {
+            clearPendingSos(app)
+            return cached
+        }
+        return try {
+            val p = app.getSharedPreferences(SOS_PREFS, Context.MODE_PRIVATE)
+            if (!p.contains("body")) return null
+            val from = p.getString("from", "") ?: ""
+            val body = p.getString("body", "") ?: ""
+            val timestamp = p.getLong("timestamp", System.currentTimeMillis())
+            clearPendingSos(app)
+            if (body.isEmpty()) null else mapOf("from" to from, "body" to body, "timestamp" to timestamp)
+        } catch (t: Throwable) {
+            Log.e("Sentri", "takePendingSos failed", t)
+            null
+        }
+    }
+
+    private fun clearPendingSos(app: Context) {
+        try {
+            app.getSharedPreferences(SOS_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        } catch (t: Throwable) {
+            Log.e("Sentri", "clearPendingSos failed", t)
+        }
+    }
+
+    /** Full, loud, vibrating lock-screen alarm for an SOS text from another Sentri phone. */
+    private fun showIncomingSosAlarm(app: Context, from: String, body: String) {
+        val nm = app.getSystemService(NotificationManager::class.java) ?: return
+        val alarmUri = Settings.System.DEFAULT_ALARM_ALERT_URI
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val pattern = longArrayOf(0, 900, 200, 900, 200, 900, 200, 900, 200, 900)
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(
+                NotificationChannel(INCOMING_SOS_CHANNEL, "Emergency SOS received", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Incoming Sentri SOS texts that arrived with no mobile data"
+                    setSound(alarmUri, attrs)
+                    enableVibration(true)
+                    vibrationPattern = pattern
+                    lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                    setShowBadge(false)
+                },
+            )
+        }
+        val open = PendingIntent.getActivity(
+            app,
+            INCOMING_SOS_NOTIF_ID,
+            Intent(app, MainActivity::class.java)
+                .putExtra("sentri_emergency", 1)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = NotificationCompat.Builder(app, INCOMING_SOS_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_sentri)
+            .setContentTitle("EMERGENCY — SOS received")
+            .setContentText("From $from: $body")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("From $from: $body"))
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setSound(alarmUri)
+            .setVibrate(pattern)
+            .setContentIntent(open)
+            .setFullScreenIntent(open, true)
+            .build()
+        nm.notify(INCOMING_SOS_NOTIF_ID, n)
     }
 
     private fun accessibilityEnabled(ctx: Context): Boolean {
@@ -279,4 +418,7 @@ object SentriEngine {
 
     private const val SIREN_CHANNEL = "sentri_siren"
     private const val SIREN_NOTIF_ID = 1003
+    private const val INCOMING_SOS_CHANNEL = "sentri_incoming_sos"
+    private const val INCOMING_SOS_NOTIF_ID = 1004
+    private const val SOS_PREFS = "sentri_incoming_sos"
 }

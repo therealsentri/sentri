@@ -22,6 +22,10 @@
          dead-data zone; returning true means the carrier accepted the text,
          not that it was delivered. -->
     <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Incoming SOS texts: with carrier signal and no mobile data, another
+         Sentri phone's "SOS via Sentri" SMS raises the full emergency alarm
+         on this phone, even when the app is closed. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -148,6 +152,21 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Incoming SOS SMS (no mobile data needed, only carrier signal).
+             BROADCAST_SMS protects the SMS broadcast; priority 999 asks the
+             system to deliver it ahead of ordinary SMS apps. Both the modern
+             Telephony action and the legacy action are declared so older OEM
+             builds can still deliver the text to this receiver. -->
+        <receiver
+            android:name=".EmergencySmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.intent.action.SMS_RECEIVED" />
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
             </intent-filter>
         </receiver>
 

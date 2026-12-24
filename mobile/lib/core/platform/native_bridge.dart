@@ -112,12 +112,30 @@ abstract class NativeBridge {
   Future<void> stopLocalSiren() async {}
 }
 
+/// Concrete defaults for the incoming-SOS-SMS path. An extension (rather than
+/// new interface members) keeps `FakeBridge implements NativeBridge` compiling
+/// without stubs, while [MethodChannelBridge] supplies the real platform path.
+extension IncomingSosBridge on NativeBridge {
+  /// Registers a handler for an "SOS via Sentri" text that arrived over the
+  /// carrier signal with no mobile data while the app was running.
+  void onIncomingSos(void Function(String from, String body) handler) {}
+
+  /// Returns an incoming SOS text that arrived before Dart started (or null),
+  /// so the app can raise the alarm on cold start.
+  Future<Map<String, dynamic>?> takePendingSos() async => null;
+}
+
 class MethodChannelBridge implements NativeBridge {
   MethodChannelBridge() {
     _ch.setMethodCallHandler((call) async {
       if (call.method == 'onTrigger') {
         final t = _parse(call.arguments as String?);
         if (t != null) _handler?.call(t);
+      } else if (call.method == 'onIncomingSos') {
+        final m = call.arguments as Map<dynamic, dynamic>?;
+        if (m != null) {
+          onIncomingSos?.call('${m['from'] ?? ''}', '${m['body'] ?? ''}');
+        }
       }
       return null;
     });
@@ -125,6 +143,9 @@ class MethodChannelBridge implements NativeBridge {
 
   static const _ch = MethodChannel('ng.sentri/native');
   void Function(TriggerType)? _handler;
+
+  /// Set by the app shell: raised the moment an SOS text arrives while Dart runs.
+  void Function(String from, String body)? onIncomingSos;
 
   static TriggerType? _parse(String? s) {
     for (final t in TriggerType.values) {
@@ -181,6 +202,13 @@ class MethodChannelBridge implements NativeBridge {
 
   @override
   Future<void> stopLocalSiren() => _ch.invokeMethod<void>('stopLocalSiren');
+
+  @override
+  Future<Map<String, dynamic>?> takePendingSos() async {
+    final m = await _ch.invokeMapMethod<dynamic, dynamic>('takePendingSos');
+    if (m == null) return null;
+    return m.map((k, v) => MapEntry('$k', v));
+  }
 
   @override
   Future<List<Map<String, dynamic>>> exitInfo() async {

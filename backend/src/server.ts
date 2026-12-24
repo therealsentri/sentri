@@ -118,7 +118,7 @@ if (usePostgres) {
   try {
     pool = createPool(env.DATABASE_URL!);
     const applied = await Promise.race([
-      migrate(pool),
+      migrate(pool, undefined, fc),
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error('postgres boot timeout after 25s')), 25_000)),
     ]);
   if (applied.length) log.info({ applied }, 'migrations applied');

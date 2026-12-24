@@ -539,6 +539,17 @@ NotificationDetails _urgentDetails() {
 /// away; a starting share stays dismissible but keeps re-ringing); a share stopping or a
 /// "clear" removes the ringing quietly.
 Future<void> showAlertNotification(Map<String, dynamic> data) async {
+  // Offline alarms (incoming SOS SMS and mesh SOS) reach here without
+  // PushService.start ever running — e.g. when Firebase is not configured or
+  // there is no data connection. Make sure the plugin and the alarm channel
+  // exist before showing the notification.
+  await _ensureLocal();
+  try {
+    final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    await android?.createNotificationChannel(_channel);
+    await android?.createNotificationChannel(_shareChannel);
+    await android?.createNotificationChannel(_quietChannel);
+  } catch (_) {}
   final kind = data['kind'];
   final text = data['text'];
   if (kind == 'clear' || kind == 'share_stop') {

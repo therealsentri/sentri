@@ -335,6 +335,9 @@ class OfflineMesh extends ChangeNotifier {
     }
 
     // ---- addressed to me ----
+    // Every addressed message — including `kind == 'sos'` — is handed to the
+    // shell, acknowledged with a routed ack, and (for a broadcast SOS) relayed
+    // on up to maxHops so the alarm spreads beyond direct Bluetooth/Wi-Fi reach.
     onIncomingMessage?.call(wire);
     // The FINAL recipient acknowledges — and the ack is ROUTED BACK to the
     // sender's own phone hash, so it can cross the same chain in reverse.

@@ -178,7 +178,7 @@ class ChatThread {
 ///  3. Nothing invents a delivery. A message that could not leave shows
 ///     "waiting" and goes out on the next refresh or when a radio comes back.
 class ChatController extends ChangeNotifier {
-  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = '', this.voiceStart, this.voiceStop, this.voiceLevel, this.onIncomingMessage}) {
+  ChatController({required this.api, required this.store, this.offline, this.selfName, this.selfPhoneHash = '', this.voiceStart, this.voiceStop, this.voiceLevel, this.onIncomingMessage, this.onIncomingEmergency}) {
     // COMPOSE, never overwrite: the shell already hangs the lock-screen
     // notification on this callback. The chat adds the conversation routing
     // to the SAME hook so both keep working.
@@ -208,6 +208,10 @@ class ChatController extends ChangeNotifier {
   /// Called for a newly arrived message from someone else, so the app can post
   /// a WhatsApp-style conversation notification even without FCM.
   final void Function(String sender, String body)? onIncomingMessage;
+
+  /// Called for an incoming `kind == 'sos'` mesh message: a full emergency
+  /// alarm, NEVER a chat bubble or a WhatsApp-style chat note.
+  final void Function(String body, String from)? onIncomingEmergency;
 
   Future<double> currentVoiceLevel() async {
     try {
@@ -765,7 +769,15 @@ class ChatController extends ChangeNotifier {
       final body = '${(message as dynamic).body}';
       final kind = '${(message as dynamic).kind}';
       final hash = '${(message as dynamic).senderPhoneHash ?? ''}';
-      if (body.trim().isEmpty || kind == 'sos' || kind == 'ack') return;
+      if (kind == 'sos') {
+        // An emergency is an alarm, not a chat bubble. OfflineMesh has already
+        // relayed and acked it; tell the shell so it rings immediately.
+        try {
+          onIncomingEmergency?.call(body.trim(), sender);
+        } catch (_) {}
+        return;
+      }
+      if (body.trim().isEmpty || kind == 'ack') return;
       final meshName = offline?.deviceName ?? selfName ?? '';
       final isMine = sender == meshName && meshName.isNotEmpty;
       if (isMine) return; // my own relay echo: already in the thread as mine

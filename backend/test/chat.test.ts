@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import type { Pool } from 'pg';
+import { backfillChatBodies } from '../src/db/migrate.js';
+import { FieldCrypto } from '../src/lib/field-crypto.js';
 import { MemoryChat } from '../src/modules/chat/memory-chat.js';
+import { PgChat } from '../src/modules/chat/pg-chat.js';
 import { ChatService } from '../src/modules/chat/service.js';
 
 /** A push sender that records every send; `reachable` decides whether it succeeds. */
@@ -194,5 +199,182 @@ describe('chat between accepted contacts', () => {
     const { svc } = serviceWith(chat, push(true));
     await svc.send('me', 'c1', '', { mime: 'audio/mp4', dataB64: 'aGVsbG8=' });
     expect((await svc.threads('me'))[0].lastBody).toMatch(/Voice note/);
+  });
+});
+
+/** Minimal fake Pool that records every SQL string and bound parameter. */
+type QueryLog = { sql: string; params: unknown[] };
+type Row = Record<string, any>;
+
+function fakeChatPool() {
+  const queries: QueryLog[] = [];
+  const rows: Row[] = [];
+  const pool = {
+    query: async (sql: string, params: unknown[] = []) => {
+      queries.push({ sql, params });
+      const up = sql.trim().toUpperCase();
+      const p = params as any[];
+      if (up.startsWith('INSERT INTO CHAT_MESSAGES')) {
+        if (up.includes('ON CONFLICT')) {
+          // saveMedia
+          const [id, senderId, recipientId, bodyEnc, at, purgeAfter, mime, mediaData] = p;
+          const existing = rows.find((r) => r.id === id);
+          if (existing) {
+            existing.media_mime = mime;
+            existing.media_data = mediaData;
+          } else {
+            rows.push({ id, sender_id: senderId, recipient_id: recipientId, body_enc: bodyEnc, created_at: at, delivered_at: null, read_at: null, edited_at: null, deleted_at: null, purge_after: purgeAfter, media_mime: mime, media_data: mediaData });
+          }
+          return { rows: [], rowCount: 1 };
+        }
+        const [id, senderId, recipientId, bodyEnc, at, deliveredAt, purgeAfter, mime, mediaData] = p;
+        rows.push({ id, sender_id: senderId, recipient_id: recipientId, body_enc: bodyEnc, created_at: at, delivered_at: deliveredAt ?? null, read_at: null, edited_at: null, deleted_at: null, purge_after: purgeAfter, media_mime: mime ?? null, media_data: mediaData ?? null });
+        return { rows: [], rowCount: 1 };
+      }
+      if (up.startsWith('SELECT * FROM CHAT_MESSAGES')) {
+        const [a, b, limit] = p;
+        const matched = rows
+          .filter((r) => (r.sender_id === a && r.recipient_id === b) || (r.sender_id === b && r.recipient_id === a))
+          .sort((x, y) => y.created_at - x.created_at)
+          .slice(0, Number(limit));
+        return { rows: matched, rowCount: matched.length };
+      }
+      if (up.startsWith('UPDATE CHAT_MESSAGES SET BODY_ENC')) {
+        const [id, userId, bodyEnc, at] = p;
+        const r = rows.find((x) => x.id === id && x.sender_id === userId && x.created_at > at - 86_400_000);
+        if (!r) return { rows: [], rowCount: 0 };
+        r.body_enc = bodyEnc;
+        r.edited_at = at;
+        return { rows: [r], rowCount: 1 };
+      }
+      if (up.startsWith('UPDATE CHAT_MESSAGES SET DELETED_AT')) {
+        const [id, userId, at] = p;
+        const r = rows.find((x) => x.id === id && x.sender_id === userId && x.deleted_at == null);
+        if (!r) return { rows: [], rowCount: 0 };
+        r.deleted_at = at;
+        return { rows: [r], rowCount: 1 };
+      }
+      if (up.startsWith('SELECT MEDIA_MIME, MEDIA_DATA')) {
+        const [id, userId] = p;
+        const r = rows.find((x) => x.id === id && (x.sender_id === userId || x.recipient_id === userId));
+        return { rows: r ? [{ media_mime: r.media_mime, media_data: r.media_data }] : [], rowCount: r ? 1 : 0 };
+      }
+      throw new Error(`unexpected SQL in fake pool: ${sql}`);
+    },
+  };
+  return { pool: pool as unknown as Pool, queries, rows };
+}
+
+function containsText(v: unknown, needle: string): boolean {
+  if (typeof v === 'string') return v.includes(needle);
+  if (Buffer.isBuffer(v) || v instanceof Uint8Array) return Buffer.from(v).toString('utf8').includes(needle);
+  if (Array.isArray(v)) return v.some((x) => containsText(x, needle));
+  return false;
+}
+
+function expectNoPlaintext(queries: QueryLog[], ...needles: string[]) {
+  for (const q of queries) {
+    for (const needle of needles) {
+      expect(containsText(q.params, needle), `plaintext in bound params of: ${q.sql}`).toBe(false);
+      expect(q.sql.includes(needle), `plaintext in SQL text: ${q.sql}`).toBe(false);
+    }
+  }
+}
+
+describe('chat encryption at rest in Postgres', () => {
+  const fc = new FieldCrypto('ab'.repeat(32), 'cd'.repeat(32));
+  const BODY = 'TOP-SECRET-BODY-DO-NOT-STORE-PLAIN-8472';
+  const EDITED = 'EDITED-SECRET-BODY-DO-NOT-STORE-PLAIN-9913';
+  const MEDIA = 'c2VjcmV0LW1lZGlhLWJ5dGVz';
+
+  it('PgChat never sends plaintext body or media to SQL, and round-trips insert / between / edit / delete / media', async () => {
+    const { pool, queries, rows } = fakeChatPool();
+    const chat = new PgChat(pool, fc);
+    const at = 1_800_000_000_000;
+    const id = randomUUID();
+
+    await chat.insert({
+      id, senderId: 'me', recipientId: 'ada', body: BODY, createdAt: at,
+      mediaMime: 'image/jpeg', hasMedia: true, mediaB64: MEDIA,
+    });
+    expectNoPlaintext(queries, BODY, EDITED, MEDIA);
+    const insert = queries.at(-1)!;
+    const bodyEnc = insert.params[3] as Buffer;
+    expect(Buffer.isBuffer(bodyEnc)).toBe(true);
+    expect(fc.decrypt(bodyEnc)).toBe(BODY);
+    expect(rows[0].body).toBeUndefined(); // compatibility column is never populated
+
+    expect(await chat.between('me', 'ada', 50)).toMatchObject([{ id, body: BODY, hasMedia: true, mediaMime: 'image/jpeg' }]);
+    expectNoPlaintext(queries, BODY, EDITED, MEDIA);
+
+    const media = await chat.readMedia('ada', id);
+    expect(media?.mime).toBe('image/jpeg');
+    expect(media?.bytes.toString('utf8')).toBe(Buffer.from(MEDIA, 'base64').toString('utf8'));
+    expectNoPlaintext(queries, BODY, EDITED, MEDIA);
+
+    const edited = await chat.editMessage('me', id, EDITED, at + 1000);
+    expect(edited?.body).toBe(EDITED);
+    expect(edited?.editedAt).toBe(at + 1000);
+    expectNoPlaintext(queries, BODY, EDITED, MEDIA);
+    expect(fc.decrypt(rows[0].body_enc)).toBe(EDITED);
+    expect((await chat.between('ada', 'me', 50))[0]?.body).toBe(EDITED);
+
+    const deleted = await chat.deleteMessage('me', id, at + 2000);
+    expect(deleted?.deletedAt).toBe(at + 2000);
+    expectNoPlaintext(queries, BODY, EDITED, MEDIA);
+
+    await chat.saveMedia(id, 'me', 'ada', 'audio/mp4', MEDIA, at);
+    expect((await chat.readMedia('me', id))?.bytes.toString('utf8')).toBe(Buffer.from(MEDIA, 'base64').toString('utf8'));
+    expect(fc.decrypt(rows[0].body_enc)).toBe(EDITED); // ON CONFLICT only replaces the encrypted media
+    const freshId = randomUUID();
+    await chat.saveMedia(freshId, 'me', 'ada', 'audio/mp4', MEDIA, at);
+    expect(fc.decrypt(rows.at(-1)!.body_enc)).toBe('');
+    expectNoPlaintext(queries, BODY, EDITED, MEDIA);
+  });
+
+  it('migration 019 declares body_enc, stages legacy plaintext for key-based re-encryption, and forbids plaintext body', () => {
+    const sql = readFileSync(new URL('../src/db/migrations/019_chat_body_encrypt.sql', import.meta.url), 'utf8');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS body_enc BYTEA');
+    expect(sql).toContain('chat_body_backfill');
+    expect(sql).toContain("SET body = ''");
+    expect(sql).toContain("CHECK (body = '')");
+    expect(sql).toContain('ALTER COLUMN body_enc SET NOT NULL');
+  });
+
+  it('backfillChatBodies re-encrypts staged legacy plaintext with FieldCrypto and drops the staging table', async () => {
+    const staged = new Map<string, string>([['msg-1', BODY], ['msg-2', EDITED]]);
+    const rows: Row[] = [
+      { id: 'msg-1', body_enc: Buffer.alloc(0) },
+      { id: 'msg-2', body_enc: Buffer.alloc(0) },
+    ];
+    const queries: QueryLog[] = [];
+    const pool = {
+      query: async (sql: string, params: unknown[] = []) => {
+        queries.push({ sql, params });
+        const up = sql.trim().toUpperCase();
+        if (up.startsWith('SELECT TO_REGCLASS')) return { rows: staged.size ? [{ name: 'chat_body_backfill' }] : [] };
+        if (up.startsWith('SELECT ID, BODY_PLAIN')) return { rows: [...staged].map(([id, body_plain]) => ({ id, body_plain })) };
+        if (up.startsWith('UPDATE CHAT_MESSAGES')) {
+          const [id, enc] = params as [string, Buffer];
+          const r = rows.find((x) => x.id === id);
+          if (r) r.body_enc = enc;
+          return { rows: [], rowCount: r ? 1 : 0 };
+        }
+        if (up.startsWith('DELETE FROM CHAT_BODY_BACKFILL')) {
+          staged.delete(String(params[0]));
+          return { rows: [], rowCount: 1 };
+        }
+        if (up.startsWith('DROP TABLE')) return { rows: [], rowCount: 0 };
+        throw new Error(`unexpected SQL: ${sql}`);
+      },
+    } as unknown as Pool;
+
+    expect(await backfillChatBodies(pool, fc)).toBe(2);
+    expect(rows.map((r) => fc.decrypt(r.body_enc))).toEqual([BODY, EDITED]);
+    expect(staged.size).toBe(0);
+    // The staged plaintext only ever appears in SELECT results, never in a write parameter.
+    for (const q of queries) {
+      if (!q.sql.trim().toUpperCase().startsWith('SELECT ID, BODY_PLAIN')) expectNoPlaintext([q], BODY, EDITED);
+    }
   });
 });

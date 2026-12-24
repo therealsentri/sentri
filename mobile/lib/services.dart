@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, debugPrint;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:permission_handler/permission_handler.dart';
 
 import 'core/config.dart';
 import 'core/contacts_restore.dart';
@@ -25,6 +26,7 @@ import 'features/checkin/checkin_controller.dart';
 import 'features/health/health_controller.dart';
 import 'features/health/awards.dart';
 import 'features/health/exercise_controller.dart';
+import 'features/health/progress_sync.dart';
 import 'features/inbox/inbox_controller.dart';
 import 'features/location/location.dart';
 import 'features/offline/offline_mesh.dart';
@@ -139,6 +141,10 @@ class AppServices {
     voiceStop: () => bridge.stopVoiceNote(),
     voiceLevel: () => bridge.voiceNoteLevel(),
     onIncomingMessage: (sender, body) => unawaited(showOfflineChatNote(sender, body)),
+    // An incoming mesh SOS is a full alarm, never a chat bubble or chat note.
+    onIncomingEmergency: (body, from) async {
+      await showAlertNotification({'kind': 'sos', 'text': body});
+    },
   );
 
   static Future<AppServices> create() async {
@@ -187,7 +193,14 @@ class AppServices {
       maxHops: 7,
       // Like other messaging apps: an offline chat message that arrives while
       // the app is not open still posts a notification, with the sender's name.
-      onIncomingMessage: (m) => unawaited(showOfflineChatNote(m.sender, m.body, emergency: m.isEmergency || m.kind == 'offline')),
+      // A `kind == 'sos'` message is NOT a chat note — it raises the full alarm.
+      onIncomingMessage: (m) {
+        if (m.kind == 'sos' || m.isEmergency || m.kind == 'offline') {
+          unawaited(showAlertNotification({'kind': 'sos', 'text': m.body}));
+        } else {
+          unawaited(showOfflineChatNote(m.sender, m.body));
+        }
+      },
     );
 
     // v92f: everything that lives only on this phone is backed up to the
@@ -245,7 +258,13 @@ class AppServices {
     );
 
     final awards = AwardStore(store);
-    final exercise = ExerciseController(store: store, location: location, awards: awards);
+    late final ExerciseController exercise;
+    exercise = ExerciseController(
+      store: store,
+      location: location,
+      awards: awards,
+      onHistorySaved: () => publishExerciseProgress(api: api, exercise: exercise, awards: awards),
+    );
 
     final onboarding = OnboardingController(
       api: api,
@@ -315,6 +334,7 @@ class AppServices {
     // and upload anything this phone knows that the server does not yet have.
     if (settings.onboarded) {
       unawaited(userBackup.sync());
+      unawaited(publishExerciseProgress(api: api, exercise: exercise, awards: awards).catchError((e, s) => debugPrint('progress: $e\n$s')));
       // The server is authoritative for emergency contacts: restore them into
       // contacts.v1 on every launch so offline SOS and contacts never forget.
       unawaited(restoreContactsFromServer(store: store, api: api).catchError((e, s) => debugPrint('contacts restore: $e\n$s')));
@@ -334,11 +354,21 @@ class AppServices {
       // Retry anything still sitting in the local outbox.
       unawaited(offline.retryPending());
       unawaited(userBackup.sync());
+      unawaited(publishExerciseProgress(api: api, exercise: exercise, awards: awards).catchError((e, s) => debugPrint('progress: $e\n$s')));
       unawaited(restoreContactsFromServer(store: store, api: api).catchError((e, s) => debugPrint('contacts restore: $e\n$s')));
       final a = api;
       if (a is HttpSentriApi) unawaited(a.prewarm());
       unawaited(inbox.refresh());
     });
+    // Incoming carrier SMS is how an offline "SOS via Sentri" text from
+    // another phone reaches this one, with no data connection. Hook the live
+    // delivery path and drain anything cached while Dart was not running.
+    final nativeBridge = bridge;
+    if (nativeBridge is MethodChannelBridge) {
+      nativeBridge.onIncomingSos = (from, body) => unawaited(
+        showAlertNotification({'kind': 'sos', 'text': 'Emergency from $from: $body'}),
+      );
+    }
     bridge.onTrigger((t) {
       // "resume" is no longer produced natively; keep the branch harmless.
       if (t.name == 'resume') return;
@@ -349,6 +379,18 @@ class AppServices {
       if (pending != null) {
         if (pending.name == 'resume') unawaited(sos.resumePending().catchError((e, s) => debugPrint('resume pending: $e\n$s')));
         else unawaited(sos.trigger(pending.name).catchError((e, s) => debugPrint('pending: $e\n$s')));
+      }
+    } catch (_) {
+      // MissingPluginException must not abort the rest of startup.
+    }
+    try {
+      final pendingSos = nativeBridge is MethodChannelBridge ? await nativeBridge.takePendingSos() : null;
+      if (pendingSos != null) {
+        final from = '${pendingSos['from'] ?? ''}';
+        final body = '${pendingSos['body'] ?? ''}';
+        if (body.isNotEmpty) {
+          unawaited(showAlertNotification({'kind': 'sos', 'text': 'Emergency from $from: $body'}));
+        }
       }
     } catch (_) {
       // MissingPluginException must not abort the rest of startup.
@@ -366,6 +408,20 @@ class AppServices {
       debugPrint('startProtection: $e');
     }
     if (settings.onboarded) {
+      // Sending and receiving offline SOS texts need the carrier SMS
+      // permissions on Android. Best effort: a refusal never blocks startup.
+      if (Platform.isAndroid) {
+        unawaited(() async {
+          try {
+            for (final name in ['sendSms', 'receiveSms']) {
+              final p = Permission.values.byName(name);
+              if (!await p.isGranted) await p.request();
+            }
+          } catch (_) {
+            // Unsupported permission_handler version or platform refusal.
+          }
+        }());
+      }
       lowBattery.start();
       health.start();
       unawaited(offline.start());

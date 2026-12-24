@@ -9,11 +9,14 @@ export class PgChat implements ChatStore {
   ) {}
 
   private toMessage(r: Record<string, any>): ChatMessage {
+    // Only ever read body_enc; a legacy plaintext `body` column is ignored.
     let body = '';
-    try {
-      body = this.fc.decrypt(r.body_enc);
-    } catch {
-      body = ''; // key changed: never fail the whole thread on one row
+    if (r.body_enc != null) {
+      try {
+        body = this.fc.decrypt(r.body_enc);
+      } catch {
+        body = ''; // key changed or empty sentinel: never fail the whole thread on one row
+      }
     }
     return {
       id: r.id,

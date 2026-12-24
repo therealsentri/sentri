@@ -73,13 +73,17 @@ enum ExerciseMode { walk, run, bike }
 /// metres never creep in. Every meaningful session is saved to the history, and
 /// awards (milestones, broken records) are evaluated against the whole history.
 class ExerciseController extends ChangeNotifier {
-  ExerciseController({required KeyValueStore store, required LocationSource location, required this.awards})
+  ExerciseController({required KeyValueStore store, required LocationSource location, required this.awards, this.onHistorySaved})
       : _store = store,
         _location = location;
 
   final KeyValueStore _store;
   final LocationSource _location;
   final AwardStore awards;
+
+  /// Called after every saved workout so real km/steps/badges reach the
+  /// server-backed leaderboard immediately, even if the leaderboard is closed.
+  final Future<void> Function()? onHistorySaved;
 
   static const _historyKey = 'exercise.history.v1';
   static const _maxHistory = 60;
@@ -467,6 +471,7 @@ class ExerciseController extends ChangeNotifier {
       if (distanceKm > 0.5 && distanceKm > prevBestKm) kinds.add(AwardKind.recordKm);
       if (sessionSteps >= 2000 && sessionSteps > prevBestSteps) kinds.add(AwardKind.recordSteps);
       earned = await awards.earnAll(kinds);
+      unawaited(onHistorySaved?.call());
     }
     notifyListeners();
     return earned;

@@ -226,4 +226,28 @@ void main() {
     await _settle();
     expect(notes, isEmpty); // B did not open it, did not ack it - just carried it
   });
+
+  test('an incoming kind == sos mesh message invokes the emergency alarm callback, not a chat note', () async {
+    final hub = MeshHub();
+    final a = await _device('A', hub);
+    final alarms = <String>[];
+    final chatNotes = <String>[];
+    // Mirrors services.dart: SOS raises the full alarm, ordinary texts post a
+    // WhatsApp-style chat note.
+    a.onIncomingMessage = (m) {
+      if (m.kind == 'sos' || m.isEmergency) alarms.add(m.body);
+      else chatNotes.add(m.body);
+    };
+    final b = await _device('B', hub);
+    final body = 'SOS via Sentri — I need help now.';
+    await b.send(body, kind: 'sos');
+    await _settle();
+    expect(alarms, contains(body));
+    expect(chatNotes, isEmpty);
+    // Still acked and relayed onward (broadcast SOS fans out up to maxHops).
+    expect(a.messages.any((m) => m.isAck), isTrue);
+    expect(a.messages.any((m) => m.kind == 'sos' && m.hops > 0), isTrue);
+    await a.stop();
+    await b.stop();
+  });
 }

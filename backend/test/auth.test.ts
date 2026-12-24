@@ -24,6 +24,7 @@ describe('FieldCrypto', () => {
     const b = fc.encrypt('+2348012345678');
     expect(a.equals(b)).toBe(false);
     expect(fc.decrypt(a)).toBe('+2348012345678');
+    expect(fc.decrypt(fc.encrypt(''))).toBe(''); // empty body / media-only ciphertext is 29 bytes
   });
 
   it('detects tampering and wrong keys', () => {

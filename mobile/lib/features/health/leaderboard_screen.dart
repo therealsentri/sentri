@@ -7,12 +7,12 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/contact_names.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/net/api.dart';
-import '../../core/theme.dart';
 import '../../core/widgets/avatar_icons.dart';
 import '../../core/widgets/flat.dart';
 import '../../core/widgets/pill_nav.dart';
 import 'awards.dart';
 import 'exercise_controller.dart';
+import 'progress_sync.dart';
 
 /// The playful friends' leaderboard from the reference reel: a light, near-white
 /// screen with a spring horizontal carousel of pastel rank bars, guardian
@@ -89,19 +89,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
   }
 
   Future<void> _load() async {
-    final now = DateTime.now();
-    final startWeek = now.subtract(Duration(days: now.weekday - 1));
-    final startMonth = DateTime(now.year, now.month, 1);
-    final startYear = DateTime(now.year, 1, 1);
-    double sum(DateTime from) => widget.exercise.history
-        .where((r) => r.start.isAfter(from))
-        .fold<double>(0.0, (a, r) => a + r.km);
-    await widget.api.sendProgress({
-      'weekKm': sum(startWeek),
-      'monthKm': sum(startMonth),
-      'yearKm': sum(startYear),
-      'steps': widget.exercise.history.fold<int>(0, (a, r) => a + r.steps),
-    }, [for (final a in widget.awards.awards) a.kind.name], now);
+    await publishExerciseProgress(api: widget.api, exercise: widget.exercise, awards: widget.awards);
     final raw = await widget.api.leaderboard(_period);
     final rows = widget.contactNames == null ? raw : await widget.contactNames!.label(raw);
     if (!mounted) return;
@@ -127,8 +115,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
   Widget build(BuildContext context) {
     final t = widget.i18n.t;
     final still = Flat.still(context);
-    // The reference is a light, near-white screen regardless of the phone's
-    // global dark setting, so pastel bars and black type match exactly.
+    // Follow the app's global dark mode (ThemeChoice) while keeping the
+    // reference layout, pastel bars and spring animations.
     final reel = _rows.reversed.toList();
     final meIndex = _rows.indexWhere((r) => r['me'] == true);
     final rank = meIndex < 0 ? 0 : _rankOf(_rows[meIndex], meIndex);
@@ -143,10 +131,16 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
             : "You're #$rank · ${gap.toStringAsFixed(1)} ${t('leaderboard.km')} behind ${ahead['name'] ?? 'Contact'}";
     final headerFade = (1.0 - (_scroll / 140.0).clamp(0.0, 0.45).toDouble()).toDouble();
 
-    return Theme(
-      data: sentriTheme(Brightness.light),
-      child: Scaffold(
-        backgroundColor: const Color(0xFFFAFAFC),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final bg = dark ? const Color(0xFF0E0F12) : const Color(0xFFFAFAFC);
+    final card = dark ? const Color(0xFF17181D) : Colors.white;
+    final ink = dark ? Colors.white : const Color(0xFF17181C);
+    final muted = dark ? const Color(0xFF9A9AA6) : const Color(0xFF8A8A96);
+    final track = dark ? const Color(0xFF24252E) : const Color(0xFFEFEFF4);
+    final disc = dark ? const Color(0xFF24252E) : const Color(0xFFF1F1F5);
+
+    return Scaffold(
+        backgroundColor: bg,
         body: Stack(children: [
           RefreshIndicator(
             onRefresh: _load,
@@ -165,13 +159,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
                     padding: const EdgeInsets.fromLTRB(20, 4, 18, 0),
                     child: Row(children: [
                       Expanded(child: Opacity(opacity: headerFade, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(t('leaderboard.title'), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.1, color: Color(0xFF111114))),
+                        Text(t('leaderboard.title'), style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.1, color: ink)),
                         const SizedBox(height: 6),
-                        Text(subtitle, style: const TextStyle(fontSize: 14, height: 1.35, color: Color(0xFF8A8A96))),
+                        Text(subtitle, style: TextStyle(fontSize: 14, height: 1.35, color: muted)),
                       ]))),
                       const SizedBox(width: 10),
                       Material(
-                        color: const Color(0xFFF1F1F5),
+                        color: disc,
                         shape: const CircleBorder(),
                         child: InkWell(
                           customBorder: const CircleBorder(),
@@ -187,7 +181,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Container(
                       padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(color: const Color(0xFFEFEFF4), borderRadius: BorderRadius.circular(26)),
+                      decoration: BoxDecoration(color: track, borderRadius: BorderRadius.circular(26)),
                       child: Row(children: [
                         for (final p in ['week', 'month', 'year'])
                           Expanded(
@@ -198,7 +192,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
                                 curve: Curves.easeOutCubic,
                                 padding: const EdgeInsets.symmetric(vertical: 10),
                                 decoration: BoxDecoration(
-                                  color: _period == p ? Colors.white : Colors.transparent,
+                                  color: _period == p ? card : Colors.transparent,
                                   borderRadius: BorderRadius.circular(22),
                                   boxShadow: _period == p ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8)] : null,
                                 ),
@@ -226,7 +220,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
                       child: Column(children: [
                         const Icon(Icons.emoji_events_outlined, size: 48, color: Color(0xFF6A5FF0)),
                         const SizedBox(height: 10),
-                        Text(t('leaderboard.empty'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF8A8A96))),
+                        Text(t('leaderboard.empty'), textAlign: TextAlign.center, style: TextStyle(color: muted)),
                       ]),
                     )
                   else ...[
@@ -258,7 +252,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
                         const SizedBox(width: 8),
                         const Text('Friends ranking', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                         const Spacer(),
-                        Text('${_rows.length}', style: const TextStyle(color: Color(0xFF8A8A96), fontWeight: FontWeight.w700)),
+                        Text('${_rows.length}', style: TextStyle(color: muted, fontWeight: FontWeight.w700)),
                       ]),
                     ),
                     const SizedBox(height: 10),
@@ -292,11 +286,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
             ),
           ),
         ]),
-      ),
     );
   }
 
   Widget _pillar(BuildContext context, Map<String, dynamic> r, int place, double maxKm, double rise, bool still) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final card = dark ? const Color(0xFF17181D) : Colors.white;
     final km = _kmOf(r);
     final pastel = _pastel(place);
     final ink = _ink(place);
@@ -311,7 +306,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
           child: Stack(alignment: Alignment.topCenter, children: [
             Container(
               padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: card,
                   boxShadow: [BoxShadow(color: pastel.withValues(alpha: 0.35), blurRadius: 14)]),
               child: SentriAvatar(index: _avatarIndex('${r['id'] ?? r['name'] ?? ''}'), size: 64),
             ),
@@ -326,12 +321,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
           decoration: BoxDecoration(
-            color: isMe ? const Color(0xFF17181C) : Colors.white,
+            color: isMe ? (dark ? const Color(0xFF17181C) : Colors.white) : card,
             borderRadius: BorderRadius.circular(12),
             boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 6)],
           ),
           child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: isMe ? Colors.white : const Color(0xFF2B2B35))),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: isMe ? (dark ? const Color(0xFF17181C) : Colors.white) : ink)),
         ),
         // Bar begins right behind the name pill, top rounded, fading to white.
         const SizedBox(height: 6),
@@ -342,7 +337,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
             decoration: BoxDecoration(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
               gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                  colors: [pastel, pastel.withValues(alpha: 0.72), pastel.withValues(alpha: 0.12), Colors.white.withValues(alpha: 0.0)]),
+                  colors: [pastel, pastel.withValues(alpha: 0.72), pastel.withValues(alpha: 0.12), bg.withValues(alpha: 0.0)]),
             ),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Text('$place', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, height: 1.0, color: ink)),
@@ -357,6 +352,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
   }
 
   Widget _rankRow(BuildContext context, Map<String, dynamic> r, int index, double maxKm) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final card = dark ? const Color(0xFF17181D) : Colors.white;
+    final track = dark ? const Color(0xFF24252E) : const Color(0xFFEFEFF4);
+    final ink = dark ? Colors.white : const Color(0xFF17181C);
     final place = _rankOf(r, index);
     final km = _kmOf(r);
     final isMe = r['me'] == true;
@@ -365,9 +364,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
       margin: const EdgeInsets.only(bottom: 9),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: isMe ? pastel : const Color(0xFFEFEFF4), width: 1.5),
+        border: Border.all(color: isMe ? pastel : track, width: 1.5),
       ),
       child: Row(children: [
         SizedBox(width: 26, child: Text('$place', textAlign: TextAlign.center,
@@ -378,10 +377,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text('${r['name'] ?? 'Contact'}', maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF17181C)))),
+                style: TextStyle(fontWeight: FontWeight.w800, color: ink))),
             if (isMe) Container(margin: const EdgeInsets.only(left: 6), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(color: const Color(0xFF17181C), borderRadius: BorderRadius.circular(9)),
-                child: const Text('YOU', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800))),
+                decoration: BoxDecoration(color: dark ? Colors.white : const Color(0xFF17181C), borderRadius: BorderRadius.circular(9)),
+                child: Text('YOU', style: TextStyle(color: dark ? const Color(0xFF17181C) : Colors.white, fontSize: 9, fontWeight: FontWeight.w800))),
           ]),
           const SizedBox(height: 5),
           ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(
@@ -390,31 +389,35 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
             valueColor: AlwaysStoppedAnimation<Color>(pastel),
           )),
           const SizedBox(height: 4),
-          Text('${r['steps'] ?? 0} ${widget.i18n.t('leaderboard.steps')}', style: const TextStyle(fontSize: 11, color: Color(0xFF8A8A96))),
+          Text('${r['steps'] ?? 0} ${widget.i18n.t('leaderboard.steps')}', style: TextStyle(fontSize: 11, color: muted)),
         ])),
         const SizedBox(width: 10),
-        Text('${km.toStringAsFixed(1)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF17181C))),
+        Text('${km.toStringAsFixed(1)}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: ink)),
       ]),
     );
   }
 
   Widget _badgesCard(BuildContext context, Set<AwardKind> earned) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final card = dark ? const Color(0xFF17181D) : Colors.white;
+    final ink = dark ? Colors.white : const Color(0xFF17181C);
+    final track = dark ? const Color(0xFF2E2F3A) : const Color(0xFFE1E1E8);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 14),
       padding: const EdgeInsets.fromLTRB(18, 8, 14, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: card,
         borderRadius: BorderRadius.circular(26),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.09), blurRadius: 20, offset: const Offset(0, 6))],
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Center(child: Container(width: 36, height: 4, margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(color: const Color(0xFFE1E1E8), borderRadius: BorderRadius.circular(2)))),
+            decoration: BoxDecoration(color: track, borderRadius: BorderRadius.circular(2)))),
         Row(children: [
-          const Text('Badges', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF17181C))),
+          Text('Badges', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink)),
           const Spacer(),
           Text('${earned.length} of ${AwardKind.values.length}',
-              style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A96), fontWeight: FontWeight.w700)),
+              style: TextStyle(fontSize: 13, color: muted, fontWeight: FontWeight.w700)),
         ]),
         const SizedBox(height: 10),
         SizedBox(height: 72, child: ListView.separated(
@@ -460,22 +463,22 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
       showDragHandle: true,
       builder: (ctx) => Container(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        decoration: BoxDecoration(color: Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF17181D) : Colors.white, borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             const Text('Badges', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const Spacer(),
-            Text('${earned ? 1 : 0} / ${AwardKind.values.length}', style: const TextStyle(color: Color(0xFF8A8A96), fontWeight: FontWeight.w700)),
+            Text('${earned ? 1 : 0} / ${AwardKind.values.length}', style: TextStyle(color: muted, fontWeight: FontWeight.w700)),
           ]),
           const SizedBox(height: 14),
           AwardBadge(kind: kind, size: 112, dim: !earned),
           const SizedBox(height: 12),
-          Text(kind.name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Color(0xFF17181C))),
+          Text(kind.name, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Theme.of(ctx).brightness == Brightness.dark ? Colors.white : const Color(0xFF17181C))),
           const SizedBox(height: 8),
-          Text(awardLook(kind).ringNote, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF8A8A96))),
+          Text(awardLook(kind).ringNote, textAlign: TextAlign.center, style: TextStyle(color: muted)),
           const SizedBox(height: 10),
           ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(
-            value: earned ? 1 : 0.15, minHeight: 4, backgroundColor: const Color(0xFFEFEFF4),
+            value: earned ? 1 : 0.15, minHeight: 4, backgroundColor: Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF2E2F3A) : const Color(0xFFEFEFF4),
             valueColor: AlwaysStoppedAnimation<Color>(earned ? const Color(0xFF1F7A4D) : const Color(0xFF6A5FF0)),
           )),
           const SizedBox(height: 6),
@@ -486,7 +489,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
             onPressed: () => unawaited(Share.share('I earned ${kind.name} on Sentri!')),
             icon: const Icon(Icons.ios_share),
             label: Text(widget.i18n.t('leaderboard.show_friend')),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF17181C), foregroundColor: Colors.white),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).brightness == Brightness.dark ? Colors.white : const Color(0xFF17181C), foregroundColor: Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF17181C) : Colors.white),
           )),
         ]),
       ),
