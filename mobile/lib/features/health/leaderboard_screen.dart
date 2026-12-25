@@ -135,7 +135,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
     final bg = dark ? const Color(0xFF0E0F12) : const Color(0xFFFAFAFC);
     final card = dark ? const Color(0xFF17181D) : Colors.white;
     final ink = dark ? Colors.white : const Color(0xFF17181C);
-    final muted = dark ? const Color(0xFF9A9AA6) : const Color(0xFF8A8A96);
+    final muted = dark ? Colors.white.withValues(alpha: 0.78) : const Color(0xFF8A8A96);
     final track = dark ? const Color(0xFF24252E) : const Color(0xFFEFEFF4);
     final disc = dark ? const Color(0xFF24252E) : const Color(0xFFF1F1F5);
 
@@ -153,7 +153,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
               },
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics(decelerationRate: ScrollDecelerationRate.fast)),
-                padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
+                padding: const EdgeInsets.fromLTRB(0, 32, 0, 96),
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 4, 18, 0),
@@ -202,7 +202,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
                                   style: TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w700,
-                                    color: _period == p ? const Color(0xFF17181C) : const Color(0xFF9A9AA6),
+                                    color: _period == p
+                                        ? (dark ? Colors.white : ink)
+                                        : (dark ? Colors.white.withValues(alpha: 0.72) : muted),
                                   ),
                                 ),
                               ),
@@ -292,11 +294,11 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
   Widget _pillar(BuildContext context, Map<String, dynamic> r, int place, double maxKm, double rise, bool still) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bg = dark ? const Color(0xFF0E0F12) : const Color(0xFFFAFAFC);
-    final muted = dark ? const Color(0xFF9A9AA6) : const Color(0xFF8A8A96);
-    final card = dark ? const Color(0xFF17181D) : Colors.white;
+    final muted = dark ? Colors.white.withValues(alpha: 0.78) : const Color(0xFF8A8A96);
+    final card = dark ? const Color(0xFF24252E) : Colors.white;
     final km = _kmOf(r);
     final pastel = _pastel(place);
-    final ink = _ink(place);
+    final ink = dark ? Colors.white : _ink(place);
     final isMe = r['me'] == true;
     final name = isMe ? 'You' : '${r['name'] ?? 'Contact'}';
     final height = (140.0 + 88.0 * (km / maxKm).clamp(0.0, 1.0)) * rise.clamp(0.0, 1.1);
@@ -323,7 +325,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
           decoration: BoxDecoration(
-            color: isMe ? (dark ? const Color(0xFF17181C) : Colors.white) : card,
+            color: isMe ? (dark ? Colors.white : const Color(0xFF17181C)) : card,
             borderRadius: BorderRadius.circular(12),
             boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 6)],
           ),
@@ -355,7 +357,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
 
   Widget _rankRow(BuildContext context, Map<String, dynamic> r, int index, double maxKm) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final muted = dark ? const Color(0xFF9A9AA6) : const Color(0xFF8A8A96);
+    final muted = dark ? Colors.white.withValues(alpha: 0.78) : const Color(0xFF8A8A96);
     final card = dark ? const Color(0xFF17181D) : Colors.white;
     final track = dark ? const Color(0xFF24252E) : const Color(0xFFEFEFF4);
     final ink = dark ? Colors.white : const Color(0xFF17181C);
@@ -373,7 +375,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
       ),
       child: Row(children: [
         SizedBox(width: 26, child: Text('$place', textAlign: TextAlign.center,
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: _ink(place)))),
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: dark ? Colors.white : _ink(place)))),
         const SizedBox(width: 8),
         SentriAvatar(index: _avatarIndex('${r['id']}'), size: 42),
         const SizedBox(width: 12),
@@ -402,7 +404,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
 
   Widget _badgesCard(BuildContext context, Set<AwardKind> earned) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final muted = dark ? const Color(0xFF9A9AA6) : const Color(0xFF8A8A96);
+    final muted = dark ? Colors.white.withValues(alpha: 0.78) : const Color(0xFF8A8A96);
     final card = dark ? const Color(0xFF17181D) : Colors.white;
     final ink = dark ? Colors.white : const Color(0xFF17181C);
     final track = dark ? const Color(0xFF2E2F3A) : const Color(0xFFE1E1E8);
@@ -466,7 +468,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
       backgroundColor: Colors.transparent,
       showDragHandle: true,
       builder: (ctx) {
-        final muted = Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF9A9AA6) : const Color(0xFF8A8A96);
+        final muted = Theme.of(ctx).brightness == Brightness.dark ? Colors.white.withValues(alpha: 0.78) : const Color(0xFF8A8A96);
         return Container(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
         decoration: BoxDecoration(color: Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF17181D) : Colors.white, borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
@@ -489,7 +491,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
           )),
           const SizedBox(height: 6),
           Text(earned ? 'Earned' : 'Not yet', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
-              color: earned ? const Color(0xFF1F7A4D) : const Color(0xFF8A8A96))),
+              color: earned ? const Color(0xFF1F7A4D) : muted)),
           const SizedBox(height: 18),
           SizedBox(width: double.infinity, child: FilledButton.icon(
             onPressed: () => unawaited(Share.share('I earned ${kind.name} on Sentri!')),

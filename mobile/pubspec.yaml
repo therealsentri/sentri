@@ -1,7 +1,7 @@
 name: sentri
 description: Sentri - one hidden action sends your live location to people you trust.
 publish_to: none
-version: 0.1.0+924  # v104: fast chat delivery (bounded send limits, dedicated 4s outbox retry before polling). +924 = phone shows build 924
+version: 0.1.0+925  # v105: white text for dark-mode leaderboard (periods, rank numbers, km, name pills) + status-bar padding. +925 = phone shows build 925
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
