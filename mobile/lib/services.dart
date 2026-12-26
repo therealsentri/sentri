@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:permission_handler/permission_handler.dart';
 
 import 'core/config.dart';
+import 'core/contact_names.dart';
 import 'core/contacts_restore.dart';
 import 'core/crypto/device_keys.dart';
 import 'core/i18n/i18n.dart';
@@ -26,6 +27,7 @@ import 'features/checkin/checkin_controller.dart';
 import 'features/health/health_controller.dart';
 import 'features/health/awards.dart';
 import 'features/health/exercise_controller.dart';
+import 'features/health/leaderboard_nudges.dart';
 import 'features/health/progress_sync.dart';
 import 'features/inbox/inbox_controller.dart';
 import 'features/location/location.dart';
@@ -258,12 +260,16 @@ class AppServices {
     );
 
     final awards = AwardStore(store);
+    final nudges = LeaderboardNudges(store: store, api: api, contactNames: ContactNames(store, api));
     late final ExerciseController exercise;
     exercise = ExerciseController(
       store: store,
       location: location,
       awards: awards,
-      onHistorySaved: () => publishExerciseProgress(api: api, exercise: exercise, awards: awards),
+      onHistorySaved: () async {
+        await publishExerciseProgress(api: api, exercise: exercise, awards: awards);
+        await nudges.maybeSend(exercise: exercise);
+      },
     );
 
     final onboarding = OnboardingController(
@@ -338,6 +344,7 @@ class AppServices {
       // The server is authoritative for emergency contacts: restore them into
       // contacts.v1 on every launch so offline SOS and contacts never forget.
       unawaited(restoreContactsFromServer(store: store, api: api).catchError((e, s) => debugPrint('contacts restore: $e\n$s')));
+      nudges.start();
     }
     bool wasOffline = true;
     DateTime? lastConnectivityAction;
@@ -358,6 +365,7 @@ class AppServices {
       unawaited(restoreContactsFromServer(store: store, api: api).catchError((e, s) => debugPrint('contacts restore: $e\n$s')));
       // Flush any chat messages waiting for data the moment it returns.
       unawaited(chat.refresh());
+      unawaited(nudges.maybeSend(exercise: exercise));
       final a = api;
       if (a is HttpSentriApi) unawaited(a.prewarm());
       unawaited(inbox.refresh());

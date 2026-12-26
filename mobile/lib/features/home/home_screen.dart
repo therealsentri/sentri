@@ -225,16 +225,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       await widget.i18n.setLanguage(c);
                       await s.update(language: c);
                     },
-                    onLeaderboard: widget.awards == null ? null : () {
-                      Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => LeaderboardScreen(
-                          api: widget.api, i18n: widget.i18n,
-                          exercise: widget.exercise, awards: widget.awards!,
-                          contactNames: widget.contactNames,
-                          onOpenTab: widget.onOpenTab,
-                        ),
-                      ));
-                    },
+                    onLeaderboard: widget.awards == null ? null : () => unawaited(_openPremiumScreen(
+                      context,
+                      widget.api,
+                      () => LeaderboardScreen(
+                        api: widget.api, i18n: widget.i18n,
+                        exercise: widget.exercise, awards: widget.awards!,
+                        contactNames: widget.contactNames,
+                        onOpenTab: widget.onOpenTab,
+                      ),
+                    )),
                   ),
                   // The person's own face and name greet them, like the flat reference:
                   // avatar left, greeting and name right.

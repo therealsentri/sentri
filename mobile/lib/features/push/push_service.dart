@@ -383,6 +383,43 @@ Future<void> scheduleWaterReminder(int minutes, String title, String body) async
   }
 }
 
+/// Playful, Duolingo-style engagement nudge for the friends' leaderboard.
+/// Uses its own gentle channel so it never rings like an emergency.
+Future<void> showEngagementNote(String title, String body) async {
+  await _ensureLocal();
+  try {
+    final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    await android?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'sentri_engagement',
+        'Motivation',
+        description: 'Playful nudges to top your friends\' leaderboard, using your real progress.',
+        importance: Importance.defaultImportance,
+      ),
+    );
+    if (await android?.areNotificationsEnabled() == false) return;
+    await _local.show(
+      _engagementNoteId,
+      title,
+      body,
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'sentri_engagement',
+          'Motivation',
+          channelDescription: 'Playful nudges to top your friends\' leaderboard, using your real progress.',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+        ),
+        iOS: DarwinNotificationDetails(interruptionLevel: InterruptionLevel.active),
+      ),
+    );
+  } catch (_) {
+    // Engagement notes are optional; never break the app.
+  }
+}
+
+const int _engagementNoteId = 424245;
+
 /// A one-off health note (for example a heart-rate warning): same channel as the water
 /// reminder, noticeable but calm, and it replaces the previous note instead of piling up.
 Future<void> showHealthNote(String title, String body) async {
