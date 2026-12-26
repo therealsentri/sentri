@@ -31,11 +31,11 @@ String? nudgeFor({
   const cheers = ['✨', '🎉', '💨', '🐥', '⚡', '🦄'];
   final cheer = cheers[seed.abs() % cheers.length];
 
-  if (rank == 1 && myKm > 0) {
-    return '👑 You\'re #1 on the $period board! Defend your crown with one more happy walk today 🐾✨';
-  }
   if (activeDays >= 3) {
     return '🔥 $activeDays active days in a row! Keep your streak blazing — 10 minutes today does it $cheer';
+  }
+  if (rank == 1 && myKm > 0) {
+    return '👑 You\'re #1 on the $period board! Defend your crown with one more happy walk today 🐾✨';
   }
   if (ahead != null && gap > 0.02 && gap <= 5) {
     final who = (name != null && name.isNotEmpty && name != 'Contact') ? name : 'the next spot';

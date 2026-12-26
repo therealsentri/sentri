@@ -310,9 +310,9 @@ class SosController extends ChangeNotifier {
   /// Offline escalation AFTER the cancel window: try real SMS, then raise the
   /// local siren if the server is still unreachable (whether or not an SMS was
   /// accepted — in a dead zone the alarm itself is still useful).
-  Future<void> _alertAndSirenOffline(int epoch) async {
+  Future<void> _alertAndSirenOffline(int epoch, {bool forceSiren = false}) async {
     await _alertOffline(epoch);
-    if (epoch != _epoch || _serverOk || _duress || _s == SosPhase.idle) return;
+    if (epoch != _epoch || (!forceSiren && _serverOk) || _duress || _s == SosPhase.idle) return;
     await _startSiren();
   }
 
@@ -440,13 +440,11 @@ class SosController extends ChangeNotifier {
       } on ApiUnreachable {
         if (epoch != _epoch) return;
         _locFailures++;
-        _serverOk = false; // data dropped mid-alert: the server is no longer confirming
-        _waiting = true;
-        notifyListeners();
-        _noteFailure();
+        _noteFailure(); // shows the saved-offline notice after the configured failures
+        if (_locFailures >= config.locationFailuresBeforeWaiting) _serverOk = false;
         // Data dropped mid-alert (or there is no sos id yet): the offline SMS
         // rail still runs, bounded to one attempt per contact for this alert.
-        unawaited(_alertAndSirenOffline(epoch));
+        unawaited(_alertAndSirenOffline(epoch, forceSiren: true));
       } on ApiHttpError catch (e) {
         if (epoch != _epoch) return;
         if (e.status == 404) {

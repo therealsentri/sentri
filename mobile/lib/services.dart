@@ -98,6 +98,9 @@ class AppServices {
   /// The exercise engine: live walk/run/bike tracking with steps, distance and history.
   final ExerciseController exercise;
 
+  /// Playful, real-data nudges to top the friends' leaderboard.
+  final LeaderboardNudges nudges;
+
   final OnboardingController onboarding;
   final LocationSource location;
   final InboxController inbox;
@@ -312,6 +315,7 @@ class AppServices {
       health: health,
       awards: awards,
       exercise: exercise,
+      nudges: nudges,
       onboarding: onboarding,
       location: location,
       inbox: inbox,
