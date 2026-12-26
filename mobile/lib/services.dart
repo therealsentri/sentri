@@ -64,6 +64,7 @@ class AppServices {
     required this.health,
     required this.awards,
     required this.exercise,
+    required this.nudges,
     required this.onboarding,
     required this.location,
     required this.inbox,

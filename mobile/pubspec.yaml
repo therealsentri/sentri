@@ -1,7 +1,7 @@
 name: sentri
 description: Sentri - one hidden action sends your live location to people you trust.
 publish_to: none
-version: 0.1.0+927  # v106b: fix nudges field/test order & offline notice timing. +927 = phone shows build 927
+version: 0.1.0+928  # v106c: pass nudges into AppServices constructor. +928 = phone shows build 928
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
