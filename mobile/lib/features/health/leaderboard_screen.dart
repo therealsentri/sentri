@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/contact_names.dart';
+import '../billing/premium_state.dart';
+import '../billing/upgrade_screen.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/net/api.dart';
 import '../../core/widgets/avatar_icons.dart';
@@ -106,13 +108,19 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
 
   int _avatarIndex(String id) => id.hashCode.abs() % SentriAvatarPainter.count;
   String get _nameKey => switch (_period) { 'month' => 'monthKm', 'year' => 'yearKm', _ => 'weekKm' };
-  int _rankOf(Map<String, dynamic> r, int index) => (r['rank'] as num?)?.toInt() ?? index + 1;
+  // Strict 1..N placement so #1 always sits above #2, even when both have 0 km.
+  int _rankOf(Map<String, dynamic> r, int index) => index + 1;
   double _kmOf(Map<String, dynamic> r) => ((r[_nameKey] as num?) ?? 0).toDouble();
   Color _pastel(int place) => _pastels[(math.max(1, place) - 1) % _pastels.length];
   Color _ink(int place) => _inks[(math.max(1, place) - 1) % _inks.length];
 
   @override
   Widget build(BuildContext context) {
+    // The leaderboard is a Premium feature: never render it for a free account,
+    // and lock again as soon as a 30-day monthly plan expires.
+    if (!PremiumState.freeBuild && !PremiumState.instance.premium) {
+      return UpgradeScreen(api: widget.api);
+    }
     final t = widget.i18n.t;
     final still = Flat.still(context);
     // Follow the app's global dark mode (ThemeChoice) while keeping the
@@ -241,7 +249,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
                             final staggered = still ? 1.0 : Curves.easeOutBack.transform(
                               Interval(t0, (t0 + 0.45).clamp(0.0, 1.0).toDouble()).transform(_rise.value.clamp(0.0, 1.0).toDouble()),
                             );
-                            return _pillar(context, r, place, maxKm, staggered.clamp(0.0, 1.1), still);
+                            return _pillar(context, r, place, maxKm, staggered.clamp(0.0, 1.1), still, reel.length);
                           },
                         ),
                       ),
@@ -291,7 +299,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
     );
   }
 
-  Widget _pillar(BuildContext context, Map<String, dynamic> r, int place, double maxKm, double rise, bool still) {
+  Widget _pillar(BuildContext context, Map<String, dynamic> r, int place, double maxKm, double rise, bool still, int total) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bg = dark ? const Color(0xFF0E0F12) : const Color(0xFFFAFAFC);
     final muted = dark ? Colors.white.withValues(alpha: 0.78) : const Color(0xFF8A8A96);
@@ -301,7 +309,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
     final ink = dark ? Colors.white : _ink(place);
     final isMe = r['me'] == true;
     final name = isMe ? 'You' : '${r['name'] ?? 'Contact'}';
-    final height = (140.0 + 88.0 * (km / maxKm).clamp(0.0, 1.0)) * rise.clamp(0.0, 1.1);
+    // Rank always lifts #1 above #2 even when both have 0.0 km, so the board
+    // never looks like a tie at the same level.
+    final rankLift = (total - place).clamp(0, 20) * 30.0;
+    final height = (110.0 + rankLift + 70.0 * (km / maxKm).clamp(0.0, 1.0)) * rise.clamp(0.0, 1.1);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 5),
       child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [

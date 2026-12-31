@@ -54,7 +54,9 @@ class PremiumState extends ChangeNotifier {
     }
     final trial = DateTime.tryParse(trialEndsAt ?? '');
     if (trial != null) return trial.isAfter(now);
-    return true;
+    // No open paid window or trial => locked. A monthly plan never stays
+    // unlocked forever.
+    return false;
   }
 
   static Future<void> _load() async {
@@ -162,6 +164,14 @@ class PremiumState extends ChangeNotifier {
         s.notifyListeners();
       }
     }
+  }
+
+  /// Refreshes the server window and notifies listeners if the entitlement
+  /// changed (for example when a 30-day monthly plan expires).
+  static Future<void> refreshAndNotify() async {
+    final was = instance.premium;
+    await refresh();
+    if (instance.premium != was) instance.notifyListeners();
   }
 
   String get label {

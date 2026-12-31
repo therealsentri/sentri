@@ -1,7 +1,7 @@
 name: sentri
 description: Sentri - one hidden action sends your live location to people you trust.
 publish_to: none
-version: 0.1.0+928  # v106c: pass nudges into AppServices constructor. +928 = phone shows build 928
+version: 0.1.0+929  # v107: never log out offline, strict rank heights, returning-code retries, premium lock & 30-day expiry. +929 = phone shows build 929
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

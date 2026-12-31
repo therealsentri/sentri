@@ -137,6 +137,10 @@ class ContactStatus {
 }
 
 abstract class SentriApi {
+  /// Quietly rotates the saved refresh token. False means "try again when
+  /// online", never "sign the person out".
+  Future<bool> refreshSession() async => false;
+
   Future<SignInResult> signUpInstant({
     required String phone,
     required String platform,
@@ -408,11 +412,13 @@ class HttpSentriApi implements SentriApi {
       _sessionLossConfirmed = false;
       return false;
     }
-    // Several requests that all rode the same deduplicated refresh are one refusal.
-    if (_lastSessionStrike != null && now.difference(_lastSessionStrike!) < const Duration(seconds: 1)) return false;
+    // Several requests that all rode the same deduplicated refresh are one refusal,
+    // and confirmations must be spaced out: a captive portal or flaky roaming
+    // network must NEVER sign someone out.
+    if (_lastSessionStrike != null && now.difference(_lastSessionStrike!) < const Duration(seconds: 30)) return false;
     _lastSessionStrike = now;
     _sessionStrikes++;
-    _sessionLossConfirmed = _sessionStrikes >= 2;
+    _sessionLossConfirmed = _sessionStrikes >= 3;
     return _sessionLossConfirmed;
   }
 
@@ -553,14 +559,11 @@ class HttpSentriApi implements SentriApi {
   /// The server said it does not know this session: forget it and let the app start sign-in again.
   Future<void> _expire() async {
     if (!session.signedIn) return;
-    try {
-      await session.clear();
-    } catch (_) {
-      // Storage can fail; the in-memory session is still cleared below.
-    } finally {
-      _clearSessionStrikes();
-      onSessionExpired?.call();
-    }
+    // Keep the tokens on the device: a loss of connection or a roaming proxy
+    // must never wipe the session. The app shell quietly refreshes when the
+    // network returns; only deleting the app removes the stored identity.
+    _clearSessionStrikes();
+    onSessionExpired?.call();
   }
 
   /// A server that has been idle spins down and can take minutes to start again. Checks on it until it answers
@@ -663,7 +666,10 @@ class HttpSentriApi implements SentriApi {
         _clearSessionStrikes();
         return _Refreshed.ok;
       }
-      if (const {400, 401, 403, 404}.contains(res.statusCode)) {
+      // Only a real JSON 401 from our own server counts against the session.
+      // A captive-portal HTML 401 or a 400/403/404 is a network problem, never
+      // a reason to sign the person out.
+      if (res.statusCode == 401 && _json(res)['error'] is String) {
         _noteSessionStrike();
         return _Refreshed.rejected;
       }
@@ -727,6 +733,9 @@ class HttpSentriApi implements SentriApi {
     return SignInResult(userId: session.userId!, isNew: j['isNew'] as bool? ?? false);
   }
 
+  @override
+  Future<bool> refreshSession() async => await _refresh() == _Refreshed.ok;
+
   /// Returning user: the emergency code proves ownership of an existing number.
   @override
   Future<SignInResult> loginReturning({
@@ -737,14 +746,21 @@ class HttpSentriApi implements SentriApi {
     required String boxPublicKey,
     required String locale,
   }) async {
-    final j = _json(await _call('POST', '/v1/auth/returning', auth: false, body: {
-      'phone': phone,
-      'emergencyCode': emergencyCode,
-      'platform': platform,
-      'publicKey': publicKey,
-      'boxPublicKey': boxPublicKey,
-      'locale': locale,
-    }));
+    final j = _json(await _call(
+      'POST',
+      '/v1/auth/returning',
+      auth: false,
+      body: {
+        'phone': phone,
+        'emergencyCode': emergencyCode,
+        'platform': platform,
+        'publicKey': publicKey,
+        'boxPublicKey': boxPublicKey,
+        'locale': locale,
+      },
+      limit: const Duration(seconds: 12),
+      maxWakes: 1,
+    ));
     session
       ..accessToken = _reqStr(j, 'accessToken')
       ..refreshToken = _reqStr(j, 'refreshToken')

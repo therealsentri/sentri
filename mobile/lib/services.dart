@@ -21,6 +21,7 @@ import 'core/storage/key_value_store.dart';
 import 'core/user_data_backup.dart';
 import 'core/timers.dart';
 import 'features/battery/battery.dart';
+import 'features/billing/premium_state.dart';
 import 'features/battery/low_battery_alerter.dart';
 import 'features/chat/chat_controller.dart';
 import 'features/checkin/checkin_controller.dart';
@@ -126,6 +127,7 @@ class AppServices {
   /// The police directory, loaded once; the SOS screen and alert screens use it to show who to call.
   final Future<PoliceDirectory> police = rootBundle.loadString('assets/directory/police_directory.json').then(PoliceDirectory.parse).catchError((_) => PoliceDirectory(const []));
   StreamSubscription<List<ConnectivityResult>>? _net;
+  Timer? _premiumTimer;
   void Function()? _settingsListener;
   bool _wasOnboarded = false;
   late final PushService _push = PushService(api, onAlert: () => unawaited(inbox.refresh()));
@@ -350,6 +352,9 @@ class AppServices {
       // contacts.v1 on every launch so offline SOS and contacts never forget.
       unawaited(restoreContactsFromServer(store: store, api: api).catchError((e, s) => debugPrint('contacts restore: $e\n$s')));
       nudges.start();
+      // A monthly plan unlocks for 30 days, then locks on this clock even if
+      // the app stays open or the server is slow to answer.
+      _premiumTimer = Timer.periodic(const Duration(minutes: 1), (_) => unawaited(PremiumState.refreshAndNotify()));
     }
     bool wasOffline = true;
     DateTime? lastConnectivityAction;
@@ -363,6 +368,8 @@ class AppServices {
       if (last != null && now.difference(last) < const Duration(seconds: 2)) return;
       lastConnectivityAction = now;
       sos.networkRestored();
+      unawaited(_healSession());
+      unawaited(PremiumState.refresh());
       // Retry anything still sitting in the local outbox.
       unawaited(offline.retryPending());
       unawaited(userBackup.sync());
@@ -470,30 +477,19 @@ class AppServices {
   /// v90p: the session NEVER ends. When the server no longer knows this device
   /// (a restored or replaced database, a wiped store), the phone quietly signs
   /// itself back in with its own number and keys — the same account returns by
-  /// phone number — instead of throwing the person back into onboarding. Only
-  /// a phone with no number stored at all takes the old path.
+  /// Quietly rotates the saved refresh token after a confirmed server refusal.
+  /// A loss of network NEVER logs the person out: `session.v1` and `onboarded`
+  /// stay on the device across outages and app upgrades, and only deleting the
+  /// app removes them. Retry happens on reconnect as well.
   Future<void> _healSession() async {
-    final phone = normalizePhone(settings.lastPhone);
-    if (phone == null) {
-      await onboarding.sessionExpired();
-      return;
-    }
     try {
-      final keys = await DeviceKeys.loadOrCreate(store);
-      await api.signUpInstant(
-        phone: phone,
-        platform: 'android',
-        publicKey: keys.publicKeyB64,
-        boxPublicKey: keys.boxPublicKeyB64,
-        locale: settings.language,
-      );
-      // The fresh session needs its push channel and chat poll re-registered.
-      unawaited(_push.start());
-      unawaited(chat.start());
+      final ok = await api.refreshSession();
+      if (ok) {
+        unawaited(_push.start());
+        unawaited(chat.start());
+      }
     } catch (_) {
-      // The server is unreachable or refused: the honest old path stays —
-      // onboarding, with the number pre-filled from lastPhone.
-      await onboarding.sessionExpired();
+      // Offline or a roaming proxy: keep the session and try again on reconnect.
     }
   }
 }

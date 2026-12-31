@@ -94,7 +94,10 @@ class OnboardingController extends ChangeNotifier {
   /// The server no longer knows this phone (for example after the server was reset). Protection cannot work until
   /// the person signs in again, so say so plainly and start sign-in at the phone number.
   Future<void> sessionExpired() async {
-    await settings.update(onboarded: false);
+    // A stored session survives offline stretches and app upgrades: never wipe
+    // onboarded or show the sign-in flow while tokens are still on the phone.
+    if (session.signedIn && settings.onboarded) return;
+    if (settings.onboarded) return;
     _go(OnboardingStep.phone);
     errorKey = 'auth.session_ended';
     notifyListeners();
@@ -206,18 +209,28 @@ class OnboardingController extends ChangeNotifier {
     }
     await _run(() async {
       final keys = await DeviceKeys.loadOrCreate(keyStore);
-      try {
-        await api.loginReturning(
-          phone: phone,
-          emergencyCode: code,
-          platform: platform,
-          publicKey: keys.publicKeyB64,
-          boxPublicKey: keys.boxPublicKeyB64,
-          locale: i18n.code,
-        );
-      } on TimeoutException {
-        throw ApiUnreachable('sign-in wait capped at 50s (server unreachable)');
+      // A sleeping server can take a moment on a roaming network: retry quietly
+      // instead of telling the person the server did not answer on the first try.
+      Object? lastFailure;
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          await api.loginReturning(
+            phone: phone,
+            emergencyCode: code,
+            platform: platform,
+            publicKey: keys.publicKeyB64,
+            boxPublicKey: keys.boxPublicKeyB64,
+            locale: i18n.code,
+          );
+          lastFailure = null;
+          break;
+        } catch (e) {
+          lastFailure = e;
+          if (e is ApiHttpError) break; // a wrong code will not fix itself
+          await Future<void>.delayed(Duration(seconds: 3 + attempt * 2));
+        }
       }
+      if (lastFailure != null) throw lastFailure;
       // Offline cancel needs a local verifier; recreate pin.v1 from the code the
       // person just proved, with an unknown throwaway duress PIN. Never call
       // api.savePins here — the server's existing PINs are authoritative.
