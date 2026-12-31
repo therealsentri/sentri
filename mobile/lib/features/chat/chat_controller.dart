@@ -1057,7 +1057,7 @@ class ChatController extends ChangeNotifier {
       // produce a burst of stale notifications.
       final ageMs = DateTime.now().millisecondsSinceEpoch - atMs;
       if (!mine && !existing.containsKey(id) && body.trim().isNotEmpty && j['deletedAt'] == null &&
-          atMs > 0 && ageMs >= 0 && ageMs <= 120_000) {
+          atMs > 0 && ageMs >= 0 && ageMs <= 120000) {
         onIncomingMessage?.call(t.title, body.trim());
       }
       // The server is the truth for delivered ticks on my own messages.

@@ -66,6 +66,8 @@ class FakeApi implements SentriApi {
   /// The number already has an account: instant sign-up answers 409.
   bool instantTaken = false;
   @override
+  Future<bool> refreshSession() async => false;
+  @override
   Future<Map<String, dynamic>> billingStatus() async => {
         'plan': 'free', 'expiresAt': null, 'premium': true,
         'trialEndsAt': DateTime.now().add(const Duration(days: 14)).toIso8601String(),
