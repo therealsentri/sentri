@@ -358,7 +358,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
               Text('$place', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, height: 1.0, color: ink)),
               const SizedBox(height: 6),
               Text('${km.toStringAsFixed(1)} ${widget.i18n.t('leaderboard.km')}',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: ink.withValues(alpha: 0.85))),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: ink.withValues(alpha: 0.9))),
+              const SizedBox(height: 2),
+              Text('${r['steps'] ?? 0} ${widget.i18n.t('leaderboard.steps')}',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: ink.withValues(alpha: 0.8))),
             ]),
           ),
         ),
@@ -408,7 +411,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
           Text('${r['steps'] ?? 0} ${widget.i18n.t('leaderboard.steps')}', style: TextStyle(fontSize: 11, color: muted)),
         ])),
         const SizedBox(width: 10),
-        Text('${km.toStringAsFixed(1)}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: ink)),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('${km.toStringAsFixed(1)} ${widget.i18n.t('leaderboard.km')}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: ink)),
+          Text('${r['steps'] ?? 0} ${widget.i18n.t('leaderboard.steps')}', style: TextStyle(fontSize: 10.5, color: muted)),
+        ]),
       ]),
     );
   }

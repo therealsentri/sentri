@@ -644,9 +644,12 @@ NotificationDetails _shareStartDetails() {
 /// v82: an offline chat message that arrived over Bluetooth / Wi-Fi Direct posts a normal
 /// message notification, the way WhatsApp and Telegram announce a text - who sent it, what
 /// it says - without ringing like an emergency. An emergency keeps the full alarm.
-Future<void> showOfflineChatNote(String from, String body, {bool emergency = false}) async {
+Future<void> showOfflineChatNote(String from, String body, {bool emergency = false, DateTime? at}) async {
   final text = body.trim();
   if (text.isEmpty) return;
+  // Recent messages only: an old queued or historical text must never pop up
+  // as a new notification later.
+  if (at != null && DateTime.now().difference(at) > const Duration(minutes: 2)) return;
   final sender = from.isEmpty ? 'Sentri' : from;
   // WhatsApp-style: ONE conversation notification per sender, updated on each
   // new message instead of creating a separate notification for every text.
