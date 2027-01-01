@@ -1126,12 +1126,25 @@ class HttpSentriApi implements SentriApi {
 
   @override
   Future<List<Map<String, dynamic>>> leaderboard(String period) async {
+    final key = 'leaderboard.cache.v1.$period';
     try {
       final j = _json(await _call('GET', '/v1/leaderboard?period=$period'));
-      return [for (final r in (j['rows'] as List? ?? const [])) if (r is Map<String, dynamic>) r];
-    } catch (_) {
-      return const [];
-    }
+      final rows = [for (final r in (j['rows'] as List? ?? const [])) if (r is Map<String, dynamic>) r];
+      if (rows.isNotEmpty) {
+        // Remember the last real board so a momentary empty/flaky answer can
+        // never wipe the leaderboard on screen.
+        try { await session.store.write(key, jsonEncode(rows)); } catch (_) {}
+        return rows;
+      }
+    } catch (_) {}
+    try {
+      final raw = await session.store.read(key);
+      if (raw != null) {
+        final cached = jsonDecode(raw);
+        if (cached is List) return [for (final r in cached) if (r is Map<String, dynamic>) r];
+      }
+    } catch (_) {}
+    return const [];
   }
 
   @override

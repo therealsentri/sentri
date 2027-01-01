@@ -9,7 +9,7 @@ import '../../core/storage/key_value_store.dart';
 /// What the message bar and the Messages screen show. Refreshed when the app opens, when a push
 /// arrives, and when the person pulls to refresh.
 class InboxController extends ChangeNotifier {
-  InboxController(this.api, {this.onOver, this.onUrgent, this.store});
+  InboxController(this.api, {this.onOver, this.onUrgent, this.onNew, this.store});
   final SentriApi api;
 
   /// Alerts already received are kept on the phone, so the Messages screen still
@@ -25,6 +25,7 @@ class InboxController extends ChangeNotifier {
       final raw = await s.read(_cacheKey);
       if (raw == null) return;
       _data = InboxList.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      _seen.addAll(_data.items.map((e) => e.id));
       notifyListeners();
     } catch (_) {}
   }
@@ -44,7 +45,12 @@ class InboxController extends ChangeNotifier {
   /// Called once for a live emergency that is still waiting for someone, so a phone that was offline or locked
   /// when the push was due still rings the moment it is back online and the app reconciles with the server.
   final Future<void> Function(InboxEntry e)? onUrgent;
+
+  /// Called for each newly arrived inbox item (battery, alert, share, health)
+  /// so it shows on the phone immediately, not only when the app is opened.
+  final Future<void> Function(InboxEntry e)? onNew;
   final Set<String> _rung = {};
+  final Set<String> _seen = {};
 
   InboxList _data = const InboxList();
   bool loading = false;
@@ -73,6 +79,9 @@ class InboxController extends ChangeNotifier {
       failedAuth = false;
       unawaited(_cache());
       for (final e in _data.items) {
+        if (_seen.add(e.id) && DateTime.now().difference(e.at) <= const Duration(minutes: 2) && e.kind != 'test') {
+          unawaited(onNew?.call(e));
+        }
         if (e.urgent && e.state != 'active') unawaited(onOver?.call(e.id));
         // Only recent, still-unanswered emergencies ring again; the push may already have rung this phone.
         if (e.urgent && e.live && e.state == 'active' && !e.read && DateTime.now().difference(e.at) < const Duration(minutes: 30) && _rung.add(e.id)) {

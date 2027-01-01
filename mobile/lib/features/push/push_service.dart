@@ -383,9 +383,22 @@ Future<void> scheduleWaterReminder(int minutes, String title, String body) async
   }
 }
 
-/// Playful, Duolingo-style engagement nudge for the friends' leaderboard.
-/// Uses its own gentle channel so it never rings like an emergency.
-Future<void> showEngagementNote(String title, String body) async {
+/// Posts one of the designed Sentri notification cards (Duolingo-style) via
+/// native RemoteViews. Falls back to a normal local notification on platforms
+/// or test doubles without the native channel.
+Future<void> showDesignedNote(String title, String body, {String tag = 'engagement', int progress = 0, bool urgent = false}) async {
+  try {
+    await const MethodChannel('ng.sentri/native').invokeMethod<void>('showDesignedNotification', {
+      'title': title,
+      'body': body,
+      'tag': tag,
+      'progress': progress,
+      'urgent': urgent,
+    });
+    return;
+  } catch (_) {
+    // Native channel unavailable: fall through to the plugin notification.
+  }
   await _ensureLocal();
   try {
     final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
@@ -418,11 +431,21 @@ Future<void> showEngagementNote(String title, String body) async {
   }
 }
 
+/// Duolingo-style leaderboard nudge with a real progress bar on the card.
+Future<void> showEngagementNote(String title, String body, {int progress = 0}) =>
+    showDesignedNote(title, body, tag: 'leaderboard', progress: progress);
+
+/// Any inbox item (battery, alert, location share, health note) gets a designed
+/// phone notification the moment it arrives, not only when the app is opened.
+Future<void> showInboxPhoneNotification(String title, String body, {bool urgent = false, String tag = 'inbox'}) =>
+    showDesignedNote(title, body, tag: tag, urgent: urgent);
+
 const int _engagementNoteId = 424245;
 
 /// A one-off health note (for example a heart-rate warning): same channel as the water
 /// reminder, noticeable but calm, and it replaces the previous note instead of piling up.
 Future<void> showHealthNote(String title, String body) async {
+  await showDesignedNote(title, body, tag: 'health');
   await _ensureLocal();
   try {
     final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();

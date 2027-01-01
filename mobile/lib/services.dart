@@ -241,6 +241,18 @@ class AppServices {
       store: store,
       onOver: cancelAlertNotification,
       onUrgent: (e) => showAlertNotification({'kind': e.kind, 'text': e.text, 'inboxId': e.id}),
+      onNew: (e) async {
+        if (e.urgent) return; // onUrgent raises the full emergency alarm
+        final title = switch (e.kind) {
+          'low_battery' => '🔋 Low battery alert',
+          'share_start' => '📍 Live location',
+          'share_stop' => '📍 Sharing ended',
+          'health_alert' => '❤️ Health note',
+          'chat' => '💬 New message',
+          _ => 'Sentri',
+        };
+        await showInboxPhoneNotification(title, e.text, tag: 'inbox.${e.kind}');
+      },
     );
     // Show already-received alerts immediately, even before the network is back.
     unawaited(inbox.restore());

@@ -32,22 +32,51 @@ String? nudgeFor({
   final cheer = cheers[seed.abs() % cheers.length];
 
   if (activeDays >= 3) {
-    return '🔥 $activeDays active days in a row! Keep your streak blazing — 10 minutes today does it $cheer';
+    final variants = [
+      '🔥 $activeDays-DAY STREAK! Your flame is undefeated — 10 minutes today keeps it roaring $cheer',
+      '⚡ $activeDays days strong! Don\'t let the streak owl hoot at you. A quick walk seals it 🐥🔥',
+      '🏅 $activeDays active days in a row — you\'re basically a legend. One more session? 🦸$cheer',
+    ];
+    return variants[seed.abs() % variants.length];
   }
   if (rank == 1 && myKm > 0) {
-    return '👑 You\'re #1 on the $period board! Defend your crown with one more happy walk today 🐾✨';
+    final variants = [
+      '👑 CROWN CHECK: You\'re #1 on the $period board! Defend it with one happy walk 🐾✨',
+      '😎 Still the boss at #1! Your friends are chasing ${myKm.toStringAsFixed(1)} km — show them the crown 💪',
+    ];
+    return variants[seed.abs() % variants.length];
   }
   if (ahead != null && gap > 0.02 && gap <= 5) {
     final who = (name != null && name.isNotEmpty && name != 'Contact') ? name : 'the next spot';
-    return '🏆 You\'re just ${gap.toStringAsFixed(1)} km from $who! One sparkly walk and the crown is yours $cheer';
+    final variants = [
+      '🏆 Just ${gap.toStringAsFixed(1)} km to $who! One sparkly walk and the crown is yours $cheer',
+      '😤 ${gap.toStringAsFixed(1)} km and you pass $who. Your cape is already ready 🦸💨',
+      '🎯 So close! ${gap.toStringAsFixed(1)} km between you and #$rank. Go get that sparkle ✨',
+    ];
+    return variants[seed.abs() % variants.length];
   }
   if (ahead != null && gap > 5) {
-    return '🚀 ${gap.toStringAsFixed(1)} km to climb! Your friends are cheering you on — lace up and go 🥾$cheer';
+    return '🚀 ${gap.toStringAsFixed(1)} km to the next spot! Your friends are cheering you on — lace up 🥾$cheer';
   }
   if (myKm <= 0) {
-    return '🌱 Fresh $period leaderboard! A 5-minute stroll puts you right on the map 👟$cheer';
+    final variants = [
+      '🌱 Fresh $period board! A 5-minute stroll puts you on the map 👟$cheer',
+      '👋 Your friends are already moving! One tiny walk gets your name on the leaderboard 🎉',
+    ];
+    return variants[seed.abs() % variants.length];
   }
-  return '🥈 You\'re #$rank this $period — so close! A little movement today could flip the whole board $cheer';
+  return '🥈 You\'re #$rank this $period — one little push could flip the whole board $cheer';
+}
+
+/// Progress percentage for the designed notification's level bar, from real km.
+int nudgeProgressFor(List<Map<String, dynamic>> rows) {
+  final me = rows.indexWhere((r) => r['me'] == true);
+  if (me < 0) return 0;
+  double kmOf(Map<String, dynamic> r) => (r['km'] as num?)?.toDouble() ?? 0.0;
+  if (me == 0) return 100;
+  final ahead = kmOf(rows[me - 1]);
+  if (ahead <= 0) return 50;
+  return ((kmOf(rows[me]) / ahead) * 100).round().clamp(0, 99).toInt();
 }
 
 /// Sends at most one playful nudge every 8 hours, only for paying users,
@@ -94,7 +123,7 @@ class LeaderboardNudges {
             }.length;
       final message = nudgeFor(rows: labelled, period: 'week', activeDays: activeDays, seed: now.day);
       if (message == null) return;
-      await showEngagementNote('Sentri leaderboard', message);
+      await showEngagementNote('Keep your streak alive!', message, progress: nudgeProgressFor(labelled));
       await store.write(_lastKey, '${now.millisecondsSinceEpoch}');
     } catch (_) {
       // A nudge is optional: a failed call never disturbs the app.

@@ -17,6 +17,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.telephony.SmsManager
 import android.util.Log
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
@@ -155,6 +156,24 @@ object SentriEngine {
                 "startVoiceNote" -> result.success(VoiceNotes.start(app))
                 "stopVoiceNote" -> result.success(VoiceNotes.stop())
                 "voiceLevel" -> result.success(VoiceNotes.level())
+                // Designed Duolingo-style notification card for engagement nudges,
+                // inbox messages, battery notes and everyday alerts.
+                "showDesignedNotification" -> {
+                    try {
+                        showDesignedNotification(
+                            app,
+                            call.argument<String>("title").orEmpty(),
+                            call.argument<String>("body").orEmpty(),
+                            call.argument<String>("tag") ?: "engagement",
+                            call.argument<Int>("progress") ?: 0,
+                            call.argument<Boolean>("urgent") == true,
+                        )
+                        result.success(null)
+                    } catch (t: Throwable) {
+                        Log.e("Sentri", "designed notification failed", t)
+                        result.success(null)
+                    }
+                }
                 // Offline SOS: one carrier text per emergency contact. Works with
                 // no mobile data whenever the phone has network signal. True means
                 // only that the carrier accepted the text, NEVER that it arrived.
@@ -414,6 +433,52 @@ object SentriEngine {
             .setContentIntent(open)
             .build()
         nm.notify(SIREN_NOTIF_ID, n)
+    }
+
+    /** A designed, Duolingo-style notification card that makes people want to open Sentri. */
+    private fun showDesignedNotification(
+        app: Context,
+        title: String,
+        body: String,
+        tag: String,
+        progress: Int,
+        urgent: Boolean,
+    ) {
+        val nm = app.getSystemService(NotificationManager::class.java) ?: return
+        val channelId = if (urgent) INCOMING_SOS_CHANNEL else "sentri_engagement"
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(
+                NotificationChannel(channelId, if (urgent) "Emergency alerts" else "Sentri updates", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Sentri notifications with real progress and playful design"
+                    enableVibration(true)
+                    lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                },
+            )
+        }
+        val open = PendingIntent.getActivity(
+            app,
+            tag.hashCode(),
+            Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val views = RemoteViews(app.packageName, R.layout.notification_engagement)
+        views.setTextViewText(R.id.nk_brand, if (urgent) "Sentri • Emergency" else "Sentri • Keep going!")
+        views.setTextViewText(R.id.nk_title, title)
+        views.setTextViewText(R.id.nk_body, body)
+        views.setProgressBar(R.id.nk_progress, 100, progress.coerceIn(0, 100), false)
+        views.setOnClickPendingIntent(R.id.nk_cta, open)
+
+        val builder = NotificationCompat.Builder(app, channelId)
+            .setSmallIcon(R.drawable.ic_stat_sentri)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCustomContentView(views)
+            .setCustomBigContentView(views)
+            .setPriority(if (urgent) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        nm.notify(tag.hashCode() and 0x7fffffff, builder.build())
     }
 
     private const val SIREN_CHANNEL = "sentri_siren"
