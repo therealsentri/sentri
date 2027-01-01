@@ -57,6 +57,7 @@ export interface UserRepo {
   listContacts(userId: string): Promise<ContactSummary[]>;
   setPins(userId: string, pins: UserPins): Promise<void>;
   updateProfile(userId: string, p: { locale?: Locale; dataSaver?: boolean; name?: string }): Promise<void>;
+  getProfileName(userId: string): Promise<string | null>;
   setPushToken(userId: string, deviceId: string, token: string): Promise<void>;
 }
 
@@ -232,6 +233,13 @@ export class PgUserRepo implements UserRepo, OtpStore {
       'UPDATE users SET locale = COALESCE($2, locale), data_saver = COALESCE($3, data_saver), name_enc = COALESCE($4, name_enc) WHERE id = $1',
       [userId, p.locale ?? null, p.dataSaver ?? null, p.name ? this.fc.encrypt(p.name) : null],
     );
+  }
+
+  async getProfileName(userId: string): Promise<string | null> {
+    const r = await this.pool.query('SELECT name_enc FROM users WHERE id=$1', [userId]);
+    const enc = r.rows[0]?.name_enc;
+    if (!enc) return null;
+    try { return this.fc.decrypt(enc); } catch { return null; }
   }
 
   async setPushToken(userId: string, deviceId: string, token: string): Promise<void> {

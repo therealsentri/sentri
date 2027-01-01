@@ -271,6 +271,14 @@ export function registerAuthRoutes(app: FastifyInstance, d: AuthRouteDeps): void
     }
   });
 
+  // The saved display name lives on the server too, so a reinstall or a new
+  // device remembers it even if the encrypted phone backup was out of date.
+  app.get('/v1/me/profile', async (req, reply) => {
+    const me = d.authenticate.device(req);
+    if (!me) return reply.code(401).send(unauthorized);
+    return reply.send({ name: await d.users.getProfileName(me.sub) });
+  });
+
   app.put('/v1/me/profile', async (req, reply) => {
     const me = d.authenticate.device(req);
     if (!me) return reply.code(401).send(unauthorized);

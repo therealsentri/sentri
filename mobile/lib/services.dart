@@ -290,6 +290,11 @@ class AppServices {
       },
     );
 
+    // Load exercise history and awards immediately, before any network call,
+    // so the Health history and badges are ready the moment the screen opens.
+    unawaited(exercise.load());
+    unawaited(awards.load());
+
     final onboarding = OnboardingController(
       api: api,
       i18n: i18n,
@@ -358,7 +363,7 @@ class AppServices {
     // v92f: restore phone-only history/preferences from the encrypted backup
     // and upload anything this phone knows that the server does not yet have.
     if (settings.onboarded) {
-      unawaited(userBackup.sync());
+      unawaited(userBackup.sync().then((_) => _restoreProfile()));
       unawaited(publishExerciseProgress(api: api, exercise: exercise, awards: awards).catchError((e, s) => debugPrint('progress: $e\n$s')));
       // The server is authoritative for emergency contacts: restore them into
       // contacts.v1 on every launch so offline SOS and contacts never forget.
@@ -384,7 +389,7 @@ class AppServices {
       unawaited(PremiumState.refresh());
       // Retry anything still sitting in the local outbox.
       unawaited(offline.retryPending());
-      unawaited(userBackup.sync());
+      unawaited(userBackup.sync().then((_) => _restoreProfile()));
       unawaited(publishExerciseProgress(api: api, exercise: exercise, awards: awards).catchError((e, s) => debugPrint('progress: $e\n$s')));
       unawaited(restoreContactsFromServer(store: store, api: api).catchError((e, s) => debugPrint('contacts restore: $e\n$s')));
       // Flush any chat messages waiting for data the moment it returns.
@@ -493,6 +498,17 @@ class AppServices {
   /// A loss of network NEVER logs the person out: `session.v1` and `onboarded`
   /// stay on the device across outages and app upgrades, and only deleting the
   /// app removes them. Retry happens on reconnect as well.
+  /// Reloads the local profile after cloud restore, and falls back to the
+  /// server's encrypted copy of the name so it is never forgotten.
+  Future<void> _restoreProfile() async {
+    await profile.reload();
+    if (profile.name.isNotEmpty) return;
+    try {
+      final name = await api.fetchProfileName();
+      if (name != null && name.isNotEmpty) await profile.setName(name);
+    } catch (_) {}
+  }
+
   Future<void> _healSession() async {
     try {
       final ok = await api.refreshSession();

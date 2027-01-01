@@ -1,7 +1,7 @@
 name: sentri
 description: Sentri - one hidden action sends your live location to people you trust.
 publish_to: none
-version: 0.1.0+932  # v109: designed Duolingo-style notifications, all inbox alerts to phone, cached leaderboard. +932 = phone shows build 932
+version: 0.1.0+933  # v110: remember username across installs, faster history, intro preview = jjjk.mp4. +933 = phone shows build 933
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

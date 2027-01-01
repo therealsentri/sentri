@@ -141,6 +141,9 @@ abstract class SentriApi {
   /// online", never "sign the person out".
   Future<bool> refreshSession() async => false;
 
+  /// The server's copy of the person's display name (remembered across installs).
+  Future<String?> fetchProfileName() async => null;
+
   Future<SignInResult> signUpInstant({
     required String phone,
     required String platform,
@@ -735,6 +738,17 @@ class HttpSentriApi implements SentriApi {
 
   @override
   Future<bool> refreshSession() async => await _refresh() == _Refreshed.ok;
+
+  @override
+  Future<String?> fetchProfileName() async {
+    try {
+      final j = _json(await _call('GET', '/v1/me/profile'));
+      final n = j['name'];
+      return n is String && n.trim().isNotEmpty ? n.trim() : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Returning user: the emergency code proves ownership of an existing number.
   @override

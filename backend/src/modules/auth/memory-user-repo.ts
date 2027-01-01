@@ -109,6 +109,10 @@ export class MemoryUserRepo implements UserRepo {
     this.profiles.set(userId, { ...this.profiles.get(userId), ...p });
   }
 
+  async getProfileName(userId: string): Promise<string | null> {
+    return (this.profiles.get(userId) as { name?: string } | undefined)?.name ?? null;
+  }
+
   async setPushToken(userId: string, deviceId: string, token: string): Promise<void> {
     const d = this.devices.get(deviceId);
     if (d && d.userId === userId) d.pushToken = token;

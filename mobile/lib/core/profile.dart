@@ -59,6 +59,13 @@ class Profile extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Re-reads the phone store after the encrypted cloud backup restores keys
+  /// (for example on a reinstall or returning-code sign-in).
+  Future<void> reload() async {
+    _loaded = false;
+    await load();
+  }
+
   Future<void> load() async {
     if (_loaded) return;
     _loaded = true;

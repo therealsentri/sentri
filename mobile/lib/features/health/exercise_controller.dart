@@ -171,20 +171,32 @@ class ExerciseController extends ChangeNotifier {
         ExerciseMode.bike => 20.0,
       };
 
+  bool _historyLoaded = false;
+
+  static List<WorkoutRecord> _decodeHistory(String raw) {
+    final list = jsonDecode(raw);
+    if (list is! List) return const [];
+    final out = <WorkoutRecord>[];
+    for (final el in list) {
+      if (el is! Map<String, dynamic>) continue;
+      final r = WorkoutRecord.fromJson(el);
+      if (r != null) out.add(r);
+    }
+    return out;
+  }
+
+  static String _encodeHistory(List<WorkoutRecord> records) =>
+      jsonEncode([for (final r in records) r.toJson()]);
+
   Future<void> load() async {
+    if (_historyLoaded) return;
+    _historyLoaded = true;
     try {
       final raw = await _store.read(_historyKey);
       if (raw != null && raw.isNotEmpty) {
-        final list = jsonDecode(raw);
-        if (list is List) {
-          final out = <WorkoutRecord>[];
-          for (final el in list) {
-            if (el is! Map<String, dynamic>) continue;
-            final r = WorkoutRecord.fromJson(el);
-            if (r != null) out.add(r);
-          }
-          history = out;
-        }
+        // Big route histories are decoded off the UI isolate so the Health
+        // screen opens immediately instead of stalling on older phones.
+        history = raw.length > 40000 ? await compute(_decodeHistory, raw) : _decodeHistory(raw);
       }
     } catch (_) {
       history = const [];
@@ -479,7 +491,9 @@ class ExerciseController extends ChangeNotifier {
 
   Future<void> _saveHistory() async {
     try {
-      await _store.write(_historyKey, jsonEncode([for (final r in history) r.toJson()]));
+      final snapshot = List<WorkoutRecord>.from(history);
+      final encoded = snapshot.length > 10 ? await compute(_encodeHistory, snapshot) : _encodeHistory(snapshot);
+      await _store.write(_historyKey, encoded);
     } catch (_) {
       // Full storage must never scrape a workout off the screen; the next save tries again.
     }
