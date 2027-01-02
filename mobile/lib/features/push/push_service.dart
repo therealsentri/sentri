@@ -386,7 +386,15 @@ Future<void> scheduleWaterReminder(int minutes, String title, String body) async
 /// Posts one of the designed Sentri notification cards (Duolingo-style) via
 /// native RemoteViews. Falls back to a normal local notification on platforms
 /// or test doubles without the native channel.
-Future<void> showDesignedNote(String title, String body, {String tag = 'engagement', int progress = 0, bool urgent = false}) async {
+Future<void> showDesignedNote(
+  String title,
+  String body, {
+  String tag = 'engagement',
+  int progress = 0,
+  bool urgent = false,
+  String badge = '🔥',
+  String level = 'YOUR PROGRESS',
+}) async {
   try {
     await const MethodChannel('ng.sentri/native').invokeMethod<void>('showDesignedNotification', {
       'title': title,
@@ -394,6 +402,8 @@ Future<void> showDesignedNote(String title, String body, {String tag = 'engageme
       'tag': tag,
       'progress': progress,
       'urgent': urgent,
+      'badge': badge,
+      'level': level,
     });
     return;
   } catch (_) {
@@ -432,8 +442,21 @@ Future<void> showDesignedNote(String title, String body, {String tag = 'engageme
 }
 
 /// Duolingo-style leaderboard nudge with a real progress bar on the card.
-Future<void> showEngagementNote(String title, String body, {int progress = 0}) =>
-    showDesignedNote(title, body, tag: 'leaderboard', progress: progress);
+Future<void> showEngagementNote(String title, String body, {int progress = 0, String badge = '🔥', String level = 'YOUR PROGRESS'}) =>
+    showDesignedNote(title, body, tag: 'leaderboard', progress: progress, badge: badge, level: level);
+
+/// Stores the latest real-data nudge for the native keep-alive alarm so
+/// reminders arrive even when Sentri has not been opened for hours.
+Future<void> cacheEngagementNudge(String title, String body, {int progress = 0, String badge = '🔥'}) async {
+  try {
+    await const MethodChannel('ng.sentri/native').invokeMethod<void>('cacheNudge', {
+      'title': title,
+      'body': body,
+      'progress': progress,
+      'badge': badge,
+    });
+  } catch (_) {}
+}
 
 /// Any inbox item (battery, alert, location share, health note) gets a designed
 /// phone notification the moment it arrives, not only when the app is opened.

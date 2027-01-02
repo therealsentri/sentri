@@ -167,12 +167,27 @@ object SentriEngine {
                             call.argument<String>("tag") ?: "engagement",
                             call.argument<Int>("progress") ?: 0,
                             call.argument<Boolean>("urgent") == true,
+                            call.argument<String>("badge") ?: "🔥",
+                            call.argument<String>("level") ?: "YOUR PROGRESS",
                         )
                         result.success(null)
                     } catch (t: Throwable) {
                         Log.e("Sentri", "designed notification failed", t)
                         result.success(null)
                     }
+                }
+                // Caches the newest REAL leaderboard nudge for the native
+                // keep-alive alarm, so Duolingo-style reminders fire even when
+                // the person has not opened Sentri for hours.
+                "cacheNudge" -> {
+                    cacheNudge(
+                        app,
+                        call.argument<String>("title").orEmpty(),
+                        call.argument<String>("body").orEmpty(),
+                        call.argument<Int>("progress") ?: 0,
+                        call.argument<String>("badge") ?: "🔥",
+                    )
+                    result.success(null)
                 }
                 // Offline SOS: one carrier text per emergency contact. Works with
                 // no mobile data whenever the phone has network signal. True means
@@ -443,6 +458,8 @@ object SentriEngine {
         tag: String,
         progress: Int,
         urgent: Boolean,
+        badge: String = "🔥",
+        level: String = "YOUR PROGRESS",
     ) {
         val nm = app.getSystemService(NotificationManager::class.java) ?: return
         val channelId = if (urgent) INCOMING_SOS_CHANNEL else "sentri_engagement"
@@ -463,8 +480,10 @@ object SentriEngine {
         )
         val views = RemoteViews(app.packageName, R.layout.notification_engagement)
         views.setTextViewText(R.id.nk_brand, if (urgent) "Sentri • Emergency" else "Sentri • Keep going!")
+        views.setTextViewText(R.id.nk_badge, if (urgent) "🚨" else badge)
         views.setTextViewText(R.id.nk_title, title)
         views.setTextViewText(R.id.nk_body, body)
+        views.setTextViewText(R.id.nk_level, level)
         views.setProgressBar(R.id.nk_progress, 100, progress.coerceIn(0, 100), false)
         views.setOnClickPendingIntent(R.id.nk_cta, open)
 
@@ -479,6 +498,51 @@ object SentriEngine {
             .setPriority(if (urgent) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         nm.notify(tag.hashCode() and 0x7fffffff, builder.build())
+    }
+
+    private const val NUDGE_PREFS = "sentri_nudge_cache"
+    private const val NUDGE_INTERVAL_MS = 6 * 60 * 60_000L
+
+    /** Dart writes the latest real-data nudge whenever it syncs with the server. */
+    private fun cacheNudge(app: Context, title: String, body: String, progress: Int, badge: String) {
+        if (title.isEmpty() || body.isEmpty()) return
+        app.getSharedPreferences(NUDGE_PREFS, Context.MODE_PRIVATE).edit()
+            .putString("title", title)
+            .putString("body", body)
+            .putInt("progress", progress.coerceIn(0, 100))
+            .putString("badge", badge)
+            .putLong("cachedAt", System.currentTimeMillis())
+            .apply()
+    }
+
+    /**
+     * Fired by the 15-minute keep-alive alarm even when the app is closed.
+     * Shows a Duolingo-style reminder from the last real server sync, at most
+     * once every 6 hours and only during waking hours, and never with stale
+     * data older than 24 hours.
+     */
+    fun maybeShowCachedNudge(app: Context) {
+        val p = app.getSharedPreferences(NUDGE_PREFS, Context.MODE_PRIVATE)
+        val title = p.getString("title", null) ?: return
+        val body = p.getString("body", null) ?: return
+        val now = System.currentTimeMillis()
+        val cachedAt = p.getLong("cachedAt", 0L)
+        if (cachedAt == 0L || now - cachedAt > 24 * 60 * 60_000L) return
+        val lastShown = p.getLong("lastShown", 0L)
+        if (now - lastShown < NUDGE_INTERVAL_MS) return
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        if (hour < 8 || hour > 21) return
+        try {
+            showDesignedNotification(
+                app, title, body, "leaderboard",
+                p.getInt("progress", 0), false,
+                p.getString("badge", null) ?: "🔥",
+                "YOUR PROGRESS",
+            )
+            p.edit().putLong("lastShown", now).apply()
+        } catch (t: Throwable) {
+            Log.e("Sentri", "cached nudge failed", t)
+        }
     }
 
     private const val SIREN_CHANNEL = "sentri_siren"

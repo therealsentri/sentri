@@ -12,11 +12,14 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <ImageView
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:contentDescription="Sentri"
-            android:src="@mipmap/ic_launcher" />
+        <TextView
+            android:id="@+id/nk_badge"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="@drawable/notification_badge_bg"
+            android:gravity="center"
+            android:text="🔥"
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/nk_brand"
@@ -24,7 +27,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:text="Sentri"
+            android:text="Sentri • Keep going!"
             android:textColor="#C6F16E"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -34,11 +37,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/notification_cta_bg"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:text="OPEN →"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp"
+            android:text="OPEN"
             android:textColor="#15106F"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -48,9 +51,9 @@
         android:id="@+id/nk_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="11dp"
         android:textColor="#FFFFFF"
-        android:textSize="17sp"
+        android:textSize="18sp"
         android:textStyle="bold" />
 
     <TextView
@@ -61,13 +64,23 @@
         android:textColor="#E6E4FF"
         android:textSize="13sp" />
 
+    <TextView
+        android:id="@+id/nk_level"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="YOUR PROGRESS"
+        android:textColor="#C6F16E"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
     <ProgressBar
         android:id="@+id/nk_progress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="10dp"
+        android:layout_height="8dp"
+        android:layout_marginTop="4dp"
         android:max="100"
         android:progress="60"
-        android:progressTint="#C6F16E" />
+        android:progressDrawable="@drawable/notification_progress" />
 </LinearLayout>

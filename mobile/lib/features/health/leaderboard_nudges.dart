@@ -109,10 +109,8 @@ class LeaderboardNudges {
     _busy = true;
     try {
       final now = DateTime.now();
-      final raw = await store.read(_lastKey);
-      final last = raw == null ? null : int.tryParse(raw);
-      if (last != null && now.difference(DateTime.fromMillisecondsSinceEpoch(last)) < _cooldown) return;
-
+      // Always refresh the real-data nudge cache so the native keep-alive alarm
+      // can post a Duolingo-style reminder even when the app has not been opened.
       final rows = await api.leaderboard('week');
       final labelled = contactNames == null ? rows : await contactNames!.label(rows);
       final activeDays = exercise == null
@@ -123,7 +121,16 @@ class LeaderboardNudges {
             }.length;
       final message = nudgeFor(rows: labelled, period: 'week', activeDays: activeDays, seed: now.day);
       if (message == null) return;
-      await showEngagementNote('Keep your streak alive!', message, progress: nudgeProgressFor(labelled));
+      final progress = nudgeProgressFor(labelled);
+      final me = labelled.indexWhere((r) => r['me'] == true);
+      final badge = activeDays >= 3 ? '🔥' : (me == 0 ? '👑' : '🏆');
+      final level = me == 0 ? 'CROWN DEFENCE • #1' : 'YOUR PROGRESS • $progress%';
+      await cacheEngagementNudge('Keep your streak alive!', message, progress: progress, badge: badge);
+
+      final raw = await store.read(_lastKey);
+      final last = raw == null ? null : int.tryParse(raw);
+      if (last != null && now.difference(DateTime.fromMillisecondsSinceEpoch(last)) < _cooldown) return;
+      await showEngagementNote('Keep your streak alive!', message, progress: progress, badge: badge, level: level);
       await store.write(_lastKey, '${now.millisecondsSinceEpoch}');
     } catch (_) {
       // A nudge is optional: a failed call never disturbs the app.

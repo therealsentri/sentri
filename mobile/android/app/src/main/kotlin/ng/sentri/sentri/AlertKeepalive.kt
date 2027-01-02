@@ -48,6 +48,9 @@ class AlertKeepalive : BroadcastReceiver() {
                 // self-healing chain entirely.
                 ProtectionService.start(context)
                 SentriEngine.get(context)
+                // Duolingo-style engagement nudge from the last real sync,
+                // posted even when the person has not opened the app.
+                SentriEngine.maybeShowCachedNudge(context)
             } catch (t: Throwable) {
                 Log.e("Sentri", "keepalive service start failed", t)
             }
